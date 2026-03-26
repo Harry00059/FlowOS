@@ -1,0 +1,6 @@
+/**
+ * SST — optional page transition hooks (no-op baseline; extend app-wide if needed).
+ */
+html.sst-page-transitioning {
+    pointer-events: none;
+}

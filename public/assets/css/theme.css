@@ -1,0 +1,55 @@
+/**
+ * SST Ventures OS — global design tokens (light / dark).
+ * Required by login and other pages; keeps var(--bg), --accent, orbs, etc. defined.
+ */
+html {
+    color-scheme: dark light;
+}
+
+/* Default dark (matches prior PHP stack before theme-init paints) */
+:root,
+[data-theme="dark"] {
+    --bg: #0b0e0f;
+    --text: #e8eaed;
+    --muted: #94a3b8;
+    --border: rgba(255, 255, 255, 0.09);
+    --surface: rgba(255, 255, 255, 0.06);
+    --surface2: rgba(0, 0, 0, 0.35);
+    --accent: #ffee32;
+    --accent-secondary: #ffd000;
+    --accent-bg: rgba(255, 238, 50, 0.14);
+    --accent-border: rgba(255, 238, 50, 0.42);
+    --on-accent: #202020;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --login-orb-1: rgba(255, 238, 50, 0.42);
+    --login-orb-2: rgba(255, 209, 0, 0.32);
+    --login-orb-3: rgba(255, 238, 50, 0.22);
+}
+
+[data-theme="light"] {
+    --bg: #eef2f7;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: rgba(15, 23, 42, 0.12);
+    --surface: rgba(255, 255, 255, 0.92);
+    --surface2: #f1f5f9;
+    --accent: #3b82f6;
+    --accent-secondary: #63adf2;
+    --accent-bg: rgba(99, 173, 242, 0.18);
+    --accent-border: rgba(59, 130, 246, 0.45);
+    --on-accent: #ffffff;
+    --green: #059669;
+    --amber: #d97706;
+    --red: #dc2626;
+    --login-orb-1: rgba(99, 173, 242, 0.38);
+    --login-orb-2: rgba(59, 130, 246, 0.28);
+    --login-orb-3: rgba(99, 173, 242, 0.2);
+}
+
+html,
+body {
+    color: var(--text);
+    background-color: var(--bg);
+}

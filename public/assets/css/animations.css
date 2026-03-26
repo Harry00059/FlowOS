@@ -1,0 +1,21 @@
+/**
+ * SST — magnetic hover + directional card tilt (login & shared UI).
+ */
+.sst-magnetic {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+.sst-dir-hover {
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sst-magnetic,
+    .sst-dir-hover {
+        transition: none;
+        transform: none !important;
+    }
+}
