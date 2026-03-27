@@ -1,0 +1,149 @@
+/* Command Center — Global search bar */
+.command-center-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+  max-width: 420px;
+  margin: 0 16px;
+}
+
+.command-center-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--surface, #1e1e2e);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 9999px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.command-center-bar:focus-within {
+  border-color: var(--accent, #6366f1);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+}
+
+.command-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-family: inherit;
+  color: var(--muted, #94a3b8);
+  background: var(--surface2, #2d2d3d);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.command-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font-size: 14px;
+  color: var(--text, #e2e8f0);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+.command-input::placeholder {
+  color: var(--muted, #94a3b8);
+}
+
+.command-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  background: var(--surface, #1e1e2e);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  display: none;
+}
+
+.command-results.visible {
+  display: block;
+}
+
+.command-results .cc-section {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.command-results .cc-section:last-child {
+  border-bottom: none;
+}
+
+.command-results .cc-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 6px 14px 4px;
+}
+
+.command-results .cc-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+  font-size: 13px;
+}
+
+.command-results .cc-item:hover,
+.command-results .cc-item.focused {
+  background: var(--surface2, rgba(255, 255, 255, 0.06));
+}
+
+.command-results .cc-item .cc-icon {
+  font-size: 16px;
+  width: 24px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.command-results .cc-item .cc-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-results .cc-empty {
+  padding: 24px 14px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.command-results .cc-loading {
+  padding: 16px 14px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Compact mode for narrow topbars */
+.command-center-wrap.compact .command-center-bar {
+  padding: 6px 10px;
+}
+
+.command-center-wrap.compact .command-input {
+  font-size: 13px;
+}
+
+.command-center-wrap.compact .command-kbd {
+  font-size: 10px;
+  padding: 2px 5px;
+}

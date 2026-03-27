@@ -1,0 +1,893 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Models\Employee;
+use App\Support\AdminSidebarNav;
+use App\Support\EmployeeSidebarNav;
+use App\Support\VoiceAccess;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\View\View;
+
+class JobService
+{
+    private const PER_PAGE = 20;
+
+    /** @var list<string> */
+    private const SORTS = ['newest', 'oldest', 'status', 'priority'];
+
+    /** @var list<string> */
+    private const ALLOWED_DIV_CODES = ['GC', 'CP', 'DC', 'AU'];
+
+    /** @var list<string> */
+    private const NOTE_TYPES = ['customer', 'parts', 'followup', 'payment', 'access'];
+
+    /** @var list<string> */
+    private const PAYMENT_MODES = ['pending', 'cash', 'gpay', 'gpay_sir', 'neft', 'n_a', 'credit'];
+
+    /**
+     * Service type suggestions per division (legacy add.php).
+     *
+     * @var array<string, list<string>>
+     */
+    private const SERVICE_TYPES = [
+        'GC' => ['CCTV Installation', 'CCTV Service', 'Computer Repair',
+            'Computer Sales', 'IT Service', 'Networking',
+            'Software Installation', 'AMC Visit', 'Walk-in Service'],
+        'CP' => ['Wedding Cards', 'Visiting Cards', 'Bulk Printing',
+            'Design Work', 'Banner Printing', 'ID Cards'],
+        'DC' => ['Xerox', 'Print', 'Color Print', 'Scan', 'Lamination',
+            'Binding', 'Photo Print', 'DTP Work'],
+        'AU' => ['Smart Home', 'IoT Installation', 'Access Control',
+            'Automation Service'],
+    ];
+
+    /**
+     * Target for new job flow (replaces jobs/add.php). Query parameters are preserved for deep links.
+     */
+    public function employeeCreatePage(Request $request): View|RedirectResponse
+    {
+        $adminNav = EmployeeSidebarNav::items('jobs');
+
+        $prefillCustomerId = null;
+        $cid = $request->query('customer_id', $request->query('customer'));
+        if ($cid !== null && $cid !== '' && ctype_digit((string) $cid)) {
+            $prefillCustomerId = (int) $cid;
+        }
+
+        /** @var Employee|null $employee */
+        $employee = $request->user();
+        $empId = $employee instanceof Employee ? (int) $employee->id : 0;
+
+        $nextJobId = max(0, (int) $request->query('job_id', 0));
+        $nextStep = (int) $request->query('next_step', 0);
+        $showFlowModal = false;
+        $flowType = '';
+        $flowModalJobId = 0;
+
+        if ($nextJobId > 0 && $nextStep === 1 && Schema::hasTable('jobs')) {
+            $row = DB::table('jobs as j')
+                ->join('divisions as d', 'd.id', '=', 'j.division_id')
+                ->where('j.id', $nextJobId)
+                ->where(function ($inner) use ($empId): void {
+                    $inner->where('j.assigned_to', $empId)->orWhere('j.created_by', $empId);
+                })
+                ->select(['j.id', 'j.service_type', 'd.short_code'])
+                ->first();
+
+            if ($row !== null) {
+                $sc = strtoupper(trim((string) ($row->short_code ?? '')));
+                $st = (string) ($row->service_type ?? '');
+                if ($sc === 'GC' && in_array($st, ['CCTV Installation', 'CCTV Service'], true)) {
+                    $showFlowModal = true;
+                    $flowType = 'gc_cctv';
+                    $flowModalJobId = $nextJobId;
+                } elseif ($sc === 'CP') {
+                    $showFlowModal = true;
+                    $flowType = 'cp';
+                    $flowModalJobId = $nextJobId;
+                } else {
+                    return redirect()->to(route('employee.jobs.show', $nextJobId).'?new=1');
+                }
+            }
+        }
+
+        $preCustomer = null;
+        if ($prefillCustomerId !== null && $prefillCustomerId > 0 && Schema::hasTable('customers')) {
+            $preCustomer = DB::table('customers')
+                ->where('id', $prefillCustomerId)
+                ->select(['id', 'name', 'mobile', 'area', 'division_id'])
+                ->first();
+        }
+
+        $stickyCustomer = null;
+        $oldCid = $request->old('customer_id');
+        if ($oldCid !== null && (int) $oldCid > 0 && $preCustomer === null && Schema::hasTable('customers')) {
+            $stickyCustomer = DB::table('customers')
+                ->where('id', (int) $oldCid)
+                ->select(['id', 'name', 'mobile', 'area', 'division_id'])
+                ->first();
+        }
+
+        $cloneFromId = max(0, (int) $request->query('clone_from', 0));
+        $cloneJob = null;
+        if ($cloneFromId > 0 && $prefillCustomerId !== null && $prefillCustomerId > 0 && Schema::hasTable('jobs')) {
+            $cloneJob = DB::table('jobs')
+                ->where('id', $cloneFromId)
+                ->where('customer_id', $prefillCustomerId)
+                ->select([
+                    'service_type', 'description', 'division_id', 'priority', 'payment_mode',
+                    'purchase_cost', 'total_amount',
+                ])
+                ->first();
+        }
+
+        $divisions = collect();
+        if (Schema::hasTable('divisions')) {
+            $q = DB::table('divisions')->select(['id', 'name', 'short_code'])->orderBy('name');
+            if (Schema::hasColumn('divisions', 'status')) {
+                $q->where('status', 'active');
+            }
+            $divisions = $q->get();
+        }
+
+        $empDivCodes = $this->employeeDivisionCodes($employee);
+        $divisions = $divisions->filter(function ($div) use ($empDivCodes): bool {
+            $code = strtoupper(trim((string) ($div->short_code ?? '')));
+
+            return $code === '' || in_array($code, $empDivCodes, true);
+        })->values();
+
+        $errBag = $request->session()->get('errors');
+        $formOnStepTwo = is_object($errBag) && method_exists($errBag, 'any') && $errBag->any();
+
+        return view('employee.jobs.create', [
+            'adminNav' => $adminNav,
+            'prefillCustomerId' => $prefillCustomerId,
+            'preCustomer' => $preCustomer,
+            'stickyCustomer' => $stickyCustomer,
+            'cloneJob' => $cloneJob,
+            'divisions' => $divisions,
+            'serviceTypes' => self::SERVICE_TYPES,
+            'hasJobsTable' => Schema::hasTable('jobs'),
+            'mobileNavActive' => 'jobs',
+            'canUseVoice' => $employee instanceof Employee ? VoiceAccess::forUser($employee) : false,
+            'formOnStepTwo' => $formOnStepTwo,
+            'showFlowModal' => $showFlowModal,
+            'flowType' => $flowType,
+            'flowModalJobId' => $flowModalJobId,
+            'scrollAi' => $request->query('ai') === '1',
+            'customerSearchUrl' => route('customers.search'),
+            'voiceTranscribeUrl' => route('employee.ai.voice-transcribe'),
+            'aiJobDescriptionUrl' => route('employee.ai.job-description'),
+            'newCustomerUrl' => route('employee.customers.create'),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    public function employeeStore(Request $request, array $validated, JobCreationService $jobs): RedirectResponse
+    {
+        /** @var Employee|null $user */
+        $user = $request->user();
+        if (! $user instanceof Employee) {
+            abort(403);
+        }
+
+        if (! Schema::hasTable('jobs')) {
+            return redirect()->route('employee.jobs.create')->with('error', 'Jobs are not available yet.');
+        }
+
+        $empDivCodes = $this->employeeDivisionCodes($user);
+        $divOk = DB::table('divisions')->where('id', (int) $validated['division_id'])->first();
+        if ($divOk === null) {
+            return back()->withInput()->withErrors(['division_id' => 'Invalid division.']);
+        }
+        $divCode = strtoupper(trim((string) ($divOk->short_code ?? '')));
+        if ($divCode !== '' && ! in_array($divCode, $empDivCodes, true)) {
+            return back()->withInput()->withErrors(['division_id' => 'You cannot create jobs in this division.']);
+        }
+
+        $cust = DB::table('customers')->where('id', (int) $validated['customer_id'])->first();
+        if ($cust === null) {
+            return back()->withInput()->withErrors(['customer_id' => 'Customer not found.']);
+        }
+
+        if (Schema::hasColumn('customers', 'status') && isset($cust->status) && (string) $cust->status !== 'active') {
+            return back()->withInput()->withErrors(['customer_id' => 'Customer must be active.']);
+        }
+
+        if (empty($validated['assigned_to']) || (int) $validated['assigned_to'] <= 0) {
+            $validated['assigned_to'] = (int) $user->id;
+        }
+
+        try {
+            $result = $jobs->create($request, (int) $user->id, $validated);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->withErrors(['division_id' => $e->getMessage()]);
+        } catch (\Throwable) {
+            return back()->withInput()->withErrors(['service_type' => 'Could not create the job. Please try again.']);
+        }
+
+        if ($result['show_post_create_modal']) {
+            return redirect()->route('employee.jobs.create', [
+                'job_id' => $result['id'],
+                'next_step' => 1,
+            ]);
+        }
+
+        return redirect()->to(route('employee.jobs.show', $result['id']).'?new=1');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function employeeDivisionCodes(?Employee $e): array
+    {
+        if (! $e) {
+            return self::ALLOWED_DIV_CODES;
+        }
+        $raw = trim((string) ($e->divisions ?? ''));
+        if ($raw === '') {
+            return self::ALLOWED_DIV_CODES;
+        }
+        $parts = array_map('trim', explode(',', $raw));
+        $out = [];
+        foreach ($parts as $p) {
+            $u = strtoupper($p);
+            if ($u !== '' && in_array($u, self::ALLOWED_DIV_CODES, true)) {
+                $out[] = $u;
+            }
+        }
+
+        return $out !== [] ? $out : self::ALLOWED_DIV_CODES;
+    }
+
+    public function employeeIndex(Request $request): View
+    {
+        $adminNav = EmployeeSidebarNav::items('jobs');
+        $empId = (int) auth()->id();
+
+        $canCctv = ! empty(session('can_cctv'));
+        $canWedding = ! empty(session('can_wedding'));
+        $canOtherPrinting = ! empty(session('can_other_printing'));
+        $canNormalInvoice = ! empty(session('can_normal_invoice'));
+        $canQuickBill = ! empty(session('can_quick_bill'));
+        $createOptions = array_filter([
+            $canQuickBill, $canCctv, $canWedding, $canOtherPrinting, $canNormalInvoice,
+        ]);
+        $hasMultipleCreate = count($createOptions) >= 2;
+
+        if (! Schema::hasTable('jobs')) {
+            return view('employee.jobs.index', $this->emptyPayload($request, $adminNav, $hasMultipleCreate, $canCctv, $canWedding, $canOtherPrinting, $canNormalInvoice, $canQuickBill));
+        }
+
+        $search = trim((string) $request->query('q', ''));
+        $status = trim((string) $request->query('status', ''));
+        $division = strtoupper(trim((string) $request->query('div', '')));
+        $noteType = $this->whitelistNoteType($request->query('note_type'));
+        $sort = $this->whitelistSort($request->query('sort'));
+        $page = max(1, (int) $request->query('page', 1));
+
+        $divMap = $this->divisionCodeToId();
+
+        $query = DB::table('jobs as j')
+            ->leftJoin('customers as c', 'c.id', '=', 'j.customer_id')
+            ->leftJoin('divisions as d', 'd.id', '=', 'j.division_id')
+            ->where(function ($inner) use ($empId): void {
+                $inner->where('j.assigned_to', $empId)->orWhere('j.created_by', $empId);
+            });
+
+        if (Schema::hasTable('job_notes')) {
+            $notesSub = DB::table('job_notes')
+                ->selectRaw("job_id,
+                    SUM(note_type = 'parts' AND is_resolved = 0) AS parts,
+                    SUM(note_type = 'payment' AND is_resolved = 0) AS payment,
+                    SUM(note_type = 'followup' AND is_resolved = 0) AS followup")
+                ->groupBy('job_id');
+            $query->leftJoinSub($notesSub, 'notes', function ($join): void {
+                $join->on('notes.job_id', '=', 'j.id');
+            });
+        }
+
+        if ($search !== '') {
+            if (preg_match('/^(GC|CP|DC|AU)-/i', $search) === 1) {
+                $query->where('j.job_number', strtoupper($search));
+            } else {
+                $like = '%'.$search.'%';
+                $query->where(function ($q) use ($like): void {
+                    $q->where('j.job_number', 'like', $like)
+                        ->orWhere('c.name', 'like', $like)
+                        ->orWhere('j.service_type', 'like', $like);
+                });
+            }
+        }
+
+        if ($status !== '' && in_array($status, sst_job_allowed_statuses(), true)) {
+            $query->where('j.status', $status);
+        }
+
+        if ($division !== '' && in_array($division, self::ALLOWED_DIV_CODES, true) && isset($divMap[$division])) {
+            $query->where('j.division_id', $divMap[$division]);
+        }
+
+        if ($noteType !== '' && Schema::hasTable('job_notes')) {
+            $query->whereExists(function ($q) use ($noteType): void {
+                $q->selectRaw('1')
+                    ->from('job_notes as jn')
+                    ->whereColumn('jn.job_id', 'j.id')
+                    ->where('jn.note_type', $noteType)
+                    ->where('jn.is_resolved', 0);
+            });
+        }
+
+        $total = (clone $query)->count('j.id');
+
+        $totalPages = max(1, (int) ceil($total / self::PER_PAGE));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * self::PER_PAGE;
+
+        if (Schema::hasTable('job_notes')) {
+            $query->select([
+                'j.*',
+                'c.name as customer_name',
+                'c.mobile',
+                'c.area',
+                'd.short_code',
+                'd.name as division_name',
+                DB::raw('COALESCE(notes.parts, 0) AS parts'),
+                DB::raw('COALESCE(notes.payment, 0) AS payment'),
+                DB::raw('COALESCE(notes.followup, 0) AS followup'),
+            ]);
+        } else {
+            $query->select([
+                'j.*',
+                'c.name as customer_name',
+                'c.mobile',
+                'c.area',
+                'd.short_code',
+                'd.name as division_name',
+            ]);
+        }
+
+        match ($sort) {
+            'oldest' => $query->orderBy('j.created_at')->orderBy('j.id'),
+            'status' => $query->orderByRaw(
+                'FIELD(j.status, "Pending", "In Progress", "On Hold", "Completed", "Delivered", "Cancelled")'
+            ),
+            'priority' => $query->orderByRaw('FIELD(j.priority, "urgent", "high", "normal", "low")'),
+            default => $query->orderByDesc('j.created_at')->orderByDesc('j.id'),
+        };
+
+        /** @var Collection<int, object> $jobs */
+        $jobs = $query->offset($offset)->limit(self::PER_PAGE)->get();
+
+        $paginator = new LengthAwarePaginator(
+            $jobs,
+            $total,
+            self::PER_PAGE,
+            $page,
+            [
+                'path' => $request->url(),
+                'pageName' => 'page',
+                'query' => $request->query(),
+            ]
+        );
+
+        $stats = $this->loadMyJobStats($empId);
+
+        return view('employee.jobs.index', [
+            'adminNav' => $adminNav,
+            'paginator' => $paginator,
+            'jobs' => $jobs,
+            'total' => $total,
+            'stats' => $stats,
+            'search' => $search,
+            'status' => $status,
+            'division' => $division,
+            'noteType' => $noteType,
+            'sort' => $sort,
+            'allowedStatuses' => sst_job_allowed_statuses(),
+            'noteTypeLabels' => [
+                'customer' => 'Customer notes',
+                'parts' => 'Parts notes',
+                'followup' => 'Follow-up notes',
+                'payment' => 'Payment notes',
+                'access' => 'Access notes',
+            ],
+            'hasMultipleCreate' => $hasMultipleCreate,
+            'canQuickBill' => $canQuickBill,
+            'canCctv' => $canCctv,
+            'canWedding' => $canWedding,
+            'canOtherPrinting' => $canOtherPrinting,
+            'canNormalInvoice' => $canNormalInvoice,
+            'mobileNavActive' => 'jobs',
+        ]);
+    }
+
+    /**
+     * @return array{total: int, pending: int, in_progress: int, on_hold: int, completed: int, delivered: int, overdue: int}
+     */
+    private function loadMyJobStats(int $empId): array
+    {
+        $row = DB::table('jobs')
+            ->where(function ($q) use ($empId): void {
+                $q->where('assigned_to', $empId)->orWhere('created_by', $empId);
+            })
+            ->selectRaw("
+                COUNT(*) AS total,
+                SUM(status = 'Pending') AS pending,
+                SUM(status = 'In Progress') AS in_progress,
+                SUM(status = 'On Hold') AS on_hold,
+                SUM(status = 'Completed') AS completed,
+                SUM(status = 'Delivered') AS delivered,
+                SUM(status NOT IN ('Completed','Delivered','Cancelled') AND updated_at < DATE_SUB(NOW(), INTERVAL 7 DAY)) AS overdue
+            ")
+            ->first();
+
+        return [
+            'total' => (int) ($row->total ?? 0),
+            'pending' => (int) ($row->pending ?? 0),
+            'in_progress' => (int) ($row->in_progress ?? 0),
+            'on_hold' => (int) ($row->on_hold ?? 0),
+            'completed' => (int) ($row->completed ?? 0),
+            'delivered' => (int) ($row->delivered ?? 0),
+            'overdue' => (int) ($row->overdue ?? 0),
+        ];
+    }
+
+    /**
+     * @return array<string, int> Uppercase division code => id
+     */
+    private function divisionCodeToId(): array
+    {
+        if (! Schema::hasTable('divisions')) {
+            return [];
+        }
+
+        $rows = DB::table('divisions')->select(['id', 'short_code'])->get();
+        $map = [];
+        foreach ($rows as $r) {
+            $code = strtoupper(trim((string) $r->short_code));
+            if ($code !== '') {
+                $map[$code] = (int) $r->id;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function emptyPayload(
+        Request $request,
+        array $adminNav,
+        bool $hasMultipleCreate,
+        bool $canCctv,
+        bool $canWedding,
+        bool $canOtherPrinting,
+        bool $canNormalInvoice,
+        bool $canQuickBill,
+    ): array {
+        $paginator = new LengthAwarePaginator(
+            collect(),
+            0,
+            self::PER_PAGE,
+            1,
+            [
+                'path' => $request->url(),
+                'pageName' => 'page',
+                'query' => $request->query(),
+            ]
+        );
+
+        $stats = [
+            'total' => 0,
+            'pending' => 0,
+            'in_progress' => 0,
+            'on_hold' => 0,
+            'completed' => 0,
+            'delivered' => 0,
+            'overdue' => 0,
+        ];
+
+        return [
+            'adminNav' => $adminNav,
+            'paginator' => $paginator,
+            'jobs' => collect(),
+            'total' => 0,
+            'stats' => $stats,
+            'search' => '',
+            'status' => '',
+            'division' => '',
+            'noteType' => '',
+            'sort' => 'newest',
+            'allowedStatuses' => sst_job_allowed_statuses(),
+            'noteTypeLabels' => [
+                'customer' => 'Customer notes',
+                'parts' => 'Parts notes',
+                'followup' => 'Follow-up notes',
+                'payment' => 'Payment notes',
+                'access' => 'Access notes',
+            ],
+            'hasMultipleCreate' => $hasMultipleCreate,
+            'canQuickBill' => $canQuickBill,
+            'canCctv' => $canCctv,
+            'canWedding' => $canWedding,
+            'canOtherPrinting' => $canOtherPrinting,
+            'canNormalInvoice' => $canNormalInvoice,
+            'mobileNavActive' => 'jobs',
+        ];
+    }
+
+    private function whitelistSort(mixed $sort): string
+    {
+        $s = is_string($sort) ? trim($sort) : '';
+
+        return in_array($s, self::SORTS, true) ? $s : 'newest';
+    }
+
+    private function whitelistNoteType(mixed $noteType): string
+    {
+        $n = is_string($noteType) ? trim($noteType) : '';
+
+        return in_array($n, self::NOTE_TYPES, true) ? $n : '';
+    }
+
+    // --- Admin jobs list ---
+
+    private const ADMIN_ALLOWED_DIVS = ['GC', 'CP', 'DC', 'AU'];
+
+    /** @var list<string> */
+    private const ADMIN_ALLOWED_PRIORITIES = ['urgent', 'high', 'normal', 'low'];
+
+    public function adminJobIndex(Request $request): View
+    {
+        $adminNav = AdminSidebarNav::items('jobs');
+        $emptyPayload = $this->adminEmptyViewData($adminNav);
+
+        if (! Schema::hasTable('jobs')) {
+            return view('admin.jobs.index', $emptyPayload);
+        }
+
+        $search = trim((string) $request->query('q', ''));
+        $division = strtoupper(trim((string) $request->query('div', '')));
+        $status = trim((string) $request->query('status', ''));
+        $priority = strtolower(trim((string) $request->query('priority', $request->query('pri', ''))));
+        $sort = $this->adminWhitelistSort($request->query('sort'));
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = 25;
+
+        $divMap = $this->adminDivisionCodeToId();
+
+        $query = $this->adminBaseJobsQuery();
+
+        $this->adminApplyFilters($query, $search, $division, $status, $priority, $divMap);
+
+        $stats = $this->adminComputeStats(clone $query);
+
+        $totalAllJobs = (int) DB::table('jobs')->count();
+        $stats['total'] = $totalAllJobs;
+
+        $total = (clone $query)->count();
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $listQuery = clone $query;
+        $this->adminApplyOrdering($listQuery, $sort);
+
+        $jobs = $listQuery
+            ->select([
+                'j.*',
+                'c.name as customer_name',
+                'c.mobile',
+                'c.area',
+                'd.short_code',
+                'd.name as division_name',
+                'e.name as assigned_name',
+            ])
+            ->offset($offset)
+            ->limit($perPage)
+            ->get();
+
+        $jobsPaginator = new LengthAwarePaginator(
+            $jobs,
+            $total,
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'pageName' => 'page']
+        );
+        $jobsPaginator->withQueryString();
+
+        $hasActiveFilters = $search !== '' || $division !== '' || $status !== '' || $priority !== '';
+
+        return view('admin.jobs.index', [
+            'adminNav' => $adminNav,
+            'jobs' => $jobsPaginator,
+            'search' => $search,
+            'division' => $division,
+            'status' => $status,
+            'priority' => $priority,
+            'sort' => $sort,
+            'stats' => $stats,
+            'hasActiveFilters' => $hasActiveFilters,
+            'allowedStatuses' => sst_job_allowed_statuses(),
+            'statusCfg' => $this->adminStatusConfig(),
+            'priorityCfg' => $this->adminPriorityConfig(),
+            'divisionCfg' => $this->adminDivisionConfig(),
+            'divisionChips' => $this->adminDivisionChipStyles(),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function adminEmptyViewData(array $adminNav): array
+    {
+        return [
+            'adminNav' => $adminNav,
+            'jobs' => new LengthAwarePaginator(collect(), 0, 25, 1, [
+                'path' => route('admin.jobs.index'),
+                'pageName' => 'page',
+            ]),
+            'search' => '',
+            'division' => '',
+            'status' => '',
+            'priority' => '',
+            'sort' => 'newest',
+            'stats' => [
+                'total' => 0,
+                'pending' => 0,
+                'in_progress' => 0,
+                'on_hold' => 0,
+                'completed' => 0,
+                'delivered' => 0,
+            ],
+            'hasActiveFilters' => false,
+            'allowedStatuses' => sst_job_allowed_statuses(),
+            'statusCfg' => $this->adminStatusConfig(),
+            'priorityCfg' => $this->adminPriorityConfig(),
+            'divisionCfg' => $this->adminDivisionConfig(),
+            'divisionChips' => $this->adminDivisionChipStyles(),
+        ];
+    }
+
+    private function adminBaseJobsQuery(): Builder
+    {
+        return DB::table('jobs as j')
+            ->leftJoin('customers as c', 'c.id', '=', 'j.customer_id')
+            ->leftJoin('divisions as d', 'd.id', '=', 'j.division_id')
+            ->leftJoin('employees as e', 'e.id', '=', 'j.assigned_to');
+    }
+
+    /**
+     * @param  array<string, int>  $divMap
+     */
+    private function adminApplyFilters(
+        Builder $query,
+        string $search,
+        string $division,
+        string $status,
+        string $priority,
+        array $divMap,
+    ): void {
+        if ($search !== '') {
+            $like = '%'.$search.'%';
+            $query->where(function (Builder $q) use ($like) {
+                $q->where('j.job_number', 'like', $like)
+                    ->orWhere('c.name', 'like', $like)
+                    ->orWhere('j.service_type', 'like', $like)
+                    ->orWhere('j.description', 'like', $like);
+            });
+        }
+
+        if ($division !== '' && in_array($division, self::ADMIN_ALLOWED_DIVS, true) && isset($divMap[$division])) {
+            $query->where('j.division_id', $divMap[$division]);
+        }
+
+        if ($status !== '' && in_array($status, sst_job_allowed_statuses(), true)) {
+            $query->where('j.status', $status);
+        }
+
+        if ($priority !== '' && in_array($priority, self::ADMIN_ALLOWED_PRIORITIES, true)) {
+            $query->where('j.priority', $priority);
+        }
+    }
+
+    private function adminApplyOrdering(Builder $query, string $sort): void
+    {
+        match ($sort) {
+            'newest' => $query->orderByDesc('j.created_at')->orderByDesc('j.id'),
+            'oldest' => $query->orderBy('j.created_at')->orderBy('j.id'),
+            'status' => $query->orderByRaw(
+                'FIELD(j.status, "Pending", "In Progress", "On Hold", "Completed", "Delivered", "Cancelled")'
+            ),
+            'priority' => $query->orderByRaw(
+                'FIELD(j.priority, "urgent", "high", "normal", "low")'
+            ),
+            default => $query->orderByDesc('j.created_at')->orderByDesc('j.id'),
+        };
+    }
+
+    /**
+     * @return array{total: int, pending: int|float, in_progress: int|float, on_hold: int|float, completed: int|float, delivered: int|float}
+     */
+    private function adminComputeStats(Builder $query): array
+    {
+        $row = $query->selectRaw(
+            'COUNT(*) AS total,
+            SUM(CASE WHEN j.status = ? THEN 1 ELSE 0 END) AS pending,
+            SUM(CASE WHEN j.status = ? THEN 1 ELSE 0 END) AS in_progress,
+            SUM(CASE WHEN j.status = ? THEN 1 ELSE 0 END) AS on_hold,
+            SUM(CASE WHEN j.status = ? THEN 1 ELSE 0 END) AS completed,
+            SUM(CASE WHEN j.status = ? THEN 1 ELSE 0 END) AS delivered',
+            ['Pending', 'In Progress', 'On Hold', 'Completed', 'Delivered']
+        )->first();
+
+        if ($row === null) {
+            return [
+                'total' => 0,
+                'pending' => 0,
+                'in_progress' => 0,
+                'on_hold' => 0,
+                'completed' => 0,
+                'delivered' => 0,
+            ];
+        }
+
+        return [
+            'total' => (int) $row->total,
+            'pending' => $row->pending ?? 0,
+            'in_progress' => $row->in_progress ?? 0,
+            'on_hold' => $row->on_hold ?? 0,
+            'completed' => $row->completed ?? 0,
+            'delivered' => $row->delivered ?? 0,
+        ];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function adminDivisionCodeToId(): array
+    {
+        if (! Schema::hasTable('divisions')) {
+            return [];
+        }
+
+        $out = [];
+        foreach (DB::table('divisions')->select('id', 'short_code')->get() as $d) {
+            $out[strtoupper((string) $d->short_code)] = (int) $d->id;
+        }
+
+        return $out;
+    }
+
+    private function adminWhitelistSort(mixed $sort): string
+    {
+        $s = is_string($sort) ? trim($sort) : '';
+
+        return in_array($s, self::SORTS, true) ? $s : 'newest';
+    }
+
+    /**
+     * @return array<string, array{color: string, bg: string, pulse: bool}>
+     */
+    private function adminStatusConfig(): array
+    {
+        return [
+            'Pending' => [
+                'color' => '#F59E0B',
+                'bg' => 'rgba(245,158,11,.12)',
+                'pulse' => true,
+                'twBadge' => 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+                'twDot' => 'bg-amber-400',
+            ],
+            'In Progress' => [
+                'color' => '#FFEE32',
+                'bg' => 'rgba(255,238,50,.12)',
+                'pulse' => true,
+                'twBadge' => 'border-yellow-400/40 bg-yellow-400/10 text-yellow-200',
+                'twDot' => 'bg-yellow-300',
+            ],
+            'On Hold' => [
+                'color' => '#EF4444',
+                'bg' => 'rgba(239,68,68,.12)',
+                'pulse' => false,
+                'twBadge' => 'border-red-500/40 bg-red-500/15 text-red-300',
+                'twDot' => 'bg-red-400',
+            ],
+            'Completed' => [
+                'color' => '#10B981',
+                'bg' => 'rgba(16,185,129,.12)',
+                'pulse' => false,
+                'twBadge' => 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+                'twDot' => 'bg-emerald-400',
+            ],
+            'Delivered' => [
+                'color' => '#14B8A6',
+                'bg' => 'rgba(20,184,166,.12)',
+                'pulse' => false,
+                'twBadge' => 'border-teal-500/40 bg-teal-500/15 text-teal-300',
+                'twDot' => 'bg-teal-400',
+            ],
+            'Cancelled' => [
+                'color' => '#6B7280',
+                'bg' => 'rgba(107,114,128,.12)',
+                'pulse' => false,
+                'twBadge' => 'border-gray-500/50 bg-gray-700/60 text-gray-400',
+                'twDot' => 'bg-gray-500',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, array{color: string, label: string}>
+     */
+    private function adminPriorityConfig(): array
+    {
+        return [
+            'urgent' => ['color' => '#DC2626', 'label' => '🔴 Urgent', 'tw' => 'text-red-400'],
+            'high' => ['color' => '#F59E0B', 'label' => '🟡 High', 'tw' => 'text-amber-400'],
+            'normal' => ['color' => '#6B7280', 'label' => 'Normal', 'tw' => 'text-gray-400'],
+            'low' => ['color' => '#374151', 'label' => 'Low', 'tw' => 'text-gray-500'],
+        ];
+    }
+
+    /**
+     * @return array<int, array{code: string, color: string}>
+     */
+    private function adminDivisionConfig(): array
+    {
+        return [
+            1 => [
+                'code' => 'GC',
+                'color' => '#FFEE32',
+                'twBadge' => 'border-yellow-400/45 bg-yellow-400/10 text-yellow-200',
+            ],
+            2 => [
+                'code' => 'CP',
+                'color' => '#7C3AED',
+                'twBadge' => 'border-violet-500/45 bg-violet-500/10 text-violet-200',
+            ],
+            3 => [
+                'code' => 'DC',
+                'color' => '#059669',
+                'twBadge' => 'border-emerald-500/45 bg-emerald-500/10 text-emerald-200',
+            ],
+            4 => [
+                'code' => 'AU',
+                'color' => '#D97706',
+                'twBadge' => 'border-amber-500/45 bg-amber-500/10 text-amber-200',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    /**
+     * Active-state Tailwind classes for division filter chips (no inline styles).
+     *
+     * @return array<string, string>
+     */
+    private function adminDivisionChipStyles(): array
+    {
+        return [
+            'GC' => 'border-yellow-400/50 bg-yellow-400/10 text-yellow-300',
+            'CP' => 'border-violet-500/50 bg-violet-500/10 text-violet-300',
+            'DC' => 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300',
+            'AU' => 'border-amber-500/50 bg-amber-500/10 text-amber-300',
+        ];
+    }
+}

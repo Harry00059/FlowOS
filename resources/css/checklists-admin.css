@@ -1,0 +1,587 @@
+/**
+ * Admin job checklist templates — aligned with invoice list width and polish.
+ *
+ * #cl-checklist-form uses high-specificity + !important where needed so rules win over
+ * Tailwind utility order and legacy shell CSS (professional, consistent controls).
+ */
+
+/* ── Checklist form (scoped) ─────────────────────────────────── */
+#cl-checklist-form label[for] {
+    text-transform: none !important;
+    font-size: 0.8125rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.01em !important;
+    color: var(--text) !important;
+}
+
+#cl-checklist-form input[type='text'],
+#cl-checklist-form select {
+    min-height: 2.75rem !important;
+    border-radius: 0.5rem !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface2) !important;
+    padding: 0.5rem 0.75rem !important;
+    font-size: 0.8125rem !important;
+    line-height: 1.4 !important;
+    color: var(--text) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12) !important;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+#cl-checklist-form input[type='text']::placeholder,
+#cl-checklist-form textarea::placeholder {
+    color: color-mix(in srgb, var(--muted) 88%, var(--text) 12%) !important;
+    opacity: 1 !important;
+}
+
+#cl-checklist-form input[type='text']:focus,
+#cl-checklist-form select:focus,
+#cl-checklist-form textarea:focus {
+    outline: none !important;
+    border-color: var(--accent) !important;
+    box-shadow:
+        inset 0 1px 2px rgba(0, 0, 0, 0.1),
+        0 0 0 2px color-mix(in srgb, var(--accent-bg) 95%, transparent) !important;
+}
+
+#cl-checklist-form textarea {
+    min-height: 11rem !important;
+    border-radius: 0.5rem !important;
+    border: 1px solid var(--border) !important;
+    background: color-mix(in srgb, var(--surface2) 92%, var(--surface) 8%) !important;
+    padding: 0.65rem 0.85rem !important;
+    font-family: ui-monospace, 'Cascadia Code', 'Consolas', monospace !important;
+    font-size: 0.8125rem !important;
+    line-height: 1.55 !important;
+    color: var(--text) !important;
+    resize: vertical !important;
+}
+
+#cl-checklist-form .cl-field-hint {
+    font-size: 0.75rem !important;
+    line-height: 1.45 !important;
+    color: var(--muted) !important;
+    margin-top: 0.35rem !important;
+}
+
+#cl-checklist-form .cl-line-meta {
+    font-size: 0.75rem !important;
+    line-height: 1.45 !important;
+    color: var(--muted) !important;
+}
+
+#cl-checklist-form .cl-line-meta strong,
+#cl-checklist-form .cl-line-meta .cl-line-count {
+    color: var(--text) !important;
+    font-weight: 600 !important;
+}
+
+#cl-checklist-form button[type='submit'] {
+    border-radius: 0.5rem !important;
+    min-height: 2.75rem !important;
+    padding: 0.5rem 1.35rem !important;
+    border: 1px solid transparent !important;
+    background: var(--accent-secondary) !important;
+    background-image: none !important;
+    color: var(--on-accent) !important;
+    font-size: 0.8125rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.02em !important;
+    box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+    cursor: pointer !important;
+    transition:
+        opacity 0.15s ease,
+        transform 0.12s ease;
+}
+
+#cl-checklist-form button[type='submit']:hover {
+    opacity: 0.96 !important;
+}
+
+#cl-checklist-form button[type='submit']:active {
+    transform: translateY(1px) !important;
+}
+
+#cl-checklist-form a.cl-btn--outline {
+    border-radius: 0.5rem !important;
+    min-height: 2.75rem !important;
+    padding: 0.5rem 1.25rem !important;
+    font-size: 0.8125rem !important;
+    font-weight: 600 !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface2) !important;
+    color: var(--text) !important;
+}
+
+#cl-checklist-form a.cl-btn--outline:hover {
+    border-color: var(--accent) !important;
+    color: var(--accent) !important;
+    background: var(--accent-bg) !important;
+}
+
+/* Fields panel — subtle inset panel */
+#cl-checklist-form .cl-form-fields {
+    border-radius: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+    background: color-mix(in srgb, var(--surface2) 55%, transparent);
+    padding: 1.25rem 1.25rem 1.35rem;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+@media (min-width: 768px) {
+    #cl-checklist-form .cl-form-fields {
+        padding: 1.5rem 1.5rem 1.6rem;
+    }
+}
+
+/* Active template row */
+#cl-checklist-form .cl-active-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem 1.25rem;
+    padding: 1rem 1.15rem;
+    border-radius: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+    background: color-mix(in srgb, var(--surface) 70%, var(--surface2) 30%);
+}
+
+#cl-checklist-form .cl-active-row__title {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0;
+}
+
+#cl-checklist-form .cl-active-row__sub {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--muted);
+    max-width: 42rem;
+}
+
+#cl-checklist-form .cl-active-row__check {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+}
+
+#cl-checklist-form .cl-active-row__input {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 0.35rem;
+    border: 1px solid var(--border);
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.cl-admin-page {
+    --cl-stack: 2.5rem;
+    --cl-pad-x: 1.5rem; /* matches card px-6 / shell pad */
+    --cl-control-h: 2.75rem; /* min-h-11 — same as x-input / x-select */
+    --cl-radius: 0.5rem;
+    --cl-text-label: 0.6875rem; /* ~11px */
+    display: flex;
+    flex-direction: column;
+    gap: var(--cl-stack);
+}
+
+/* Buttons: one system (matches control height + invoice topbar tone) */
+.cl-admin-page .cl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: var(--cl-control-h);
+    padding: 0.5rem 1.125rem;
+    border-radius: var(--cl-radius);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.2;
+    font-family: inherit;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition:
+        background 0.2s,
+        border-color 0.2s,
+        color 0.2s,
+        opacity 0.2s,
+        box-shadow 0.2s;
+    box-sizing: border-box;
+}
+
+.cl-admin-page .cl-btn--primary {
+    background: var(--accent-secondary);
+    color: var(--on-accent);
+}
+
+.cl-admin-page .cl-btn--primary:hover {
+    opacity: 0.95;
+}
+
+.cl-admin-page .cl-btn--outline {
+    background: var(--surface2);
+    color: var(--text);
+    border-color: var(--border);
+}
+
+.cl-admin-page .cl-btn--outline:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-bg);
+}
+
+.cl-admin-page .cl-btn--ghost {
+    min-height: auto;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    background: transparent;
+    color: var(--accent);
+    border-color: transparent;
+}
+
+.cl-admin-page .cl-btn--ghost:hover {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.cl-admin-page .cl-btn--muted {
+    min-height: auto;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    background: transparent;
+    color: var(--muted);
+    border-color: transparent;
+}
+
+.cl-admin-page .cl-btn--muted:hover {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* Card header — icon well + aligned typography */
+.cl-card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: var(--cl-pad-x);
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.cl-card-header__icon {
+    display: flex;
+    height: 2.5rem;
+    width: 2.5rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--cl-radius);
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface2) 85%, transparent);
+    color: var(--accent);
+}
+
+.cl-card-header__body {
+    min-width: 0;
+    flex: 1;
+}
+
+/* Section titles — match form label + heading rhythm */
+.cl-admin-page .cl-section-label {
+    font-size: var(--cl-text-label);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.25rem;
+}
+
+.cl-admin-page .cl-section-title {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--text);
+}
+
+.cl-admin-page .cl-section-desc {
+    margin-top: 0.375rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.cl-admin-page .cl-section-desc code {
+    font-size: 0.75rem;
+}
+
+/* Form footer — actions separated from fields */
+.cl-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding-top: 1.25rem;
+    margin-top: 0.25rem;
+    border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.cl-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+@media (max-width: 900px) {
+    .cl-stat-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Table scroll + edge hint */
+.cl-table-scroll {
+    position: relative;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-inline: 1rem;
+}
+
+@supports (scrollbar-width: thin) {
+    .cl-table-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+    }
+}
+
+/* Table polish inside FlowOS data table shell */
+.cl-admin-page .flowos-data-table__scroll table.cl-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.cl-admin-page .flowos-data-table__scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    box-shadow: 0 1px 0 var(--border);
+}
+
+.cl-admin-page .flowos-data-table__scroll tbody tr:nth-child(even) td {
+    background: color-mix(in srgb, var(--surface2) 55%, transparent);
+}
+
+.cl-admin-page .flowos-data-table__scroll tbody tr:hover td {
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface)) !important;
+}
+
+.cl-admin-page .flowos-data-table__scroll tbody tr:focus-within td {
+    outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: -1px;
+}
+
+.cl-div-chip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9999px;
+    border: 1px solid var(--bd, var(--border));
+    padding: 0.15rem 0.55rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    font-family: ui-monospace, monospace;
+    letter-spacing: 0.02em;
+    background: var(--bg, var(--surface2));
+    color: var(--fg, var(--text));
+}
+
+.cl-form-textarea {
+    font-family: ui-monospace, 'Cascadia Code', 'Consolas', monospace;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    min-height: 11rem;
+}
+
+.cl-text-meta {
+    font-size: 0.6875rem;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+/* Toolbar + table chrome — same horizontal rhythm as form card (24px) */
+.cl-admin-page .flowos-data-table__toolbar.cl-data-toolbar {
+    padding: 1rem var(--cl-pad-x);
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+}
+
+.cl-data-toolbar .cl-toolbar-intro {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.cl-data-toolbar .cl-toolbar {
+    flex: 1 1 min(100%, 44rem);
+    margin-left: auto;
+    justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+    .cl-admin-page .flowos-data-table__toolbar.cl-data-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cl-data-toolbar .cl-toolbar {
+        margin-left: 0;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cl-data-toolbar .cl-toolbar-actions {
+        margin-left: 0;
+        width: 100%;
+        justify-content: stretch;
+    }
+
+    .cl-data-toolbar .cl-toolbar-actions .cl-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
+.cl-flash-dismiss {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    opacity: 0.85;
+}
+
+.cl-flash-dismiss:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.cl-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+}
+
+.cl-toolbar-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: min(100%, 12rem);
+}
+
+.cl-toolbar-field--grow {
+    flex: 1 1 14rem;
+    min-width: min(100%, 16rem);
+}
+
+.cl-toolbar-label {
+    font-size: var(--cl-text-label);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.cl-toolbar-input,
+.cl-toolbar-select {
+    border-radius: var(--cl-radius);
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    padding: 0.5rem 0.75rem;
+    min-height: var(--cl-control-h);
+    width: 100%;
+    box-sizing: border-box;
+    transition:
+        border-color 0.15s,
+        box-shadow 0.15s;
+}
+
+.cl-toolbar-input::placeholder {
+    color: color-mix(in srgb, var(--muted) 85%, transparent);
+}
+
+.cl-toolbar-input:focus,
+.cl-toolbar-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-bg) 90%, transparent);
+}
+
+.cl-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-left: auto;
+}
+
+.cl-icon {
+    display: inline-block;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+
+.cl-empty {
+    padding: 3rem 1.5rem;
+    text-align: center;
+}
+
+.cl-empty-icon {
+    margin: 0 auto 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface2) 90%, transparent);
+    color: var(--muted);
+}
+
+.cl-reveal {
+    animation: cl-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cl-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

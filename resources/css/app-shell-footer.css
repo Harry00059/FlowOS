@@ -1,0 +1,94 @@
+/**
+ * Global fixed footer — unified shell (admin, employee, accountant, HR).
+ * Height must match :root --app-shell-footer-height (flowos-shell-unified.css).
+ */
+body.app-shell {
+  /* Scroll targets / keyboard nav: keep last lines above fixed footer */
+  scroll-padding-bottom: calc(var(--app-shell-footer-height, 3rem) + 4px);
+}
+
+@media (max-width: 900px) {
+  body.app-shell.has-mobile-nav {
+    scroll-padding-bottom: calc(
+      var(--app-mobile-nav-height) + env(safe-area-inset-bottom, 0px) + var(--app-shell-footer-height, 3rem) + 4px
+    );
+  }
+}
+
+.app-shell-footer {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  height: var(--app-shell-footer-height, 3rem);
+  min-height: var(--app-shell-footer-height, 3rem);
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 92%, var(--surface));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+@media (min-width: 901px) {
+  .app-shell-footer {
+    left: var(--shell-sidebar-w, 256px);
+  }
+}
+
+/* Sit above the mobile bottom nav */
+@media (max-width: 900px) {
+  .app-shell-footer {
+    bottom: calc(var(--app-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    left: 0;
+    right: 0;
+  }
+}
+
+.app-shell-footer__inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+  padding: 0 max(var(--shell-pad-x, 24px), env(safe-area-inset-right, 0px)) 0
+    max(var(--shell-pad-x, 24px), env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+}
+
+.app-shell-footer__line {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.app-shell-footer__muted {
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.625rem;
+  opacity: 0.92;
+}
+
+.app-shell-footer__brand {
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  text-transform: none;
+}
+
+@media print {
+  .app-shell-footer {
+    display: none !important;
+  }
+}

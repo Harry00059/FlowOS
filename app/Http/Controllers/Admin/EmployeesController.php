@@ -82,10 +82,9 @@ class EmployeesController extends Controller
         $allowed = DivisionCalculatorMapping::fromPostedDivisions(explode(',', $divisionsCsv));
 
         try {
-            Employee::query()->create([
+            $employee = Employee::query()->create([
                 'name' => $name,
                 'username' => $username,
-                'password' => Hash::make($password),
                 'role' => $role,
                 'mobile' => $mobile,
                 'email' => $email,
@@ -93,6 +92,7 @@ class EmployeesController extends Controller
                 'allowed_calculators' => $allowed,
                 'status' => 'active',
             ]);
+            $employee->forceFill(['password' => Hash::make($password)])->save();
         } catch (\Throwable) {
             return back()->with('error', 'Could not add employee. Please try again.');
         }
@@ -235,10 +235,34 @@ SQL;
     private function roleConfig(): array
     {
         return [
-            'admin' => ['color' => '#EF4444', 'bg' => 'rgba(239,68,68,.12)', 'label' => 'Admin'],
-            'employee' => ['color' => '#FFEE32', 'bg' => 'rgba(255,238,50,.12)', 'label' => 'Employee'],
-            'accountant' => ['color' => '#10B981', 'bg' => 'rgba(16,185,129,.12)', 'label' => 'Accountant'],
-            'hr' => ['color' => '#8B5CF6', 'bg' => 'rgba(139,92,246,.12)', 'label' => 'HR'],
+            'admin' => [
+                'color' => '#EF4444',
+                'bg' => 'rgba(239,68,68,.12)',
+                'label' => 'Admin',
+                'twAvatar' => 'bg-gradient-to-br from-red-500 to-rose-600',
+                'twBadge' => 'border-red-500/40 bg-red-500/15 text-red-300',
+            ],
+            'employee' => [
+                'color' => '#FFEE32',
+                'bg' => 'rgba(255,238,50,.12)',
+                'label' => 'Employee',
+                'twAvatar' => 'bg-gradient-to-br from-yellow-400 to-amber-600',
+                'twBadge' => 'border-yellow-400/40 bg-yellow-400/10 text-yellow-200',
+            ],
+            'accountant' => [
+                'color' => '#10B981',
+                'bg' => 'rgba(16,185,129,.12)',
+                'label' => 'Accountant',
+                'twAvatar' => 'bg-gradient-to-br from-emerald-500 to-teal-600',
+                'twBadge' => 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+            ],
+            'hr' => [
+                'color' => '#8B5CF6',
+                'bg' => 'rgba(139,92,246,.12)',
+                'label' => 'HR',
+                'twAvatar' => 'bg-gradient-to-br from-violet-500 to-purple-700',
+                'twBadge' => 'border-violet-500/40 bg-violet-500/15 text-violet-200',
+            ],
         ];
     }
 

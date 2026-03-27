@@ -1,0 +1,200 @@
+/**
+ * SST Ventures OS — unified responsive shell (mobile / tablet / desktop)
+ * Load on authenticated app pages with body.app-shell; add body.has-mobile-nav when bottom nav is present.
+ */
+
+:root {
+  --app-sidebar-width: var(--shell-sidebar-w, 256px);
+  --app-layout-max: 900px;
+  --app-mobile-nav-height: 56px;
+}
+
+/* ── Narrow screens: hide fixed sidebar, full-width main ── */
+@media (max-width: 900px) {
+  body.app-shell aside.sidebar,
+  body.app-shell aside.admin-sidebar {
+    display: none !important;
+  }
+
+  body.app-shell .main,
+  body.app-shell .admin-main {
+    margin-left: 0 !important;
+  }
+
+  /* Space for fixed bottom navigation + notched devices */
+  body.app-shell.has-mobile-nav .main,
+  body.app-shell.has-mobile-nav .main > .page,
+  body.app-shell.has-mobile-nav main.page,
+  body.app-shell.has-mobile-nav .admin-main,
+  body.app-shell.has-mobile-nav .admin-main > .admin-page {
+    padding-bottom: calc(
+      var(--app-mobile-nav-height) + 12px + env(safe-area-inset-bottom, 0px) + var(--app-shell-footer-height, 3rem)
+    ) !important;
+  }
+
+  /* Centered / single-column admin tools without .main layout */
+  body.app-shell.has-mobile-nav.app-standalone {
+    padding-bottom: calc(
+      var(--app-mobile-nav-height) + 16px + env(safe-area-inset-bottom, 0px) + var(--app-shell-footer-height, 3rem)
+    );
+    box-sizing: border-box;
+  }
+
+  /* Job view: sticky Call/WA bar sits above footer + bottom nav */
+  body.app-shell.has-mobile-nav .mobile-sticky {
+    bottom: calc(
+      var(--app-mobile-nav-height) + env(safe-area-inset-bottom, 0px) + var(--app-shell-footer-height, 3rem)
+    );
+  }
+}
+
+/* ── Mobile bottom bar (shared) ── */
+.mobile-bottom-nav {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--surface2);
+  border-top: 1px solid var(--border);
+  z-index: 200;
+  padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  align-items: stretch;
+  justify-content: space-around;
+}
+
+@media (max-width: 900px) {
+  body.app-shell.has-mobile-nav .mobile-bottom-nav {
+    display: flex;
+  }
+}
+
+.mob-nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 2px;
+  min-width: 0;
+  transition: color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mob-nav-item:hover,
+.mob-nav-item.active {
+  color: var(--accent);
+}
+
+.mob-nav-item .mob-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+/* Optional emoji / text icons used on some employee pages */
+.mob-nav-item .mob-icon:not(svg) {
+  width: auto;
+  height: auto;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+/* Six slots (admin) — tighter labels */
+.mobile-bottom-nav.mnav-six .mob-nav-item {
+  font-size: 9px;
+  padding: 4px 1px;
+}
+
+.mobile-bottom-nav.mnav-six .mob-nav-item .mob-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Wide screens: never show bottom bar */
+@media (min-width: 901px) {
+  body.app-shell .mobile-bottom-nav {
+    display: none !important;
+  }
+
+  /* Undo mobile-only bottom padding on legacy .main wrappers only — do NOT revert .admin-page (fixed footer needs space) */
+  body.app-shell.has-mobile-nav .main,
+  body.app-shell.has-mobile-nav .main > .page,
+  body.app-shell.has-mobile-nav main.page {
+    padding-bottom: revert !important;
+  }
+
+  /* Shell content column: bottom padding = normal page pad + fixed footer band */
+  body.app-shell.has-mobile-nav .admin-main > .admin-page.flowos-page {
+    padding-bottom: calc(var(--shell-pad-y, 24px) + var(--app-shell-footer-height, 3rem)) !important;
+  }
+}
+
+/* Accountant legacy class — map to same behavior when shell is loaded */
+@media (max-width: 900px) {
+  body.app-shell.has-mobile-nav nav.mob-nav.mobile-bottom-nav,
+  body.app-shell.has-mobile-nav .mob-nav.mobile-bottom-nav {
+    display: flex !important;
+  }
+}
+
+/* ── Topbar: theme toggle + quick search (app.js injects button.tb-btn into .topbar-right) ──
+   Pages without local .tb-btn rules were falling back to UA styling (light gray boxes). */
+body.app-shell .topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+body.app-shell .topbar-right button.tb-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font: inherit;
+  line-height: 0;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+body.app-shell .topbar-right button.tb-btn:hover {
+  border-color: var(--accent-border);
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+body.app-shell .topbar-right button.tb-btn:focus {
+  outline: none;
+}
+
+body.app-shell .topbar-right button.tb-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+body.app-shell .topbar-right button.tb-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+}

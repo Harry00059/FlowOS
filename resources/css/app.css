@@ -1,4 +1,29 @@
 @import 'tailwindcss';
+@import './flowos-themes.css';
+@import './flowos-shell-unified.css';
+@import './flowos-ui-system.css';
+@import './admin-standard-pages.css';
+@import './login-motion.css';
+@import './app-shell.css';
+@import './app-shell-footer.css';
+@import './command-center.css';
+@import './employee-shell.css';
+@import './event-wishes-widget.css';
+@import './flowchat-fab.css';
+@import './flowos-animations.css';
+@import './invoice-pro.css';
+@import './invoices-index.css';
+@import './flowos-pagination.css';
+@import './flowos-timeline.css';
+@import './crm-customer-show.css';
+/* Checklist admin — load last so scoped form rules win over generic layers */
+@import './checklists-admin.css';
+@import './reports-admin.css';
+@import './admin-settings-lab.css';
+
+[x-cloak] {
+    display: none !important;
+}
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -6,6 +31,6 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }

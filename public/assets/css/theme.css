@@ -6,6 +6,16 @@ html {
     color-scheme: dark light;
 }
 
+/* App shell geometry — available before Vite CSS (must match flowos-themes.css) */
+:root {
+    --shell-sidebar-w: 256px;
+    --shell-topbar-h: 58px;
+    --shell-pad-x: 24px;
+    --shell-pad-y: 24px;
+    --shell-gap-section: 20px;
+    --shell-gap-block: 16px;
+}
+
 /* Default dark (matches prior PHP stack before theme-init paints) */
 :root,
 [data-theme="dark"] {

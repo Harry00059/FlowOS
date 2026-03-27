@@ -1,24 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard — SST Ventures OS</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="{{ asset('assets/js/theme-init.js') }}"></script>
-    <link rel="stylesheet" href="{{ asset('assets/css/theme.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-dashboard.css') }}">
-</head>
-<body class="admin-app app-shell has-mobile-nav">
+@extends('layouts.shell', ['mobileNavActive' => 'dashboard'])
 
-@include('admin.partials.sidebar')
+@section('title', 'Dashboard — SST Ventures OS')
 
-<div class="admin-main">
-    @include('admin.partials.topbar')
-
-    <div class="admin-page">
-        <div class="admin-breadcrumb">
+@section('content')
+    <div class="admin-dashboard-page page-fade">
+        <div class="breadcrumb">
             <span>Dashboard</span>
         </div>
 
@@ -26,7 +12,7 @@
             <div class="briefing-header">
                 <div class="briefing-greeting">
                     <div class="briefing-orb" aria-hidden="true">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24" style="color:rgba(255,255,255,.95)">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24" class="text-white/95">
                             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
                             <path d="m9 12 2 2 4-4"/>
                         </svg>
@@ -71,18 +57,20 @@
                     </div>
                     <div class="briefing-actions">
                         @if ($unapprovedToday > 0)
-                            <a href="{{ url('/admin/approve-day') }}" class="briefing-btn primary">Review approvals →</a>
+                            <a href="{{ route('admin.approve-day') }}" class="briefing-btn primary">Review approvals →</a>
                         @endif
                         @if ($pendingResetCount > 0)
-                            <a href="{{ url('/admin/employees') }}" class="briefing-btn primary">Password resets →</a>
+                            <a href="{{ route('admin.password-reset-requests.index') }}" class="briefing-btn primary">Password resets →</a>
                         @endif
-                        <a href="{{ url('/admin/jobs') }}" class="briefing-btn secondary">View all jobs</a>
+                        <a href="{{ route('admin.jobs.index') }}" class="briefing-btn secondary">View all jobs</a>
                         <a href="{{ url('/admin/reports') }}" class="briefing-btn secondary">Reports</a>
                     </div>
                     @if (! empty($upcomingFollowups))
                         <div class="briefing-insights briefing-followups">
                             <div class="briefing-insight">
-                                <span class="bullet" aria-hidden="true">📋</span>
+                                <span class="inline-flex shrink-0 text-[var(--muted)]" aria-hidden="true">
+                                    <x-flowos-icon name="clipboard" class="h-4 w-4" />
+                                </span>
                                 <span><strong>Upcoming follow-ups (7 days)</strong></span>
                             </div>
                             @foreach ($upcomingFollowups as $fu)
@@ -123,14 +111,17 @@
             </div>
         </section>
 
-        <section class="admin-card" aria-labelledby="review-heading">
+        <section class="admin-card today-review-card" aria-labelledby="review-heading">
             <div class="card-head flex-wrap">
                 <div>
-                    <div class="card-title" id="review-heading">📋 Today's Review</div>
+                    <div class="card-title flex items-center gap-2" id="review-heading">
+                        <x-flowos-icon name="clipboard" class="h-5 w-5 shrink-0 text-[var(--muted)]" />
+                        Today’s Review
+                    </div>
                     <div class="card-sub">End-of-day job approval</div>
                 </div>
                 @if ($unapprovedToday > 0)
-                    <a href="{{ url('/admin/approve-day') }}" class="card-btn">Review Now →</a>
+                    <a href="{{ route('admin.approve-day') }}" class="card-btn" style="display:inline-flex;align-items:center;gap:6px;">Review Now →</a>
                 @endif
             </div>
             <div class="review-card-body">
@@ -146,12 +137,18 @@
                     <div class="review-sub">Jobs created today awaiting admin approval</div>
                 </div>
                 @if ($unapprovedToday > 0)
-                    <span class="badge badge-pending badge-pending-lg">⏳ Pending</span>
+                    <span class="badge badge-pending badge-pending-lg inline-flex items-center gap-1.5">
+                        <x-flowos-icon name="clock" class="h-4 w-4" /> Pending
+                    </span>
                 @else
-                    <span class="review-ok-emoji" aria-hidden="true">✅</span>
+                    <span class="review-ok-emoji inline-flex text-emerald-400" aria-hidden="true">
+                        <x-flowos-icon name="check" class="h-6 w-6" />
+                    </span>
                 @endif
             </div>
         </section>
+
+        @include('admin.partials.unified_timeline')
 
         <div class="stats-grid" role="list">
             <div class="stat-card blue" role="listitem">
@@ -226,7 +223,13 @@
             </div>
             <div class="recent-jobs-grid">
                 @foreach ($recentByDivision as $code => $data)
-                    <div class="recent-panel recent-panel-{{ $code }}" style="--panel-border:{{ $data['accent']['border'] }};--panel-bg:{{ $data['accent']['bg'] }};--panel-head:{{ $data['accent']['head'] }}">
+                    @php
+                        $acc = $data['accent'] ?? ['border' => 'var(--accent)', 'bg' => 'rgba(99,173,242,.06)', 'head' => 'var(--accent)'];
+                    @endphp
+                    <div
+                        class="recent-panel recent-panel-{{ $code }}"
+                        style="--panel-border: {{ $acc['border'] }}; --panel-bg: {{ $acc['bg'] }}; --panel-head: {{ $acc['head'] }};"
+                    >
                         <div class="recent-panel-head">
                             <span class="recent-panel-badge">{{ strtoupper($code) }}</span>
                             <span class="recent-panel-name">{{ $data['name'] }}</span>
@@ -255,15 +258,10 @@
                                 </div>
                             @endif
                         </div>
-                        <a href="{{ url('/admin/jobs?div='.urlencode(strtoupper($code))) }}" class="recent-panel-footer">View all {{ strtoupper($code) }} jobs →</a>
+                        <a href="{{ route('admin.jobs.index', ['div' => strtoupper($code), 'page' => 1]) }}" class="recent-panel-footer">View all {{ strtoupper($code) }} jobs →</a>
                     </div>
                 @endforeach
             </div>
         </section>
     </div>
-</div>
-
-@include('admin.partials.mobile_nav', ['active' => 'dashboard'])
-
-</body>
-</html>
+@endsection

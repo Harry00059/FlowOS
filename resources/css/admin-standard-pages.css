@@ -1,0 +1,116 @@
+/**
+ * FlowOS — shared admin list/settings layout (shell pages only).
+ * Default: full width of the main column, aligned to the sidebar (no centered “island”).
+ * Optional: .admin-page-standard--reading caps long prose; data/tooling stays full width.
+ */
+
+body.app-shell .admin-page.flowos-page .admin-page-standard {
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+    box-sizing: border-box;
+}
+
+/* Long-form copy only — keeps a comfortable measure without re-centering the whole page */
+body.app-shell .admin-page.flowos-page .admin-page-standard.admin-page-standard--reading {
+    max-width: min(1280px, 100%);
+    margin-right: auto;
+}
+
+.admin-page-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--shell-gap-section, 20px);
+    isolation: isolate;
+}
+
+/* Single chrome block in vertical stack (breadcrumb + H1) */
+.admin-page-intro {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.admin-page-intro .admin-breadcrumb {
+    margin-bottom: 0;
+}
+
+.admin-page-intro .admin-page-header {
+    margin-bottom: 0;
+}
+
+/* Expenses — stats row + filters (explicit stack; no negative overlap with cards below) */
+.admin-expenses-page .admin-expenses-summary {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.875rem;
+}
+
+@media (min-width: 640px) {
+    .admin-expenses-page .admin-expenses-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1024px) {
+    .admin-expenses-page .admin-expenses-summary {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.admin-expenses-page .admin-expenses-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+@media (min-width: 1024px) {
+    .admin-expenses-page .admin-expenses-toolbar {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+}
+
+/* Reusable tab row (used with Blade conditionals for active state) */
+.admin-tab-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.admin-tab-row a {
+    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+    padding: 0.5rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+        color 0.15s,
+        border-color 0.15s,
+        background 0.15s;
+}
+
+.admin-tab-row a:not(.admin-tab-row__a--active) {
+    background: var(--surface2);
+    color: var(--muted);
+}
+
+.admin-tab-row a:not(.admin-tab-row__a--active):hover {
+    color: var(--text);
+}
+
+.admin-tab-row a.admin-tab-row__a--active {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+}
+
+/* Settings — sticky save bar aligns with sidebar width */
+@media (min-width: 901px) {
+    .admin-settings-save-bar {
+        left: var(--shell-sidebar-w, 256px) !important;
+    }
+}

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    @include('layouts.partials.shell-head')
+    <script>
+        window.__FLOWOS_SHELL__ = @json($shellClientConfig ?? []);
+    </script>
+    @stack('styles')
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="app-shell role-shell role-shell--{{ $shellRole }} has-mobile-nav min-h-dvh text-gray-200 antialiased @yield('body_class')" data-role="{{ $shellRole }}">
+@include($shellSidebar, $shellSidebarData)
+
+<div class="admin-main">
+    @include($shellTopbar)
+
+    <div class="admin-page flowos-page">
+        @yield('content')
+    </div>
+
+    @include('layouts.partials.shell-footer')
+</div>
+
+<x-shell.mobile-nav :items="$mobileNavItems" />
+<x-toast />
+@stack('scripts')
+</body>
+</html>

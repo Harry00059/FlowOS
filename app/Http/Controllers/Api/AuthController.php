@@ -2,16 +2,82 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\ApiResponse;
+use App\Http\Controllers\AuthController as WebAuthController;
 use App\Http\Controllers\Controller;
+use App\Models\Employee;
+use App\Services\EmployeeAuthService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AuthController extends Controller
 {
-    public function login(Request $request)
+    public function __construct(
+        private readonly EmployeeAuthService $employeeAuth,
+    ) {}
+
+    public function login(Request $request): JsonResponse
     {
-        return response()->json([
-            'ok' => true,
-            'redirect' => '/dashboard'
+        $credentials = $request->validate([
+            'username' => ['required', 'string'],
+            'password' => ['required', 'string'],
+        ]);
+
+        [$user, $reason] = $this->employeeAuth->authenticate(
+            trim($credentials['username']),
+            trim($credentials['password'])
+        );
+
+        if (! $user instanceof Employee) {
+            $message = $reason === 'inactive'
+                ? 'This account is not active.'
+                : 'Invalid username or password.';
+
+            return ApiResponse::error($message, 401);
+        }
+
+        $tokenName = 'api';
+        $token = $user->createToken($tokenName)->plainTextToken;
+
+        $redirect = WebAuthController::dashboardPathForRole($user->role);
+
+        return ApiResponse::success([
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'role' => $user->role,
+            ],
+            'redirect' => $redirect,
+        ], 'Signed in successfully.');
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($user instanceof Employee) {
+            $user->currentAccessToken()?->delete();
+        }
+
+        return ApiResponse::success([], 'Signed out.');
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof Employee) {
+            return ApiResponse::error('Unauthenticated.', 401);
+        }
+
+        return ApiResponse::success([
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'role' => $user->role,
+            ],
         ]);
     }
 }

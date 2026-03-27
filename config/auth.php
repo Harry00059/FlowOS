@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\User;
+use App\Models\Employee;
 
 return [
 
@@ -19,6 +19,17 @@ return [
         'guard' => env('AUTH_GUARD', 'web'),
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Remember-me cookie lifetime (days)
+    |--------------------------------------------------------------------------
+    |
+    | Applied to the web session guard; stored as minutes on the guard.
+    |
+    */
+
+    'remember_days' => (int) env('AUTH_REMEMBER_DAYS', 30),
 
     /*
     |--------------------------------------------------------------------------
@@ -62,11 +73,11 @@ return [
     */
 
     'providers' => [
-    'users' => [
-        'driver' => 'eloquent',
-        'model' => App\Models\Employee::class, // 🔥 IMPORTANT
+        'users' => [
+            'driver' => 'eloquent',
+            'model' => Employee::class, // 🔥 IMPORTANT
+        ],
     ],
-],
 
     /*
     |--------------------------------------------------------------------------

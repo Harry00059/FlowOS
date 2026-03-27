@@ -1,6 +1,54 @@
 /**
- * SST — optional page transition hooks (no-op baseline; extend app-wide if needed).
+ * SST Ventures OS — MPA View Transitions (optional; Chromium)
+ * Paired with public/assets/js/transitions.js
  */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+
 html.sst-page-transitioning {
-    pointer-events: none;
+  pointer-events: none;
+}
+
+/* Simple liquid-style bar (when transitions.js uses liquid mode) */
+#sst-progress-wrap {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 99999;
+  pointer-events: none;
+}
+
+#sst-progress-wrap.hidden {
+  display: none;
+}
+
+.sst-liquid-progress {
+  height: 3px;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent, #6366f1), var(--accent-secondary, #a855f7), #10b981);
+  border-radius: 0 2px 2px 0;
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.45);
+  transition: width 0.28s ease;
+}
+
+.sst-liquid-progress.done {
+  opacity: 0;
+  transition:
+    width 0.2s ease,
+    opacity 0.35s ease 0.1s;
 }

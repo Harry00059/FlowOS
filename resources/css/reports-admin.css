@@ -1,0 +1,415 @@
+/* Admin reports — scoped to .reports-legacy-scope (body_class on layout) */
+.reports-legacy-scope .reports-legacy-inner {
+    flex: 1;
+    width: 100%;
+}
+
+.reports-legacy-scope .filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+}
+.reports-legacy-scope .filter-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.reports-legacy-scope .filter-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-right: 4px;
+}
+.reports-legacy-scope .chip {
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--muted);
+    text-decoration: none;
+    transition: 0.15s;
+}
+.reports-legacy-scope .chip:hover,
+.reports-legacy-scope .chip.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-bg);
+}
+.reports-legacy-scope .chip-div:hover,
+.reports-legacy-scope .chip-div.active {
+    background: rgba(255, 255, 255, 0.04);
+}
+.reports-legacy-scope .custom-dates label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-right: 4px;
+}
+.reports-legacy-scope .finput-sm {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--text);
+    font-family: inherit;
+    outline: none;
+}
+.reports-legacy-scope .finput-sm:focus {
+    border-color: var(--accent);
+}
+.reports-legacy-scope .btn-sm {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--accent);
+    color: var(--on-accent);
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+}
+.reports-legacy-scope .btn-sm:hover {
+    opacity: 0.9;
+}
+
+.reports-legacy-scope .daily-summary-card {
+    margin-bottom: 24px;
+}
+.reports-legacy-scope .daily-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+}
+.reports-legacy-scope .daily-kpi {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+}
+.reports-legacy-scope .dk-val {
+    display: block;
+    font-size: 1.4rem;
+    font-weight: 800;
+}
+.reports-legacy-scope .dk-lbl {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-top: 4px;
+}
+.reports-legacy-scope .daily-emp-section {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+.reports-legacy-scope .daily-emp-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+
+.reports-legacy-scope .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 24px;
+}
+.reports-legacy-scope .kpi-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+}
+.reports-legacy-scope .kpi-box::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+}
+.reports-legacy-scope .kpi-box.k1::after {
+    background: linear-gradient(90deg, var(--accent-secondary), var(--accent));
+}
+.reports-legacy-scope .kpi-box.k2::after {
+    background: linear-gradient(90deg, #10b981, var(--accent));
+}
+.reports-legacy-scope .kpi-box.k3::after {
+    background: linear-gradient(90deg, #f59e0b, #ea580c);
+}
+.reports-legacy-scope .kpi-box.k4::after {
+    background: linear-gradient(90deg, #7c3aed, #db2777);
+}
+.reports-legacy-scope .kpi-box.k5::after {
+    background: linear-gradient(90deg, #ef4444, #f59e0b);
+}
+.reports-legacy-scope .kpi-box.k6::after {
+    background: linear-gradient(90deg, #059669, #10b981);
+}
+.reports-legacy-scope .kpi-num {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+}
+.reports-legacy-scope .kpi-lbl {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+.reports-legacy-scope .kpi-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+}
+
+.reports-legacy-scope .section-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.reports-legacy-scope .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    overflow: hidden;
+}
+.reports-legacy-scope .card-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.reports-legacy-scope .card-sub {
+    padding: 0 16px 10px;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.45;
+}
+.reports-legacy-scope .card-body {
+    padding: 16px;
+}
+
+.reports-legacy-scope .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.reports-legacy-scope .bar-label {
+    font-size: 12px;
+    min-width: 120px;
+    color: var(--text);
+    font-weight: 500;
+}
+.reports-legacy-scope .bar-track {
+    flex: 1;
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 20px;
+    overflow: hidden;
+}
+.reports-legacy-scope .bar-fill {
+    height: 100%;
+    border-radius: 20px;
+    transition: width 0.6s ease;
+}
+.reports-legacy-scope .bar-val {
+    font-size: 12px;
+    font-weight: 700;
+    min-width: 80px;
+    text-align: right;
+    color: var(--text);
+}
+
+.reports-legacy-scope .trend-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.reports-legacy-scope .trend-table th {
+    padding: 8px 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+}
+.reports-legacy-scope .trend-table td {
+    padding: 10px;
+    font-size: 0.82rem;
+    border-bottom: 1px solid var(--border);
+}
+.reports-legacy-scope .trend-table tr:last-child td {
+    border-bottom: none;
+}
+.reports-legacy-scope .trend-table tr:hover td {
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.reports-legacy-scope .cust-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+}
+.reports-legacy-scope .cust-row:last-child {
+    border-bottom: none;
+}
+.reports-legacy-scope .cust-rank {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--muted);
+    min-width: 24px;
+}
+.reports-legacy-scope .cust-name {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 600;
+}
+.reports-legacy-scope .cust-jobs {
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+.reports-legacy-scope .cust-amt {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--green);
+}
+
+.reports-legacy-scope .table-x-scroll {
+    overflow-x: auto;
+}
+.reports-legacy-scope .ratings-head-row {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.reports-legacy-scope .ratings-stat-big {
+    font-size: 28px;
+    font-weight: 800;
+}
+.reports-legacy-scope .ratings-stat-sub {
+    font-size: 11px;
+    color: var(--muted);
+}
+.reports-legacy-scope .ratings-empty-note {
+    font-size: 13px;
+    color: var(--muted);
+}
+.reports-legacy-scope .inline-muted {
+    font-size: 13px;
+    color: var(--muted);
+}
+.reports-legacy-scope .empty-period {
+    text-align: center;
+    color: var(--muted);
+    padding: 20px;
+    font-size: 13px;
+}
+
+@media (max-width: 1024px) {
+    .reports-legacy-scope .kpi-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .reports-legacy-scope .section-grid {
+        grid-template-columns: 1fr;
+    }
+    .reports-legacy-scope .daily-kpi-row {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+@media (max-width: 900px) {
+    .reports-legacy-scope .kpi-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+@media (max-width: 600px) {
+    .reports-legacy-scope .daily-kpi-row {
+        grid-template-columns: 1fr;
+    }
+    .reports-legacy-scope .kpi-grid {
+        grid-template-columns: 1fr;
+    }
+    .reports-legacy-scope .bar-label {
+        min-width: 72px;
+        font-size: 11px;
+    }
+    .reports-legacy-scope .bar-val {
+        min-width: 56px;
+        font-size: 11px;
+    }
+}
+.reports-legacy-scope .dk-val-accent {
+    color: var(--accent);
+}
+.reports-legacy-scope .dk-val-green {
+    color: var(--green);
+}
+.reports-legacy-scope .kpi-num-green {
+    color: var(--green);
+}
+.reports-legacy-scope .kpi-num-amber {
+    color: var(--amber);
+}
+.reports-legacy-scope .kpi-num-red {
+    color: var(--red);
+}
+.reports-legacy-scope .ratings-accent {
+    color: var(--accent);
+}
+.reports-legacy-scope .trend-cell-accent {
+    color: var(--accent);
+    font-weight: 600;
+}
+.reports-legacy-scope .trend-cell-amber {
+    color: var(--amber);
+    font-weight: 600;
+}
+.reports-legacy-scope .trend-cell-green {
+    color: var(--green);
+    font-weight: 600;
+}
+.reports-legacy-scope .trend-cell-text {
+    font-weight: 600;
+    color: var(--text);
+}
+.reports-legacy-scope .trend-empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 20px;
+}
+.reports-legacy-scope .bar-svg {
+    display: block;
+    width: 100%;
+    height: 8px;
+    border-radius: 20px;
+}
+.reports-legacy-scope .bar-fill-accent {
+    fill: var(--accent);
+}

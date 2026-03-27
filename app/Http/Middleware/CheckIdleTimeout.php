@@ -14,7 +14,7 @@ class CheckIdleTimeout
     /**
      * Enforce idle timeout using last_activity (throttled writes), matching legacy guard behavior.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {

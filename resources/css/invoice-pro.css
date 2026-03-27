@@ -1,0 +1,441 @@
+/**
+ * Professional Invoice Layout — SST Ventures
+ * Used across: print.php, share.php, quick_print.php, PDF output
+ * Design: Clean typography, clear hierarchy, India GST-compliant structure
+ */
+
+/* ── Base ───────────────────────────────────────────────────────────── */
+.inv-pro {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #1f2937;
+  max-width: 800px;
+  margin: 0 auto;
+  background: #ffffff;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+
+/* ── Header: Company + Invoice Meta ───────────────────────────────────── */
+.inv-pro-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 32px;
+  padding: 40px 48px 32px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-wrap: wrap;
+}
+.inv-pro-brand {
+  flex: 1;
+  min-width: 200px;
+}
+.inv-pro-logo {
+  height: 48px;
+  width: auto;
+  max-width: 180px;
+  object-fit: contain;
+  margin-bottom: 12px;
+  display: block;
+}
+.inv-pro-company {
+  font-size: 22px;
+  font-weight: 800;
+  color: #111827;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+.inv-pro-division {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 12px;
+}
+.inv-pro-contact {
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.6;
+}
+.inv-pro-contact strong {
+  color: #374151;
+}
+.inv-pro-meta {
+  text-align: right;
+  min-width: 180px;
+}
+.inv-pro-doctype {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #9ca3af;
+  margin-bottom: 4px;
+}
+.inv-pro-number {
+  font-size: 24px;
+  font-weight: 800;
+  color: #111827;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+.inv-pro-date,
+.inv-pro-job {
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 2px;
+}
+.inv-pro-status {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ── Bill To Section ─────────────────────────────────────────────────── */
+.inv-pro-billto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  padding: 32px 48px;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+}
+.inv-pro-billto-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #9ca3af;
+  margin-bottom: 8px;
+}
+.inv-pro-billto-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 6px;
+}
+.inv-pro-billto-detail {
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.7;
+}
+.inv-pro-billto-detail a {
+  color: #4f46e5;
+  text-decoration: none;
+}
+
+/* ── Line Items Table ────────────────────────────────────────────────── */
+.inv-pro-items {
+  padding: 32px 48px 24px;
+}
+.inv-pro-items-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #9ca3af;
+  margin-bottom: 16px;
+}
+.inv-pro-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.inv-pro-table thead th {
+  text-align: left;
+  padding: 12px 14px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #6b7280;
+  background: #f9fafb;
+  border-bottom: 2px solid #e5e7eb;
+  vertical-align: bottom;
+}
+.inv-pro-table thead th.inv-pro-th-sno {
+  width: 48px;
+}
+.inv-pro-table thead th.inv-pro-th-qty {
+  text-align: center;
+  width: 48px;
+}
+.inv-pro-table thead th.inv-pro-th-num {
+  text-align: right;
+}
+/* Fixed numeric columns so every rupee figure shares the same right edge (Indian billing) */
+.inv-pro-table thead th.inv-pro-th-rate {
+  padding: 12px 12px 12px 8px;
+}
+.inv-pro-table thead th.inv-pro-th-amt {
+  padding: 12px 12px 12px 8px;
+}
+.inv-pro-table thead th.inv-pro-th-rate,
+.inv-pro-table tbody td.inv-pro-td-rate {
+  width: 10.5rem;
+  max-width: 10.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+.inv-pro-table thead th.inv-pro-th-amt,
+.inv-pro-table tbody td.inv-pro-td-amt {
+  width: 11.5rem;
+  max-width: 11.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #111827;
+  box-sizing: border-box;
+  vertical-align: top;
+}
+.inv-pro-table tbody td.inv-pro-td-rate {
+  padding: 14px 12px 14px 8px;
+  vertical-align: top;
+}
+.inv-pro-table tbody td.inv-pro-td-amt {
+  padding: 14px 12px 14px 8px;
+}
+.inv-pro-table tbody td {
+  padding: 14px;
+  font-size: 13px;
+  color: #374151;
+  border-bottom: 1px solid #f3f4f6;
+}
+.inv-pro-table tbody tr:nth-child(even) {
+  background: #fafafa;
+}
+.inv-pro-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.inv-pro-table tbody td.inv-pro-td-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.inv-pro-table tbody td.inv-pro-td-qty {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.inv-pro-table tbody td.inv-pro-td-sno {
+  color: #9ca3af;
+  font-size: 12px;
+}
+
+/* ── Totals ───────────────────────────────────────────────────────────── */
+.inv-pro-totals {
+  padding: 0 48px 32px;
+  display: block;
+}
+.inv-pro-totals-table {
+  width: 280px;
+  margin-left: auto;
+  border-collapse: collapse;
+}
+.inv-pro-totals-table.inv-pro-totals-table--full {
+  width: 100%;
+  margin-left: 0;
+  table-layout: fixed;
+}
+.inv-pro-totals-table td {
+  padding: 8px 0;
+  font-size: 13px;
+}
+.inv-pro-totals-table .inv-pro-tlbl {
+  text-align: left;
+  color: #6b7280;
+  vertical-align: baseline;
+  padding-right: 8px;
+}
+.inv-pro-totals-table .inv-pro-tval {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  width: 11.5rem;
+  max-width: 11.5rem;
+  white-space: nowrap;
+  vertical-align: baseline;
+  padding-right: 12px;
+  padding-left: 8px;
+  box-sizing: border-box;
+}
+.inv-pro-totals-table .inv-pro-tfinal td {
+  border-top: 2px solid #e5e7eb;
+  padding-top: 14px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #111827;
+}
+.inv-pro-totals-table .inv-pro-tfinal .inv-pro-tval {
+  color: inherit;
+  font-weight: 700;
+}
+
+/* ── Payments Received ───────────────────────────────────────────────── */
+.inv-pro-payments {
+  padding: 24px 48px;
+  background: #f0fdf4;
+  border-top: 1px solid #dcfce7;
+  border-bottom: 1px solid #e5e7eb;
+}
+.inv-pro-payments-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #166534;
+  margin-bottom: 12px;
+}
+.inv-pro-payment-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #374151;
+  padding: 6px 0;
+  gap: 12px;
+  align-items: flex-start;
+}
+.inv-pro-payment-row strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  flex-shrink: 0;
+  min-width: 11.5rem;
+  padding-right: 12px;
+  box-sizing: border-box;
+}
+
+/* ── Balance / Amount Due ─────────────────────────────────────────────── */
+.inv-pro-balance {
+  margin: 0 48px 32px;
+  padding: 20px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+}
+.inv-pro-balance-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+}
+.inv-pro-balance-paid {
+  font-size: 11px;
+  color: #6b7280;
+  margin-top: 4px;
+}
+.inv-pro-balance-amount {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  min-width: 11.5rem;
+  text-align: right;
+  padding-right: 12px;
+  box-sizing: border-box;
+}
+
+/* ── Footer ───────────────────────────────────────────────────────────── */
+.inv-pro-footer {
+  padding: 24px 48px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.inv-pro-footer-note {
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+.inv-pro-footer-brand {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9ca3af;
+}
+.inv-pro-footer-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+.inv-pro-footer-powered {
+  font-size: 10px;
+  font-weight: 600;
+  color: #9ca3af;
+}
+
+/* ── Print Optimizations ─────────────────────────────────────────────── */
+@media print {
+  @page {
+    margin: 10mm;
+    size: A4 portrait;
+  }
+  .inv-pro {
+    box-shadow: none;
+  }
+  .inv-pro-logo {
+    display: none !important;
+  }
+  .inv-pro-header {
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+  .inv-pro-billto {
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+  .inv-pro-items {
+    padding-top: 20px;
+    padding-bottom: 16px;
+  }
+  .inv-pro-table thead {
+    display: table-header-group;
+  }
+  .inv-pro-table tbody tr {
+    page-break-inside: avoid;
+  }
+  .inv-pro-totals,
+  .inv-pro-payments,
+  .inv-pro-balance,
+  .inv-pro-footer {
+    page-break-inside: avoid;
+  }
+  .inv-pro-table tbody tr:nth-child(even) {
+    background: #f9fafb !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .inv-pro-payments {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+@media (max-width: 640px) {
+  .inv-pro-header,
+  .inv-pro-billto,
+  .inv-pro-items,
+  .inv-pro-totals,
+  .inv-pro-totals-table--full,
+  .inv-pro-payments,
+  .inv-pro-balance,
+  .inv-pro-footer {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .inv-pro-billto {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .inv-pro-meta {
+    text-align: left;
+  }
+}

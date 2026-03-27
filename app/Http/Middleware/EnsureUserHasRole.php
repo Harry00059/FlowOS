@@ -12,7 +12,7 @@ class EnsureUserHasRole
      * Restrict route to authenticated users whose role is in the comma-separated list.
      * Usage: middleware('role:admin,employee')
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next, string $roles = ''): Response
     {
@@ -28,9 +28,11 @@ class EnsureUserHasRole
             return $next($request);
         }
 
-        $role = $user->role ?? null;
+        // Normalize: DB values may not match exact casing (e.g. "Employee" vs "employee").
+        $userRole = strtolower(trim((string) ($user->role ?? '')));
+        $allowedLower = array_map(static fn (string $r) => strtolower(trim($r)), $allowed);
 
-        if (! in_array($role, $allowed, true)) {
+        if ($userRole === '' || ! in_array($userRole, $allowedLower, true)) {
             abort(Response::HTTP_FORBIDDEN);
         }
 

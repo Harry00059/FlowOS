@@ -1,29 +1,3 @@
-@php
-    $error = $errors->first() ?: (session('error') ?? '');
-    if ($error === '' && request('reason') === 'timeout') {
-        $error = 'Your session has expired due to inactivity. Please sign in again.';
-    }
-    $loginSideLogo = $loginSideLogo ?? null;
-
-    $loginIntroWebmFs = public_path('assets/media/login-intro.webm');
-    $loginIntroMp4Fs = public_path('assets/media/login-intro.mp4');
-    $loginIntroVideoWeb = asset('assets/media/login-intro.webm');
-    $loginIntroVideoMp4 = asset('assets/media/login-intro.mp4');
-    if (is_file($loginIntroWebmFs)) {
-        $loginIntroVideoWeb .= '?v=' . (int) filemtime($loginIntroWebmFs);
-    }
-    if (is_file($loginIntroMp4Fs)) {
-        $loginIntroVideoMp4 .= '?v=' . (int) filemtime($loginIntroMp4Fs);
-    }
-
-    $__sst_script_name = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
-    $__sst_app_base = dirname(dirname($__sst_script_name));
-    if ($__sst_app_base === '/' || $__sst_app_base === '.') {
-        $__sst_fc_sw_scope = '/flowchat/';
-    } else {
-        $__sst_fc_sw_scope = rtrim($__sst_app_base, '/') . '/flowchat/';
-    }
-@endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -34,10 +8,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="{{ asset('assets/js/theme-init.js') }}"></script>
-<script>window.SST_DEFAULT_TZ=@json(config('app.timezone'));</script>
+<script>
+(function(){
+    try {
+        if (sessionStorage.getItem('sst_login_intro_done') === '1') return;
+    } catch (e) {}
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('login-intro-pending');
+    }
+})();
+</script>
+<script>window.SST_DEFAULT_TZ=@json($officeTimezone);</script>
 <link rel="stylesheet" href="{{ asset('assets/css/theme.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/css/animations.css') }}">
-<link rel="stylesheet" href="{{ asset('assets/css/page-transitions.css') }}">
+@vite(['resources/css/app.css', 'resources/js/app.js'])
 <style>
 :root,[data-theme="light"]{
     --login-grid-line:rgba(48,77,109,.014);
@@ -867,24 +851,40 @@ html.login-intro-pending .login-wrap{
 }
 </style>
 </head>
-<body class="login-body">
-<script>
-(function(){
-    try {
-        if (sessionStorage.getItem('sst_login_intro_done') === '1') return;
-    } catch (e) {}
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        document.documentElement.classList.add('login-intro-pending');
-    }
-})();
-</script>
-<div id="loginIntroOverlay" class="login-intro-overlay" aria-hidden="true" role="dialog" aria-label="Intro video">
+<body
+    class="login-body"
+    x-data="loginPage({
+        healthUrl: @js($healthUrl),
+        officeTz: @js($officeTimezone),
+        intro: @js($loginIntro),
+        swScope: @js($flowchatSwScope),
+        initialError: @js($error),
+        oldUsername: @js(old('username')),
+    })"
+>
+<div
+    x-ref="introOverlay"
+    id="loginIntroOverlay"
+    class="login-intro-overlay"
+    aria-hidden="true"
+    role="dialog"
+    aria-label="Intro video"
+>
     <div class="login-intro-video-shell">
-        <video id="loginIntroVideo" class="login-intro-video" playsinline webkit-playsinline muted preload="none" disablePictureInPicture></video>
+        <video
+            x-ref="introVideo"
+            id="loginIntroVideo"
+            class="login-intro-video"
+            playsinline
+            webkit-playsinline
+            muted
+            preload="none"
+            disablePictureInPicture
+        ></video>
     </div>
-    <button type="button" class="login-intro-skip" id="loginIntroSkip">Skip</button>
+    <button type="button" class="login-intro-skip" id="loginIntroSkip" @click.prevent="finishIntro()">Skip</button>
 </div>
-<div id="loginSuccessOverlay" class="login-success-overlay" aria-hidden="true"></div>
+<div x-ref="successOverlay" id="loginSuccessOverlay" class="login-success-overlay" aria-hidden="true"></div>
 <script src="{{ asset('assets/js/preloader.js') }}"></script>
 <script>
 (function run(){
@@ -896,12 +896,9 @@ html.login-intro-pending .login-wrap{
     }
 })();
 </script>
-<script>
-window.SST_LOGIN_INTRO = @json(['webm' => $loginIntroVideoWeb, 'mp4' => $loginIntroVideoMp4], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-</script>
 <div class="login-top-actions">
-    <div id="systemStatus" class="system-status offline" role="status"><span class="dot" aria-hidden="true"></span><span class="label">Checking…</span></div>
-    <button type="button" class="login-theme-btn sst-magnetic" id="loginThemeBtn" aria-label="Toggle theme" onclick="var t=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';document.documentElement.setAttribute('data-theme',t);localStorage.setItem('sst-theme',t);location.reload();">
+    <div id="systemStatus" class="system-status" :class="statusMode" role="status"><span class="dot" aria-hidden="true"></span><span class="label" x-text="statusText"></span></div>
+    <button type="button" class="login-theme-btn sst-magnetic" id="loginThemeBtn" aria-label="Toggle theme" @click="toggleTheme()">
         <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
         <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
     </button>
@@ -910,14 +907,14 @@ window.SST_LOGIN_INTRO = @json(['webm' => $loginIntroVideoWeb, 'mp4' => $loginIn
 <div class="login-orb login-orb-2"></div>
 <div class="login-orb login-orb-3"></div>
 <div class="login-page">
-    {{-- Transparent side logo: place login-side-logo.png | .webp | .jpg | .jpeg in assets/img/ (FlowChat-style drop-in). --}}
-    <aside class="login-side-brand{{ $loginSideLogo === null ? ' login-side-brand--slot' : '' }}" aria-label="Brand logo">
+    {{-- Brand image: login-side-logo.* or logo.* in public/assets/img/ (see App\Support\BrandLogo). --}}
+    <aside class="login-side-brand motion-safe:animate-sst-login-brand motion-reduce:animate-none{{ $loginSideLogo === null ? ' login-side-brand--slot' : '' }}" aria-label="Brand logo">
         @if ($loginSideLogo !== null)
         <img src="{{ $loginSideLogo }}" alt="" class="login-side-logo" width="720" height="480" decoding="async">
         @endif
     </aside>
-    <div class="login-page-divider" aria-hidden="true"></div>
-    <div class="login-main-column">
+    <div class="login-page-divider motion-safe:animate-sst-login-divider motion-reduce:animate-none" aria-hidden="true"></div>
+    <div class="login-main-column motion-safe:animate-sst-login-main motion-reduce:animate-none">
     <div class="login-main-inner">
 <div class="login-wrap">
 
@@ -926,19 +923,22 @@ window.SST_LOGIN_INTRO = @json(['webm' => $loginIntroVideoWeb, 'mp4' => $loginIn
         <p class="login-logo-sub login-logo-sub--bounce">Business Operating System</p>
     </div>
 
-    <div class="login-card sst-dir-hover" id="loginCard">
+    <div class="login-card sst-dir-hover" id="loginCard" :class="{ 'scan-username': scanUsername }">
         <header class="login-card__header">
             <span class="version-badge">PROTOTYPE v1.0</span>
             <h1 class="login-title">Welcome back</h1>
             <p class="login-sub">Sign in to your account to continue</p>
         </header>
 
-        <div id="loginErrorBox" class="error-box{{ $error !== '' ? ' has-server-error is-visible' : '' }}">
-            {{ $error !== '' ? $error : '' }}
-        </div>
+        <div
+            id="loginErrorBox"
+            class="error-box"
+            :class="{ 'has-server-error': errorVisible, 'is-visible': errorVisible }"
+            x-text="errorText"
+        ></div>
 
         {{-- Relative /login so POST always matches the same host:port as this page (APP_URL alone breaks php artisan serve on :8000). --}}
-        <form method="POST" action="/login" id="loginForm" novalidate>
+        <form method="POST" action="/login" id="loginForm" x-ref="loginForm" novalidate @submit="submitLogin($event)">
             @csrf
             <div class="form-group" id="groupUsername">
                 <label class="form-label" for="loginUsername">Username</label>
@@ -947,9 +947,12 @@ window.SST_LOGIN_INTRO = @json(['webm' => $loginIntroVideoWeb, 'mp4' => $loginIn
                     name="username"
                     id="loginUsername"
                     class="form-input"
+                    :class="usernameFieldClass()"
                     placeholder="Enter your username"
                     autocomplete="username"
-                    value="{{ old('username') }}"
+                    x-model="username"
+                    @focus="scanUsername = true"
+                    @blur="scanUsername = false"
                     required
                 >
             </div>
@@ -957,17 +960,27 @@ window.SST_LOGIN_INTRO = @json(['webm' => $loginIntroVideoWeb, 'mp4' => $loginIn
                 <label class="form-label" for="loginPassword">Password</label>
                 <div class="password-wrap">
                     <input
-                        type="password"
+                        :type="showPassword ? 'text' : 'password'"
                         name="password"
                         id="loginPassword"
                         class="form-input"
+                        :class="passwordFieldClass()"
                         placeholder="Enter your password"
                         autocomplete="current-password"
+                        x-model="password"
                         required
                     >
-                    <button type="button" class="toggle-password" id="togglePassword" aria-label="Show password" aria-pressed="false" title="Show password">
-                        <svg class="eye-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                        <svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                    <button
+                        type="button"
+                        class="toggle-password"
+                        id="togglePassword"
+                        :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                        :aria-pressed="showPassword"
+                        :title="showPassword ? 'Hide password' : 'Show password'"
+                        @click="showPassword = !showPassword"
+                    >
+                        <svg class="eye-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" x-show="!showPassword"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" x-show="showPassword"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                     </button>
                 </div>
             </div>
@@ -975,9 +988,9 @@ window.SST_LOGIN_INTRO = @json(['webm' => $loginIntroVideoWeb, 'mp4' => $loginIn
                 <label><input type="checkbox" name="remember_me" id="rememberMe" value="1"> Remember me on this device</label>
                 <label><input type="checkbox" name="trusted_device" id="trustedDevice" value="1"> Mark as trusted device</label>
             </div>
-            <button type="submit" class="btn-login sst-magnetic" id="loginBtn"><span class="btn-text-inline">Sign In</span></button>
+            <button type="submit" class="btn-login sst-magnetic" id="loginBtn" :disabled="loading" :class="{ loading: loading }"><span class="btn-text-inline" x-text="btnLabel">Sign In</span></button>
             <div class="login-forgot-wrap">
-                <a href="forgot_password.php" class="login-forgot-link">Forgot password?</a>
+                <a href="{{ route('password.request') }}" class="login-forgot-link">Forgot password?</a>
             </div>
         </form>
 
@@ -990,8 +1003,8 @@ window.SST_LOGIN_INTRO = @json(['webm' => $loginIntroVideoWeb, 'mp4' => $loginIn
             </div>
         </div>
         <div class="login-utc" id="loginUtc" aria-live="polite">
-            <span class="login-utc-row" id="loginOfficeTime"></span>
-            <span class="login-utc-row login-utc-ref" id="loginUtcTime"></span>
+            <span class="login-utc-row" id="loginOfficeTime" x-text="officeTime"></span>
+            <span class="login-utc-row login-utc-ref" id="loginUtcTime" x-text="utcTime"></span>
         </div>
     </div>
 
@@ -1006,287 +1019,6 @@ window.SST_LOGIN_INTRO = @json(['webm' => $loginIntroVideoWeb, 'mp4' => $loginIn
     </div>
     </div>
 </div>
-<script>
-(function(){
-    var form = document.getElementById('loginForm');
-    var btn = document.getElementById('loginBtn');
-    var btnLabel = btn ? btn.querySelector('.btn-text-inline') : null;
-    var errBox = document.getElementById('loginErrorBox');
-    var userIn = document.getElementById('loginUsername');
-    var passIn = document.getElementById('loginPassword');
-    var card = document.getElementById('loginCard');
-    var togglePw = document.getElementById('togglePassword');
-    var overlay = document.getElementById('loginSuccessOverlay');
-    var statusEl = document.getElementById('systemStatus');
-    var officeEl = document.getElementById('loginOfficeTime');
-    var utcEl = document.getElementById('loginUtcTime');
-    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    function userOk(v) {
-        v = (v || '').trim();
-        return v.length >= 2 && /^[a-zA-Z0-9_.@-]+$/.test(v);
-    }
-    function passOk(v) {
-        return (v || '').length >= 8;
-    }
-    function refreshInputStates() {
-        if (!userIn || !passIn) return;
-        ['input-invalid','input-valid'].forEach(function(c){ userIn.classList.remove(c); passIn.classList.remove(c); });
-        var u = userIn.value;
-        var p = passIn.value;
-        if (u.length > 0) userIn.classList.add(userOk(u) ? 'input-valid' : 'input-invalid');
-        if (p.length > 0) passIn.classList.add(passOk(p) ? 'input-valid' : 'input-invalid');
-    }
-    if (userIn) userIn.addEventListener('input', refreshInputStates);
-    if (passIn) passIn.addEventListener('input', refreshInputStates);
-    if (userIn) {
-        userIn.addEventListener('focus', function(){ if (card) card.classList.add('scan-username'); });
-        userIn.addEventListener('blur', function(){ if (card) card.classList.remove('scan-username'); });
-    }
-    refreshInputStates();
-
-    if (togglePw && passIn) {
-        var eyeOpen = togglePw.querySelector('.eye-open');
-        var eyeOff = togglePw.querySelector('.eye-off');
-        togglePw.addEventListener('click', function() {
-            var show = passIn.type === 'password';
-            passIn.type = show ? 'text' : 'password';
-            togglePw.setAttribute('aria-pressed', show ? 'true' : 'false');
-            togglePw.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-            togglePw.title = show ? 'Hide password' : 'Show password';
-            if (eyeOpen) eyeOpen.style.display = show ? 'none' : '';
-            if (eyeOff) eyeOff.style.display = show ? '' : 'none';
-        });
-    }
-
-    function showError(msg) {
-        if (!errBox) return;
-        errBox.textContent = msg;
-        errBox.classList.add('is-visible');
-        errBox.classList.remove('has-server-error');
-        void errBox.offsetWidth;
-        errBox.classList.add('is-visible');
-    }
-    function clearError() {
-        if (!errBox) return;
-        errBox.textContent = '';
-        errBox.classList.remove('is-visible', 'has-server-error');
-    }
-
-    var healthUrl = @json(url('/api/health'));
-    function setStatus(mode, text) {
-        if (!statusEl) return;
-        statusEl.className = 'system-status ' + mode;
-        var lab = statusEl.querySelector('.label');
-        if (lab) lab.textContent = text;
-    }
-    function pingHealth() {
-        if (!navigator.onLine) {
-            setStatus('offline', 'Offline');
-            return;
-        }
-        fetch(healthUrl, { cache: 'no-store', credentials: 'same-origin' })
-            .then(function(r){ return r.json().catch(function(){ return {}; }); })
-            .then(function(j){
-                if (j && j.database === true) setStatus('online', 'Online');
-                else setStatus('local', 'Local mode');
-            })
-            .catch(function(){ setStatus('local', 'Local mode'); });
-    }
-    pingHealth();
-    setInterval(pingHealth, 30000);
-    window.addEventListener('online', pingHealth);
-    window.addEventListener('offline', function(){ setStatus('offline', 'Offline'); });
-
-    var officeTz = (typeof window.SST_DEFAULT_TZ === 'string' && window.SST_DEFAULT_TZ) ? window.SST_DEFAULT_TZ : 'Asia/Kolkata';
-    function formatInTimeZone(d, tz) {
-        try {
-            return new Intl.DateTimeFormat('en-GB', {
-                timeZone: tz,
-                weekday: 'short',
-                year: 'numeric',
-                month: 'short',
-                day: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false
-            }).format(d);
-        } catch (e) {
-            return d.toLocaleString(undefined, { hour12: false });
-        }
-    }
-    function tickClocks() {
-        if (!officeEl || !utcEl) return;
-        try {
-            var now = new Date();
-            officeEl.textContent = 'Office · ' + formatInTimeZone(now, officeTz) + ' · ' + officeTz;
-            utcEl.textContent = 'UTC · ' + now.toISOString().replace('T', ' ').slice(0, 19);
-        } catch (e) {
-            officeEl.textContent = '';
-            utcEl.textContent = '';
-        }
-    }
-    tickClocks();
-    setInterval(tickClocks, 1000);
-
-    if (form && btn && btnLabel && window.fetch) {
-        form.addEventListener('submit', function(ev) {
-            ev.preventDefault();
-            clearError();
-            refreshInputStates();
-            var fd = new FormData(form);
-            fd.set('ajax', '1');
-            btn.classList.add('loading');
-            btn.disabled = true;
-            btnLabel.textContent = 'Signing in…';
-            var postUrl = form.getAttribute('action');
-            if (!postUrl) postUrl = window.location.href;
-            fetch(postUrl, {
-                method: 'POST',
-                body: fd,
-                credentials: 'same-origin',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                }
-            })
-            .then(async function(r){
-                var text = await r.text();
-                var data = {};
-                if (text) {
-                    try { data = JSON.parse(text); } catch (e) { data = {}; }
-                }
-                if (data && data.message && !data.error) {
-                    data.error = data.message;
-                }
-                if (data && data.errors && typeof data.errors === 'object') {
-                    var first = Object.keys(data.errors)[0];
-                    if (first && data.errors[first] && data.errors[first][0]) {
-                        data.error = data.error || data.errors[first][0];
-                    }
-                }
-                if (!r.ok) {
-                    if (r.status === 419) {
-                        data.error = data.error || 'Session expired. Refresh the page and try again.';
-                    } else if (r.status >= 500) {
-                        data.error = data.error || 'Server error. Try again.';
-                    } else if (!data.error) {
-                        data.error = 'Request failed (' + r.status + ').';
-                    }
-                }
-                return data;
-            })
-            .then(function(data){
-                if (data && data.ok && data.redirect) {
-                    if (overlay && !reduceMotion) {
-                        overlay.setAttribute('aria-hidden', 'false');
-                        overlay.classList.add('is-visible');
-                        setTimeout(function(){ window.location.href = data.redirect; }, 480);
-                    } else {
-                        window.location.href = data.redirect;
-                    }
-                    return;
-                }
-                var msg = (data && data.error) ? data.error : 'Invalid credentials.';
-                showError(msg);
-                btn.classList.remove('loading');
-                btn.disabled = false;
-                btnLabel.textContent = 'Sign In';
-            })
-            .catch(function(){
-                showError('Network error. Try again.');
-                btn.classList.remove('loading');
-                btn.disabled = false;
-                btnLabel.textContent = 'Sign In';
-            });
-        });
-    }
-})();
-</script>
-<script>
-(function(){
-    var pending = document.documentElement.classList.contains('login-intro-pending');
-    var overlay = document.getElementById('loginIntroOverlay');
-    var video = document.getElementById('loginIntroVideo');
-    var skipBtn = document.getElementById('loginIntroSkip');
-    if (!overlay) return;
-
-    if (!pending) {
-        overlay.remove();
-        return;
-    }
-
-    overlay.setAttribute('aria-hidden', 'false');
-    var finished = false;
-    function finishIntro() {
-        if (finished) return;
-        finished = true;
-        try { sessionStorage.setItem('sst_login_intro_done', '1'); } catch (e) {}
-        document.documentElement.classList.remove('login-intro-pending');
-        var wrap = document.querySelector('.login-wrap');
-        if (wrap) wrap.classList.add('login-post-intro');
-        overlay.classList.add('is-done');
-        overlay.setAttribute('aria-hidden', 'true');
-        if (video) {
-            try { video.pause(); } catch (e) {}
-        }
-        setTimeout(function() {
-            if (overlay.parentNode) overlay.remove();
-            var userIn = document.getElementById('loginUsername');
-            if (userIn && document.body.contains(userIn)) userIn.focus({ preventScroll: true });
-        }, 720);
-    }
-
-    if (skipBtn) skipBtn.addEventListener('click', finishIntro);
-
-    var cfg = window.SST_LOGIN_INTRO || {};
-    var hasWebm = cfg.webm && String(cfg.webm).length > 0;
-    var hasMp4 = cfg.mp4 && String(cfg.mp4).length > 0;
-    if (video && (hasWebm || hasMp4)) {
-        try {
-            video.setAttribute('playsinline', '');
-            video.setAttribute('webkit-playsinline', '');
-            video.playsInline = true;
-        } catch (e) {}
-        if (hasWebm) {
-            var w = document.createElement('source');
-            w.src = cfg.webm;
-            w.type = 'video/webm';
-            video.appendChild(w);
-        }
-        if (hasMp4) {
-            var m = document.createElement('source');
-            m.src = cfg.mp4;
-            m.type = 'video/mp4';
-            video.appendChild(m);
-        }
-        video.addEventListener('ended', finishIntro);
-        video.addEventListener('error', function() { setTimeout(finishIntro, 350); });
-        document.addEventListener('visibilitychange', function onVis() {
-            if (document.visibilityState !== 'visible' || finished) return;
-            if (video.paused && video.readyState >= 2) {
-                var p = video.play();
-                if (p && p.catch) p.catch(function () {});
-            }
-        });
-        video.load();
-        var playPromise = video.play();
-        if (playPromise !== undefined && typeof playPromise.catch === 'function') {
-            playPromise.catch(function() { setTimeout(finishIntro, 450); });
-        }
-    } else {
-        finishIntro();
-    }
-})();
-</script>
 <script src="{{ asset('assets/js/animations.js') }}"></script>
-<script>
-(function () {
-  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
-  var scope = @json($__sst_fc_sw_scope, JSON_UNESCAPED_SLASHES);
-  navigator.serviceWorker.register(scope + 'sw.js', { scope: scope }).catch(function () {});
-})();
-</script>
 </body>
 </html>

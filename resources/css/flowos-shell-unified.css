@@ -1,0 +1,77 @@
+/**
+ * FlowOS — unified app shell (single body.app-shell contract; data-role is visual only).
+ */
+/* Reserve space for fixed .app-shell-footer (must match app-shell-footer.css height) */
+:root {
+  --app-shell-footer-height: 3rem;
+}
+
+body.app-shell .admin-main {
+  margin-left: var(--shell-sidebar-w, 256px);
+  min-height: 100dvh;
+  min-width: 0;
+}
+
+body.app-shell .admin-page.flowos-page {
+  padding: var(--shell-pad-y, 24px) var(--shell-pad-x, 24px);
+  padding-bottom: calc(var(--shell-pad-y, 24px) + var(--app-shell-footer-height, 3rem));
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+body.app-shell .admin-topbar {
+  padding-left: var(--shell-pad-x, 24px);
+  padding-right: var(--shell-pad-x, 24px);
+  height: var(--shell-topbar-h, 58px);
+  min-height: var(--shell-topbar-h, 58px);
+  box-sizing: border-box;
+}
+
+body.app-shell .admin-context-bar {
+  margin-top: calc(-1 * var(--shell-pad-y, 24px));
+  margin-left: calc(-1 * var(--shell-pad-x, 24px));
+  margin-right: calc(-1 * var(--shell-pad-x, 24px));
+  margin-bottom: var(--shell-gap-section, 20px);
+  padding-left: var(--shell-pad-x, 24px);
+  padding-right: var(--shell-pad-x, 24px);
+  top: var(--shell-topbar-h, 58px);
+  min-height: var(--shell-topbar-h, 58px);
+  box-sizing: border-box;
+}
+
+body.app-shell .admin-sidebar,
+body.app-shell aside.admin-sidebar {
+  width: var(--shell-sidebar-w, 256px);
+}
+
+body.role-shell--employee.app-shell {
+  --shell-sidebar-w: 232px;
+}
+
+@media (max-width: 900px) {
+  body.app-shell .admin-main {
+    margin-left: 0;
+  }
+
+  body.app-shell .admin-page.flowos-page {
+    padding-left: max(var(--shell-pad-x, 24px), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--shell-pad-x, 24px), env(safe-area-inset-right, 0px));
+    padding-top: max(var(--shell-pad-y, 24px), env(safe-area-inset-top, 0px));
+  }
+
+  body.app-shell .admin-topbar {
+    padding-left: max(var(--shell-pad-x, 24px), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--shell-pad-x, 24px), env(safe-area-inset-right, 0px));
+  }
+
+  body.app-shell .admin-context-bar {
+    margin-left: calc(-1 * max(var(--shell-pad-x, 24px), env(safe-area-inset-left, 0px)));
+    margin-right: calc(-1 * max(var(--shell-pad-x, 24px), env(safe-area-inset-right, 0px)));
+    padding-left: max(var(--shell-pad-x, 24px), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--shell-pad-x, 24px), env(safe-area-inset-right, 0px));
+  }
+}

@@ -1,0 +1,168 @@
+/**
+ * Global FlowChat floating launcher (all app shells).
+ * Position defaults here; user-dragged coords override via inline left/top (.sst-fc-fab-wrap--placed).
+ */
+.sst-fc-fab-wrap {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  left: auto;
+  top: auto;
+  z-index: 240;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.sst-fc-fab-wrap.sst-fc-fab-wrap--placed {
+  right: auto;
+  bottom: auto;
+}
+
+.sst-fc-fab-drag {
+  pointer-events: auto;
+  align-self: flex-end;
+  width: 40px;
+  height: 22px;
+  margin-right: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.75);
+  color: rgba(148, 163, 184, 0.95);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -2px;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: inherit;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.sst-fc-fab-drag:hover {
+  color: rgba(226, 232, 240, 1);
+  border-color: rgba(99, 173, 242, 0.35);
+}
+
+.sst-fc-fab-drag:active {
+  cursor: grabbing;
+}
+
+.sst-fc-fab-wrap * {
+  pointer-events: auto;
+}
+
+.sst-fc-fab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+  background: linear-gradient(145deg, rgba(99, 173, 242, 0.35), rgba(124, 92, 255, 0.45));
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.12) inset,
+    0 0 40px rgba(99, 173, 242, 0.15);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sst-fc-fab:hover {
+  transform: scale(1.06);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.18) inset,
+    0 0 48px rgba(124, 92, 255, 0.25);
+}
+
+.sst-fc-fab:focus-visible {
+  outline: 2px solid var(--accent, #63adf2);
+  outline-offset: 3px;
+}
+
+.sst-fc-fab img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.sst-fc-fab-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.5);
+  border: 2px solid rgba(15, 23, 42, 0.9);
+  display: none;
+}
+
+.sst-fc-fab-badge[data-show="1"] {
+  display: block;
+}
+
+.sst-fc-fab--pulse {
+  animation: sst-fc-fab-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes sst-fc-fab-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 4px 24px rgba(0, 0, 0, 0.35),
+      0 0 0 1px rgba(255, 255, 255, 0.12) inset,
+      0 0 0 0 rgba(99, 173, 242, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 4px 28px rgba(0, 0, 0, 0.38),
+      0 0 0 1px rgba(255, 255, 255, 0.15) inset,
+      0 0 0 10px rgba(99, 173, 242, 0);
+  }
+}
+
+/* Sit above mobile bottom nav (~64–72px) — only when using default corner position */
+@media (max-width: 768px) {
+  body.has-mobile-nav .sst-fc-fab-wrap:not(.sst-fc-fab-wrap--placed) {
+    bottom: calc(72px + max(12px, env(safe-area-inset-bottom, 0px)));
+  }
+
+  body.has-mobile-nav:has(.employee-fab-quick-bill) .sst-fc-fab-wrap:not(.sst-fc-fab-wrap--placed) {
+    bottom: calc(76px + 72px + 12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 769px) {
+  body:has(.employee-fab-quick-bill) .sst-fc-fab-wrap:not(.sst-fc-fab-wrap--placed) {
+    bottom: calc(24px + 72px + 16px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sst-fc-fab,
+  .sst-fc-fab--pulse {
+    animation: none;
+    transition: none;
+  }
+}

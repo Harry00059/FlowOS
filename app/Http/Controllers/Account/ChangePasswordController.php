@@ -4,21 +4,34 @@ namespace App\Http\Controllers\Account;
 
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
+use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
+use App\Support\EmployeeSidebarNav;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ChangePasswordController extends Controller
 {
     public function edit(Request $request): View
     {
-        $isHr = $request->user()->role === 'hr';
+        $role = (string) $request->user()->role;
+        $isHr = $role === 'hr';
+
+        $adminNav = match ($role) {
+            'employee' => EmployeeSidebarNav::items('dashboard'),
+            'accountant' => AccountantSidebarNav::items('dashboard'),
+            'hr' => [],
+            default => AdminSidebarNav::items(null),
+        };
 
         return view('account.change-password', [
             'isHr' => $isHr,
-            'adminNav' => AdminSidebarNav::items(null),
+            'adminNav' => $adminNav,
+            'shellSidebarData' => $isHr ? ['active' => 'password'] : [],
+            'mobileNavActive' => $isHr ? 'password' : 'dashboard',
         ]);
     }
 
@@ -43,7 +56,10 @@ class ChangePasswordController extends Controller
             ]);
         }
 
-        $user->forceFill(['password' => Hash::make($newPass)])->save();
+        $user->forceFill([
+            'password' => Hash::make($newPass),
+            'remember_token' => Str::random(60),
+        ])->save();
 
         return back()->with('status', 'Password updated successfully.');
     }

@@ -2,10 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Laravel\Sanctum\HasApiTokens;
 
 class Employee extends Authenticatable
 {
+    use HasApiTokens;
+
     /**
      * Legacy `employees` table has no `updated_at` column (only `created_at`).
      */
@@ -16,7 +21,6 @@ class Employee extends Authenticatable
     protected $fillable = [
         'name',
         'username',
-        'password',
         'role',
         'status',
         'mobile',
@@ -31,6 +35,7 @@ class Employee extends Authenticatable
 
     protected $hidden = [
         'password',
+        'remember_token',
     ];
 
     protected function casts(): array
@@ -38,5 +43,26 @@ class Employee extends Authenticatable
         return [
             'voice_access_override' => 'integer',
         ];
+    }
+
+    /**
+     * Legacy / imported rows may store role with different casing; normalize for auth + UI checks.
+     */
+    protected function role(): Attribute
+    {
+        return Attribute::make(
+            get: function (?string $value): string {
+                if ($value === null || $value === '') {
+                    return '';
+                }
+
+                return strtolower(trim($value));
+            },
+        );
+    }
+
+    public function passwordResetRequests(): HasMany
+    {
+        return $this->hasMany(PasswordResetRequest::class, 'employee_id');
     }
 }
