@@ -13,11 +13,13 @@ use App\Support\InvoicePresentation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
 
 class InvoiceViewService
 {
-    public function show(Request $request, string $invoice): View
+    /**
+     * @return array<string, mixed>
+     */
+    public function showPayload(Request $request, string $invoice): array
     {
         if (! Schema::hasTable('invoices')) {
             abort(404);
@@ -84,7 +86,10 @@ class InvoiceViewService
             ? InvoicePresentation::money((float) ($inv['final_total'] ?? 0))
             : InvoicePresentation::money((float) ($inv['balance'] ?? 0));
 
-        return view('invoices.show', array_merge($this->shellForRole($role), [
+        $chromeTw = InvoicePresentation::paymentStatusChromeTw($paymentStatus, true);
+        $divTw = InvoicePresentation::divisionTextTw($inv['short_code'] ?? null, true);
+
+        return array_merge($this->shellForRole($role), [
             'inv' => $inv,
             'items' => $items,
             'payments' => $payments,
@@ -104,7 +109,10 @@ class InvoiceViewService
             'isNew' => $request->boolean('new'),
             'balanceLabel' => $balanceLabel,
             'balanceAmountDisplay' => $balanceAmountDisplay,
-        ]));
+            'chromeTw' => $chromeTw,
+            'divTw' => $divTw,
+            'invoicesIndexUrl' => route('invoices.index', [], false),
+        ]);
     }
 
     /**

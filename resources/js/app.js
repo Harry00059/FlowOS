@@ -4,32 +4,6 @@ import Alpine from 'alpinejs';
 
 window.Alpine = Alpine;
 
-Alpine.data('cpRatesForm', (originals) => ({
-    originals: originals && typeof originals === 'object' && !Array.isArray(originals) ? originals : {},
-    dirty: {},
-    markDirty(id, raw) {
-        const key = String(id);
-        const v = parseFloat(raw);
-        const o = parseFloat(this.originals[key]);
-        if (Number.isNaN(v) || Number.isNaN(o)) {
-            this.dirty[key] = false;
-
-            return;
-        }
-        this.dirty[key] = Math.abs(v - o) > 0.001;
-    },
-    resetAll() {
-        for (const key of Object.keys(this.originals)) {
-            const el = document.querySelector(`input[name="rates[${key}]"]`);
-            if (el) {
-                const num = parseFloat(this.originals[key]);
-                el.value = Number.isNaN(num) ? '' : num.toFixed(2);
-            }
-            this.dirty[key] = false;
-        }
-    },
-}));
-
 Alpine.data('employeeDashboardAi', (raw) => {
     const c = raw && typeof raw === 'object' ? raw : {};
     const urls = c.urls && typeof c.urls === 'object' ? c.urls : {};

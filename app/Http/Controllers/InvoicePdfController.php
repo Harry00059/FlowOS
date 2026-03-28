@@ -45,6 +45,7 @@ class InvoicePdfController extends Controller
         $payments = InvoiceDocumentLoader::loadPayments($invoice);
         $company = InvoiceDocumentLoader::loadCompanySettings();
 
+        // HTML for Dompdf must stay as Blade (server-rendered string). Not an Inertia/Vue page.
         $html = view('invoices.pdf', [
             'inv' => $inv,
             'items' => $items,

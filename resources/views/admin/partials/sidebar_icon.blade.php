@@ -1,7 +1,4 @@
-@php
-    $icon = $icon ?? 'dashboard';
-@endphp
-@switch ($icon)
+@switch ($icon ?? 'dashboard')
     @case ('dashboard')
         <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>

@@ -46,8 +46,12 @@ use App\Http\Controllers\JobCredentialRevealController;
 use App\Http\Controllers\JobViewController;
 use App\Http\Controllers\NormalInvoiceController;
 use App\Http\Controllers\QuickBillController;
+use App\Http\Controllers\UserUiPreferenceController;
+use App\Support\AccountantSidebarNav;
+use App\Support\HrSidebarNav;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', function () {
     if (auth()->check()) {
@@ -125,6 +129,8 @@ Route::middleware(['auth', 'idle', 'role:admin,employee,accountant'])
         Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
         Route::get('/internal/customers/search', CustomerSearchController::class)->name('customers.search');
         Route::get('/internal/command-search', CommandSearchController::class)->name('command.search');
+        Route::get('/internal/ui-preferences', [UserUiPreferenceController::class, 'show'])->name('internal.ui-preferences');
+        Route::put('/internal/ui-preferences', [UserUiPreferenceController::class, 'update'])->name('internal.ui-preferences.update');
         Route::middleware('cctv')->group(function (): void {
             Route::get('/internal/cctv/item-autocomplete', CctvItemAutocompleteController::class)->name('cctv-quotations.items-autocomplete');
             Route::get('/cctv-quotations', [CctvQuotationController::class, 'index'])->name('cctv-quotations.index');
@@ -268,7 +274,10 @@ Route::middleware(['auth', 'idle', 'role:accountant'])
     ->name('accountant.')
     ->group(function () {
         Route::get('/', function () {
-            return view('accountant.dashboard');
+            return Inertia::render('Accountant/Dashboard', [
+                'shellNav' => AccountantSidebarNav::items('dashboard'),
+                'mobileNavActive' => 'dashboard',
+            ]);
         })->name('dashboard');
         Route::get('/customers', [CustomersDirectoryController::class, 'index'])->name('customers.index');
     });
@@ -278,7 +287,10 @@ Route::middleware(['auth', 'idle', 'role:hr'])
     ->name('hr.')
     ->group(function () {
         Route::get('/', function () {
-            return view('hr.dashboard');
+            return Inertia::render('Hr/Dashboard', [
+                'shellNav' => HrSidebarNav::items('dashboard'),
+                'mobileNavActive' => 'dashboard',
+            ]);
         })->name('dashboard');
     });
 

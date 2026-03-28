@@ -11,9 +11,11 @@ use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
 use App\Support\EmployeeDashboard;
 use App\Support\EmployeeSidebarNav;
+use App\Support\FlowchatEmbedPresentation;
 use App\Support\InvoicePdfToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -174,6 +176,10 @@ class JobViewController extends Controller
         };
 
         $timelineRows = $svc->loadTimeline($jobId);
+        foreach ($timelineRows as $tl) {
+            $et = (string) ($tl->entry_type ?? 'note');
+            $tl->flowos_tl_filter = in_array($et, ['status_change', 'file', 'note'], true) ? $et : 'note';
+        }
         $unresolvedNotes = $svc->unresolvedNotesCount($jobId);
         $jobInvoices = $svc->loadJobInvoices($jobId);
         $paymentHistory = $svc->loadPaymentHistory($jobInvoices);
@@ -237,6 +243,10 @@ class JobViewController extends Controller
         }
 
         $stLower = strtolower((string) ($jobRow->status ?? ''));
+        $priLower = strtolower((string) ($jobRow->priority ?? 'normal'));
+        $canRecordPay = $balance > 0
+            && in_array($role, ['admin', 'employee', 'accountant'], true)
+            && ($role !== 'employee' || (int) ($jobRow->assigned_to ?? 0) === $empId);
         $etaOverdue = false;
         if (! empty($jobRow->eta_datetime) && ! in_array($stLower, ['completed', 'delivered', 'cancelled'], true)) {
             $etaOverdue = strtotime((string) $jobRow->eta_datetime) < time();
@@ -247,6 +257,11 @@ class JobViewController extends Controller
         $jobDate = date('Y-m-d', strtotime($jobTs));
         $inEodScope = $jobDate >= $eodCutoff;
         $isApproved = Schema::hasColumn('jobs', 'admin_approved') && ! empty($jobRow->admin_approved);
+
+        $hasApprovedAtCol = Schema::hasColumn('jobs', 'approved_at');
+        $approvedAtDisplay = ($hasApprovedAtCol && ! empty($jobRow->approved_at))
+            ? Carbon::parse($jobRow->approved_at)->format('d M Y, h:i A')
+            : null;
 
         $shortCode = strtolower(trim((string) ($jobRow->short_code ?? '')));
         $serviceType = (string) ($jobRow->service_type ?? '');
@@ -353,6 +368,15 @@ class JobViewController extends Controller
             'showAiRegenerate' => $showAiRegenerate,
             'aiRegenUsed' => $aiRegenUsed,
             'canAiFinalSummary' => $canAiFinalSummary,
+            'features' => [
+                'jobs_enabled' => true,
+                'has_approved_at' => $hasApprovedAtCol,
+            ],
+            'approvedAtDisplay' => $approvedAtDisplay,
+            'stLower' => $stLower,
+            'pri' => $priLower,
+            'canRecordPay' => $canRecordPay,
+            'flowchatEmbedPlaceholder' => FlowchatEmbedPresentation::inputPlaceholder($role),
         ]);
     }
 }

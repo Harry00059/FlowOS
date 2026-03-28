@@ -5,20 +5,27 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSidebarNav;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class JobChecklistTemplatesController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        $adminNav = AdminSidebarNav::items('checklists');
+        return Inertia::render('Admin/Checklists/Index', $this->checklistsIndexProps($request));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function checklistsIndexProps(Request $request): array
+    {
         $hasTable = Schema::hasTable('job_checklist_templates');
 
         $divisions = $this->activeDivisions();
@@ -40,24 +47,54 @@ class JobChecklistTemplatesController extends Controller
 
         $filterActive = $this->filterIsActive($request);
 
-        return view('admin.checklists.index', [
-            'adminNav' => $adminNav,
-            'mobileNavActive' => 'checklists',
+        $editPayload = null;
+        if ($edit !== null) {
+            $raw = $edit->items ?? '[]';
+            if (is_string($raw)) {
+                $arr = json_decode($raw, true);
+            } else {
+                $arr = is_array($raw) ? $raw : [];
+            }
+            $itemsTextForEdit = is_array($arr) ? implode("\n", $arr) : '';
+            $editPayload = [
+                'id' => (int) $edit->id,
+                'division_id' => (int) $edit->division_id,
+                'service_type' => (string) ($edit->service_type ?? ''),
+                'title' => (string) ($edit->title ?? ''),
+                'items_text' => $itemsTextForEdit,
+                'is_active' => ! empty($edit->is_active),
+            ];
+        }
+
+        $divisionsArr = $divisions->map(static fn ($d): array => [
+            'id' => (int) $d->id,
+            'short_code' => (string) ($d->short_code ?? ''),
+            'name' => (string) ($d->name ?? ''),
+        ])->values()->all();
+
+        $templatesArr = $filtered->map(static function ($t): array {
+            return json_decode(json_encode($t), true, 512, JSON_THROW_ON_ERROR);
+        })->values()->all();
+
+        return [
             'hasTable' => $hasTable,
-            'divisions' => $divisions,
-            'templates' => $filtered,
+            'divisions' => $divisionsArr,
+            'templates' => $templatesArr,
             'templatesTotal' => $tplCount,
             'tplCount' => $tplCount,
             'activeTpl' => $activeTpl,
             'inactiveTpl' => max(0, $tplCount - $activeTpl),
-            'edit' => $edit,
+            'edit' => $editPayload,
             'isEditing' => $edit !== null,
             'filterQ' => trim((string) $request->query('q', '')),
             'filterDivision' => (string) $request->query('division', ''),
             'filterStatus' => (string) $request->query('status', 'all'),
             'filterActive' => $filterActive,
             'filteredCount' => $filtered->count(),
-        ]);
+            'checklistsIndexPath' => route('admin.checklists.index', [], false),
+            'storeUrl' => route('admin.checklists.store'),
+            'duplicateUrl' => route('admin.checklists.duplicate'),
+        ];
     }
 
     public function store(Request $request): RedirectResponse

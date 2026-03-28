@@ -6,14 +6,197 @@ html {
     color-scheme: dark light;
 }
 
-/* App shell geometry — available before Vite CSS (must match flowos-themes.css) */
+/* App shell geometry — available before Vite CSS (density + shell; flowos-themes must not override these) */
 :root {
+    /* Density scale (global; body[data-density="compact"] tightens) */
+    --space-xs: 6px;
+    --space-sm: 10px;
+    --space-md: 14px;
+    --space-lg: 20px;
+    --radius-sm: 10px;
+    --radius-md: 12px;
+    --control-h: 40px;
+
     --shell-sidebar-w: 256px;
-    --shell-topbar-h: 58px;
-    --shell-pad-x: 24px;
-    --shell-pad-y: 24px;
-    --shell-gap-section: 20px;
-    --shell-gap-block: 16px;
+    --shell-topbar-h: calc(var(--control-h) + var(--space-md) + var(--space-xs));
+    --shell-pad-x: calc(var(--space-md) + var(--space-sm));
+    --shell-pad-y: calc(var(--space-md) + var(--space-sm));
+    --shell-gap-section: var(--space-lg);
+    --shell-gap-block: var(--space-md);
+
+    /**
+     * V2 UI system tokens — glass, elevation, glow (extends only).
+     * Glass: background var(--glass-bg); border 1px solid var(--glass-border);
+     * backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+     */
+    --glass-bg: rgba(255, 255, 255, 0.08);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-blur-sm: 8px;
+    --glass-blur-md: 16px;
+    --glass-blur-lg: 24px;
+    --glass-saturate: 1.15;
+
+    --elevation-0: none;
+    --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.24);
+    --elevation-2: 0 4px 12px rgba(0, 0, 0, 0.28);
+    --elevation-3: 0 12px 40px rgba(0, 0, 0, 0.36);
+
+    /* Resolves at use-time against theme accent tokens below */
+    --glow-accent:
+        0 0 0 1px var(--accent-border),
+        0 8px 32px var(--accent-bg);
+
+    /* Density row heights (lists/tables; shell nav uses max(44px, control-h) in rules below) */
+    --row-height-comfort: 48px;
+    --row-height-compact: 38px;
+}
+
+/* Compact density — variables only (structure unchanged) */
+body[data-density='compact'] {
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 10px;
+    --space-lg: 14px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --control-h: 34px;
+    --row-height-comfort: 40px;
+    --row-height-compact: 34px;
+}
+
+/* Density toggle: smooth token-driven spacing (shell only; layout widths keep explicit transitions below) */
+body.app-shell,
+body.app-shell * ,
+body.app-shell *::before,
+body.app-shell *::after {
+    transition:
+        padding 0.15s ease,
+        margin 0.15s ease,
+        height 0.15s ease,
+        border-radius 0.15s ease;
+}
+
+/* Shell sidebar layout mode — body[data-sidebar] (expanded default in layout) */
+body.app-shell[data-sidebar="rail"] {
+    --shell-sidebar-w: 64px;
+}
+
+body.app-shell[data-sidebar="expanded"] {
+    --shell-sidebar-w: 256px;
+}
+
+/* Drawer / narrow view: keep full-width sidebar regardless of rail preference */
+@media (max-width: 768px) {
+    body.has-mobile-nav[data-sidebar="rail"] {
+        --shell-sidebar-w: 256px;
+    }
+}
+
+/* Sidebar width + main offset (width/left keep 0.25s; density props stay 0.15s) */
+body.app-shell .admin-sidebar.shell-sidebar,
+body.app-shell aside.admin-sidebar.shell-sidebar {
+    transition:
+        width 0.25s ease,
+        padding 0.15s ease,
+        margin 0.15s ease,
+        height 0.15s ease,
+        border-radius 0.15s ease;
+}
+
+body.app-shell .admin-main {
+    transition:
+        margin-left 0.25s ease,
+        padding 0.15s ease,
+        margin 0.15s ease,
+        height 0.15s ease,
+        border-radius 0.15s ease;
+}
+
+@media (min-width: 901px) {
+    body.app-shell .app-shell-footer {
+        transition:
+            left 0.25s ease,
+            padding 0.15s ease,
+            margin 0.15s ease,
+            height 0.15s ease,
+            border-radius 0.15s ease;
+    }
+}
+
+/* Label text: fade + collapse width (opacity per spec; max-width smooths layout) */
+body.app-shell .shell-sidebar-label {
+    transition:
+        opacity 0.15s ease,
+        max-width 0.25s ease;
+    min-width: 0;
+    overflow: hidden;
+    max-width: 14rem;
+}
+
+body.app-shell .shell-sidebar-label--brand {
+    max-width: 11rem;
+}
+
+body.app-shell .shell-sidebar-label--user {
+    max-width: 10rem;
+}
+
+body.app-shell[data-sidebar="rail"] .shell-sidebar-label {
+    opacity: 0;
+    pointer-events: none;
+    max-width: 0;
+}
+
+/* SaaS hit targets — interactive shell chrome (≥44px or control-h) */
+body.app-shell aside.shell-sidebar .admin-nav-link.shell-sidebar__item,
+body.app-shell aside.shell-sidebar .admin-sidebar-footer .logout-form-inline button.admin-nav-link,
+body.app-shell .admin-tb-btn,
+body.app-shell .admin-topbar button.tb-btn,
+body.app-shell a.mob-nav-item,
+body.app-shell button.mob-nav-item,
+body.app-shell .command-results .cc-item {
+    min-height: max(44px, var(--control-h));
+}
+
+body.app-shell .admin-tb-btn,
+body.app-shell .admin-topbar button.tb-btn {
+    min-width: max(44px, var(--control-h));
+}
+
+body.app-shell[data-sidebar="rail"] .admin-sidebar-brand,
+body.app-shell[data-sidebar="rail"] .admin-sidebar-user {
+    justify-content: center;
+}
+
+body.app-shell[data-sidebar="rail"] .admin-nav-link.shell-sidebar__item {
+    justify-content: center;
+    gap: 0;
+}
+
+body.app-shell[data-sidebar="rail"] .admin-nav-link.shell-sidebar__item .admin-nav-icon {
+    color: var(--muted);
+    opacity: 0.85;
+}
+
+body.app-shell[data-sidebar="rail"] .admin-nav-link.shell-sidebar__item:hover .admin-nav-icon,
+body.app-shell[data-sidebar="rail"] .admin-nav-link.shell-sidebar__item.active .admin-nav-icon {
+    color: var(--accent);
+    opacity: 1;
+}
+
+body.app-shell[data-sidebar="rail"] .admin-sidebar-footer .logout-form-inline button.admin-nav-link {
+    justify-content: center;
+    gap: 0;
+}
+
+body.app-shell[data-sidebar="rail"] .admin-sidebar-footer .logout-form-inline button.admin-nav-link .admin-nav-icon {
+    color: var(--muted);
+    opacity: 0.85;
+}
+
+body.app-shell[data-sidebar="rail"] .admin-sidebar-footer .logout-form-inline button.admin-nav-link:hover .admin-nav-icon {
+    color: var(--accent);
+    opacity: 1;
 }
 
 /* Default dark (matches prior PHP stack before theme-init paints) */

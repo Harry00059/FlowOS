@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CustomerService;
 use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
 use App\Support\CustomerDirectory;
@@ -12,13 +13,14 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CustomersDirectoryController extends Controller
 {
     private const PER_PAGE = 20;
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $role = (string) (auth()->user()->role ?? '');
 
@@ -50,8 +52,9 @@ class CustomersDirectoryController extends Controller
             default => 'Home',
         };
 
-        $emptyPayload = [
-            'adminNav' => $adminNav,
+        $emptyStats = ['all_total' => 0, 'active_cust' => 0, 'new_this_month' => 0];
+        $emptyPayload = array_merge([
+            'shellNav' => $adminNav,
             'mobileNavActive' => match ($role) {
                 'employee' => 'customers-directory',
                 'accountant' => 'customers',
@@ -62,7 +65,7 @@ class CustomersDirectoryController extends Controller
             'routeName' => $routeName,
             'role' => $role,
             'hasTable' => false,
-            'stats' => ['all_total' => 0, 'active_cust' => 0, 'new_this_month' => 0],
+            'stats' => $emptyStats,
             'customers' => new LengthAwarePaginator([], 0, self::PER_PAGE, 1, ['path' => $request->url()]),
             'search' => '',
             'division' => '',
@@ -72,10 +75,37 @@ class CustomersDirectoryController extends Controller
             'divPresentation' => CustomerDirectory::divisionPresentation(),
             'chipInactive' => CustomerDirectory::chipInactiveClasses(),
             'focus' => '',
-        ];
+            'hasFilters' => false,
+            'sortLabels' => ['name' => 'Name A–Z', 'jobs' => 'Most jobs', 'created' => 'Newest first'],
+            'directoryStatUrls' => [
+                'all' => route($routeName),
+                'active' => route($routeName, ['focus' => 'active']),
+                'new_month' => route($routeName, ['focus' => 'new_month']),
+            ],
+            'divChipUrls' => (static function () use ($routeName): array {
+                $chips = ['' => route($routeName)];
+                foreach (CustomerDirectory::ALLOWED_DIV_CODES as $code) {
+                    $chips[$code] = route($routeName, ['div' => $code]);
+                }
+
+                return $chips;
+            })(),
+            'divMeta' => CustomerService::divisionDirectoryMetaByCode(),
+            'directoryHeaderSubtitle' => CustomerService::customersDirectoryHeaderSubtitle($emptyStats),
+            'statsFormatted' => CustomerService::customersDirectoryStatsFormatted($emptyStats),
+            'directoryIndexUrl' => route($routeName),
+            'employeeCustomersCreateUrl' => route('employee.customers.create'),
+            'directorySearchPillText' => null,
+            'directoryTableHeadline' => 'All customers',
+            'showDirectoryTableClear' => false,
+        ], CustomerService::customersDirectoryUiFlags($role));
 
         if (! Schema::hasTable('customers')) {
-            return view('customers.directory', $emptyPayload);
+            $emptyPayload['customers'] = $emptyPayload['customers'] instanceof LengthAwarePaginator
+                ? $emptyPayload['customers']->toArray()
+                : $emptyPayload['customers'];
+
+            return Inertia::render('Customers/Directory', $this->directoryToInertiaProps($emptyPayload));
         }
 
         $search = trim((string) $request->query('q', ''));
@@ -178,8 +208,27 @@ class CustomersDirectoryController extends Controller
             ->limit(self::PER_PAGE)
             ->get();
 
+        $divMeta = CustomerService::divisionDirectoryMetaByCode();
+        $mappedRows = $rows->map(function (object $c) use ($role, $idToCode, $divMeta): array {
+            return array_merge(['customer' => $c], CustomerService::presentCustomersDirectoryRow($c, $role, $idToCode, $divMeta));
+        });
+
+        $extras = $this->directoryListExtras(
+            $request,
+            $routeName,
+            $search,
+            $division,
+            $sort,
+            $focus,
+            $stats,
+            $mappedRows->count(),
+            $total,
+            $divMeta,
+            $role
+        );
+
         $paginator = new LengthAwarePaginator(
-            $rows,
+            $mappedRows,
             $total,
             self::PER_PAGE,
             $page,
@@ -189,8 +238,8 @@ class CustomersDirectoryController extends Controller
             ]
         );
 
-        return view('customers.directory', [
-            'adminNav' => $adminNav,
+        $payload = array_merge([
+            'shellNav' => $adminNav,
             'mobileNavActive' => match ($role) {
                 'employee' => 'customers-directory',
                 'accountant' => 'customers',
@@ -202,7 +251,7 @@ class CustomersDirectoryController extends Controller
             'role' => $role,
             'hasTable' => true,
             'stats' => $stats,
-            'customers' => $paginator,
+            'customers' => $paginator->toArray(),
             'search' => $search,
             'division' => $division,
             'sort' => $sort,
@@ -211,7 +260,79 @@ class CustomersDirectoryController extends Controller
             'divPresentation' => CustomerDirectory::divisionPresentation(),
             'chipInactive' => CustomerDirectory::chipInactiveClasses(),
             'focus' => $focus,
-        ]);
+        ], $extras);
+
+        return Inertia::render('Customers/Directory', $this->directoryToInertiaProps($payload));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function directoryToInertiaProps(array $payload): array
+    {
+        return json_decode(json_encode($payload, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param  array{all_total: int, active_cust: int, new_this_month: int}  $stats
+     * @return array<string, mixed>
+     */
+    /**
+     * @param  array{all_total: int, active_cust: int, new_this_month: int}  $stats
+     * @param  array<string, array<string, mixed>>  $divMeta
+     */
+    private function directoryListExtras(
+        Request $request,
+        string $routeName,
+        string $search,
+        string $division,
+        string $sort,
+        string $focus,
+        array $stats,
+        int $listCount,
+        int $listTotal,
+        array $divMeta,
+        string $role,
+    ): array {
+        $hasFilters = $search !== '' || $division !== '' || $focus !== '' || $sort !== 'name';
+        $sortLabels = ['name' => 'Name A–Z', 'jobs' => 'Most jobs', 'created' => 'Newest first'];
+        $stat = function (?string $statFocus) use ($routeName, $search, $division, $sort): string {
+            return route($routeName, array_filter([
+                'q' => $search !== '' ? $search : null,
+                'div' => $division !== '' ? $division : null,
+                'sort' => $sort !== 'name' ? $sort : null,
+                'focus' => $statFocus,
+                'page' => 1,
+            ], fn ($v) => $v !== null && $v !== ''));
+        };
+        $divChipUrls = ['' => $request->fullUrlWithQuery(['div' => '', 'page' => 1])];
+        foreach (CustomerDirectory::ALLOWED_DIV_CODES as $code) {
+            $divChipUrls[$code] = $request->fullUrlWithQuery(['div' => $code, 'page' => 1]);
+        }
+
+        $listFiltered = $search !== '' || $division !== '' || $focus !== '';
+
+        return array_merge([
+            'hasFilters' => $hasFilters,
+            'sortLabels' => $sortLabels,
+            'directoryStatUrls' => [
+                'all' => $stat(null),
+                'active' => $stat('active'),
+                'new_month' => $stat('new_month'),
+            ],
+            'divChipUrls' => $divChipUrls,
+            'divMeta' => $divMeta,
+            'directoryHeaderSubtitle' => CustomerService::customersDirectoryHeaderSubtitle($stats),
+            'statsFormatted' => CustomerService::customersDirectoryStatsFormatted($stats),
+            'directoryIndexUrl' => route($routeName),
+            'employeeCustomersCreateUrl' => route('employee.customers.create'),
+            'directorySearchPillText' => $search !== '' ? CustomerService::customersDirectorySearchPillDisplay($search) : null,
+            'directoryTableHeadline' => $listFiltered
+                ? 'Showing '.$listCount.' of '.$listTotal.' results'
+                : 'All customers',
+            'showDirectoryTableClear' => $listFiltered,
+        ], CustomerService::customersDirectoryUiFlags($role));
     }
 
     /**

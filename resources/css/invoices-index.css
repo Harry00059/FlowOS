@@ -26,13 +26,39 @@
 .inv-shell-topbar {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 0.75rem 1rem;
     padding: 0 0 1rem;
     margin: 0;
     border-bottom: 1px solid var(--border);
     background: transparent;
+}
+
+.inv-topbar-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-right: 0.15rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 1.05rem;
+    line-height: 1;
+    flex-shrink: 0;
+    transition:
+        border-color 0.15s,
+        color 0.15s,
+        background 0.15s;
+}
+.inv-topbar-back:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-bg);
 }
 
 .inv-shell-topbar-text {
@@ -251,6 +277,54 @@
 }
 .inv-stat-meta--down {
     color: var(--red, #f87171);
+}
+
+.inv-stat-rate-bar {
+    height: 5px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    overflow: hidden;
+    margin-top: 0.45rem;
+    max-width: 100%;
+}
+.inv-stat-rate-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--green, #10b981), #ffee32);
+    transition: width 0.4s ease;
+}
+
+.inv-chip-status-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 0.35rem;
+    background: #f87171;
+    vertical-align: middle;
+    box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.35);
+}
+
+/* Legacy gold highlights (invoice / customer / job refs) */
+a.inv-num.inv-legacy-gold,
+a.inv-table-link.inv-legacy-gold,
+span.inv-table-strong.inv-legacy-gold {
+    color: #facc15;
+}
+a.inv-num.inv-legacy-gold:hover,
+a.inv-table-link.inv-legacy-gold:hover {
+    color: #fde047;
+}
+
+.inv-th-caps {
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.inv-th-actions {
+    min-width: 12rem;
 }
 
 /* ── Filter panel ───────────────────────────────────────────── */
@@ -628,6 +702,16 @@
     font-variant-numeric: tabular-nums;
     vertical-align: middle;
 }
+.inv-paid-amount-line {
+    display: inline-block;
+    border-bottom: 2px solid rgba(52, 211, 153, 0.55);
+    padding-bottom: 1px;
+}
+.inv-paid-inline-check {
+    margin-left: 0.25rem;
+    font-weight: 800;
+    color: #6ee7b7;
+}
 .inv-td-balance {
     text-align: right;
     font-weight: 600;
@@ -724,6 +808,42 @@
     gap: 0.35rem;
     align-items: center;
     max-width: 220px;
+}
+.inv-td-actions {
+    vertical-align: middle;
+    min-width: 11.5rem;
+}
+.inv-row-actions--legacy {
+    position: relative;
+    max-width: none;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.3rem;
+}
+.inv-row-actions--legacy .inv-ra-btn {
+    flex: 1 1 auto;
+    min-width: 4.25rem;
+    justify-content: center;
+    white-space: nowrap;
+}
+.inv-row-popover--vue {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 50;
+    margin: 0;
+    padding: 0.35rem;
+    min-width: 11rem;
+    max-width: min(16rem, 90vw);
+    border-radius: var(--radius-md, 12px);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+.inv-ra-btn--print:hover {
+    border-color: rgba(250, 204, 21, 0.45);
+    color: #fde047;
+    background: rgba(250, 204, 21, 0.08);
 }
 
 .inv-ra-btn {

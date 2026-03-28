@@ -13,8 +13,8 @@
                     <div class="min-w-0 flex-1">
                         <h1 class="admin-page-title">Accountant workspace</h1>
                         <p class="admin-page-sub mt-2">
-                            Signed in as <strong class="text-[var(--text)]">{{ auth()->user()->name }}</strong>
-                            · {{ ucfirst(auth()->user()->role ?? '') }}
+                            Signed in as <strong class="text-[var(--text)]">{{ $shellUserName }}</strong>
+                            · {{ $shellUserRoleLabel }}
                         </p>
                         <p class="mt-4 text-[13px] leading-relaxed text-[var(--muted)]">
                             Review customer accounts, invoice lists, and payment status from the shortcuts below. Totals and

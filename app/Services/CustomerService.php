@@ -7,13 +7,17 @@ namespace App\Services;
 use App\Helpers\ApiResponse;
 use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
+use App\Support\CustomerSearchUrlTemplates;
 use App\Support\CustomerValidation;
 use App\Support\EmployeeSidebarNav;
+use App\Support\WhatsAppNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,6 +35,119 @@ class CustomerService
         3 => ['code' => 'DC', 'label' => 'Digital Copier', 'color' => '#059669', 'bg' => 'rgba(5,150,105,.15)'],
         4 => ['code' => 'AU', 'label' => 'Automation', 'color' => '#D97706', 'bg' => 'rgba(217,119,6,.15)'],
     ];
+
+    /**
+     * Division catalog for customer directory (code-keyed).
+     *
+     * @return array<string, array{label: string, color: string, bg: string, id: int, chip_slug: string}>
+     */
+    public static function divisionDirectoryMetaByCode(): array
+    {
+        $out = [];
+        foreach (self::DIV_META as $id => $row) {
+            $code = $row['code'];
+            $out[$code] = [
+                'label' => $row['label'],
+                'color' => $row['color'],
+                'bg' => $row['bg'],
+                'id' => (int) $id,
+                'chip_slug' => strtolower($code),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array{all_total: int, active_cust: int, new_this_month: int}  $stats
+     * @return array{all_total: string, active_cust: string, new_this_month: string}
+     */
+    public static function customersDirectoryStatsFormatted(array $stats): array
+    {
+        return [
+            'all_total' => number_format($stats['all_total']),
+            'active_cust' => number_format($stats['active_cust']),
+            'new_this_month' => number_format($stats['new_this_month']),
+        ];
+    }
+
+    /**
+     * @param  array{all_total: int, active_cust: int, new_this_month: int}  $stats
+     */
+    public static function customersDirectoryHeaderSubtitle(array $stats): string
+    {
+        return number_format($stats['all_total']).' total customers';
+    }
+
+    public static function customersDirectorySearchPillDisplay(string $search): string
+    {
+        return Str::limit($search, 32);
+    }
+
+    /**
+     * @return array{
+     *     showAdminCustomersBreadcrumb: bool,
+     *     showEmployeeAddCustomerButton: bool,
+     *     showAdminCustomerTableActions: bool,
+     *     showEmployeeEmptyStateAddCustomer: bool
+     * }
+     */
+    public static function customersDirectoryUiFlags(string $role): array
+    {
+        return [
+            'showAdminCustomersBreadcrumb' => $role === 'admin',
+            'showEmployeeAddCustomerButton' => $role === 'employee',
+            'showAdminCustomerTableActions' => $role === 'admin',
+            'showEmployeeEmptyStateAddCustomer' => $role === 'employee',
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $idToCode
+     * @param  array<string, array<string, mixed>>  $divMeta
+     * @return array<string, mixed>
+     */
+    public static function presentCustomersDirectoryRow(object $c, string $role, array $idToCode, array $divMeta): array
+    {
+        $id = (int) $c->id;
+        $divCode = $idToCode[(int) ($c->division_id ?? 0)] ?? '';
+        $lastJob = ! empty($c->last_job_date)
+            ? Carbon::parse($c->last_job_date)->format('d M Y')
+            : '—';
+        $jc = (int) ($c->job_count ?? 0);
+        $aj = (int) ($c->active_jobs ?? 0);
+
+        $telHref = null;
+        if (! empty($c->mobile)) {
+            $telHref = 'tel:'.preg_replace('/\s+/', '', (string) $c->mobile);
+        }
+
+        $divPillStyle = null;
+        if ($divCode !== '' && isset($divMeta[$divCode]) && is_array($divMeta[$divCode])) {
+            $m = $divMeta[$divCode];
+            $color = (string) ($m['color'] ?? '');
+            $divPillStyle = 'background:'.($m['bg'] ?? '').';color:'.$color.';border-color:'.$color.'44;';
+        }
+
+        return [
+            'div_code' => $divCode,
+            'last_job_label' => $lastJob,
+            'job_count' => $jc,
+            'active_jobs' => $aj,
+            'has_active' => $aj > 0,
+            'job_plural' => $jc !== 1,
+            'row_nav_url' => $role === 'admin' ? route('admin.customers.show', $id) : route('crm.customers.show', $id),
+            'crm_url' => route('crm.customers.show', $id),
+            'admin_profile_url' => route('admin.customers.show', $id),
+            'job_create_url' => route('employee.jobs.create', [
+                'customer_id' => $id,
+                'customer_name' => $c->name ?? '',
+            ]),
+            'wa_path' => ! empty($c->mobile) ? WhatsAppNumber::forUrl((string) $c->mobile) : '',
+            'tel_href' => $telHref,
+            'div_pill_style' => $divPillStyle,
+        ];
+    }
 
     public function showCrm(Request $request, int $customer): View|RedirectResponse
     {
@@ -397,8 +514,33 @@ class CustomerService
 
         $urls = $this->crmUrls($role, $customerId, (string) ($customer->name ?? ''));
 
+        $name = (string) ($customer->name ?? '');
+        $parts = $name === '' ? [] : array_values(array_filter(preg_split('/\s+/u', trim($name)) ?: []));
+        $initials = $name !== '' ? mb_strtoupper(mb_substr($name, 0, 1)) : '?';
+        if (count($parts) >= 2) {
+            $initials = mb_strtoupper(mb_substr($parts[0], 0, 1).mb_substr($parts[count($parts) - 1], 0, 1));
+        }
+        $avatarColor = is_array($div) ? ($div['color'] ?? '#FFEE32') : '#FFEE32';
+        $statusChipClass = match ($crmStatus) {
+            'new' => 'p-chip--status-new',
+            'idle' => 'p-chip--status-idle',
+            'risk' => 'p-chip--status-risk',
+            default => 'p-chip--status-active',
+        };
+        $customerWhatsappHref = ! empty($customer->mobile)
+            ? 'https://wa.me/'.WhatsAppNumber::forUrl((string) $customer->mobile)
+            : null;
+        $statusMap = $this->jobStatusMap();
+        $jobTimelineItems = $this->buildJobTimelineItems($jobs, $role, $customerId, $name, $invoicesByJob, $itemsByJob, $statusMap);
+
         return [
             'div' => $div,
+            'name' => $name,
+            'initials' => $initials,
+            'avatarColor' => $avatarColor,
+            'statusChipClass' => $statusChipClass,
+            'customerWhatsappHref' => $customerWhatsappHref,
+            'jobTimelineItems' => $jobTimelineItems,
             'jobs' => $jobs,
             'totalJobs' => $totalJobs,
             'activeJobs' => $activeJobs,
@@ -428,9 +570,85 @@ class CustomerService
             'contactLog' => $contactLog,
             'adminProfit' => $adminProfit,
             'mapsUrl' => $mapsUrl,
-            'statusMap' => $this->jobStatusMap(),
+            'statusMap' => $statusMap,
             'crmUrls' => $urls,
         ];
+    }
+
+    /**
+     * @param  array<int, object>  $invoicesByJob
+     * @param  array<int, list<object>>  $itemsByJob
+     * @param  array<string, array{color: string, bg: string, dot: bool}>  $statusMap
+     * @return list<array{job: object, jid: int, status: array{color: string, bg: string, dot: bool}, open_url: string, repeat_url: ?string, invoice: ?object, invoice_href: ?string, lines: list<object>, job_date_label: string, description_snippet: string, amount_display: ?string}>
+     */
+    private function buildJobTimelineItems(
+        Collection $jobs,
+        string $role,
+        int $customerId,
+        string $customerName,
+        array $invoicesByJob,
+        array $itemsByJob,
+        array $statusMap,
+    ): array {
+        $items = [];
+        $canRepeat = $role === 'employee';
+        foreach ($jobs as $j) {
+            $jid = (int) $j->id;
+            $inv = $invoicesByJob[$jid] ?? null;
+            $lines = $itemsByJob[$jid] ?? [];
+            $st = $statusMap[(string) ($j->status ?? '')] ?? ['color' => '#6B7280', 'bg' => 'rgba(107,114,128,.15)', 'dot' => false];
+            $openUrl = $role === 'admin'
+                ? route('admin.jobs.index', ['q' => $j->job_number ?? ''])
+                : route('employee.jobs.show', $jid);
+            $repeatUrl = $canRepeat
+                ? route('employee.jobs.create', [
+                    'customer_id' => $customerId,
+                    'customer_name' => $customerName,
+                    'clone_from' => $jid,
+                ])
+                : null;
+            $invHref = $inv !== null && isset($inv->invoice_list_href) ? (string) $inv->invoice_list_href : null;
+            $amt = (float) ($j->total_amount ?? 0);
+            $ts = ! empty($j->start_time) ? $j->start_time : $j->created_at;
+            $items[] = [
+                'job' => $j,
+                'jid' => $jid,
+                'status' => $st,
+                'open_url' => $openUrl,
+                'repeat_url' => $repeatUrl,
+                'invoice' => $inv,
+                'invoice_href' => $invHref,
+                'lines' => $lines,
+                'job_date_label' => $ts ? Carbon::parse($ts)->format('d M Y') : '—',
+                'description_snippet' => ! empty($j->description) ? Str::limit((string) $j->description, 80) : '',
+                'amount_display' => $amt > 0 ? '₹'.number_format($amt, 0) : null,
+            ];
+        }
+
+        return $items;
+    }
+
+    private function contactChannelClass(string $ch): string
+    {
+        return match ($ch) {
+            'call' => 'crm-log-channel--call',
+            'whatsapp' => 'crm-log-channel--whatsapp',
+            'email' => 'crm-log-channel--email',
+            'visit' => 'crm-log-channel--visit',
+            default => 'crm-log-channel--default',
+        };
+    }
+
+    private function contactChannelLabel(string $ch): string
+    {
+        return match ($ch) {
+            'call' => 'Call',
+            'whatsapp' => 'WhatsApp',
+            'email' => 'Email',
+            'visit' => 'Visit',
+            'other' => 'Other',
+            default => $ch !== '' ? ucfirst($ch) : '—',
+        };
     }
 
     /**
@@ -661,7 +879,14 @@ class CustomerService
         foreach ($rows as $ir) {
             $jid = (int) ($ir->job_id ?? 0);
             if ($jid && ! isset($out[$jid])) {
-                $out[$jid] = $ir;
+                $invNum = trim((string) ($ir->invoice_number ?? ''));
+                $href = route('invoices.index', array_filter([
+                    'customer_id' => $customerId,
+                    'q' => $invNum !== '' ? $invNum : null,
+                ], fn ($v) => $v !== null && $v !== ''));
+                $o = (array) $ir;
+                $o['invoice_list_href'] = $href;
+                $out[$jid] = (object) $o;
             }
         }
 
@@ -752,7 +977,14 @@ class CustomerService
             }
             $q->orderByDesc('l.id')->limit(25);
 
-            return $q->get()->all();
+            $rows = $q->get()->all();
+            foreach ($rows as $lg) {
+                $ch = strtolower(trim((string) ($lg->channel ?? '')));
+                $lg->channel_css_class = $this->contactChannelClass($ch);
+                $lg->channel_display_label = $this->contactChannelLabel($ch);
+            }
+
+            return $rows;
         } catch (\Throwable) {
             return [];
         }
@@ -861,6 +1093,9 @@ class CustomerService
     {
         $adminNav = EmployeeSidebarNav::items('customers');
 
+        $customerSearchCrmUrlTpl = CustomerSearchUrlTemplates::crmCustomerShowTemplate();
+        $customerSearchEditUrlTpl = CustomerSearchUrlTemplates::employeeCustomerEditTemplate();
+
         if (! Schema::hasTable('customers')) {
             return view('employee.customers.create', [
                 'adminNav' => $adminNav,
@@ -868,6 +1103,8 @@ class CustomerService
                 'hasCustomersTable' => false,
                 'breadcrumbRootUrl' => route('employee.dashboard'),
                 'breadcrumbRootLabel' => 'Workspace',
+                'customerSearchCrmUrlTpl' => $customerSearchCrmUrlTpl,
+                'customerSearchEditUrlTpl' => $customerSearchEditUrlTpl,
             ]);
         }
 
@@ -879,6 +1116,8 @@ class CustomerService
             'hasCustomersTable' => true,
             'breadcrumbRootUrl' => route('employee.dashboard'),
             'breadcrumbRootLabel' => 'Workspace',
+            'customerSearchCrmUrlTpl' => $customerSearchCrmUrlTpl,
+            'customerSearchEditUrlTpl' => $customerSearchEditUrlTpl,
         ]);
     }
 

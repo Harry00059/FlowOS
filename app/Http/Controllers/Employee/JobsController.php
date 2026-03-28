@@ -18,6 +18,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class JobsController extends Controller
 {
@@ -49,9 +51,9 @@ class JobsController extends Controller
         return $this->jobService->employeeStore($request, $request->validated(), $jobs);
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): InertiaResponse
     {
-        return $this->jobService->employeeIndex($request);
+        return Inertia::render('Employee/Jobs/Index', $this->jobService->employeeIndexPayload($request));
     }
 
     public function edit(int $job, EmployeeJobEditService $editor): View

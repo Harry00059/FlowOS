@@ -11,6 +11,7 @@ use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
 use App\Support\EmployeeDashboard;
 use App\Support\EmployeeSidebarNav;
+use App\Support\FlowchatEmbedPresentation;
 use App\Support\InvoicePdfToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -222,6 +223,7 @@ class CpJobViewController extends Controller
             'employeeEditUrl' => route('employee.jobs.edit', $jobId),
             'crmCustomerUrl' => $customerId > 0 ? route('crm.customers.show', $customerId) : null,
             'newJobUrl' => route('employee.jobs.create'),
+            'flowchatEmbedPlaceholder' => FlowchatEmbedPresentation::inputPlaceholder($role),
         ]);
     }
 }

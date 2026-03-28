@@ -5,18 +5,6 @@
 @section('title', 'New CP invoice — SST Ventures OS')
 
 @section('content')
-    @php
-        $subtitle = $preJob
-            ? 'Job '.($preJob['job_number'] ?? '#'.$preJob['id'])
-            : 'Printing cost, customer price, GST — same billing rules as other invoices';
-        $breadcrumbSegments = [
-            ['label' => 'New CP invoice'],
-        ];
-        if (auth()->user()->role === 'admin') {
-            array_unshift($breadcrumbSegments, ['label' => 'Invoices', 'url' => route('invoices.index')]);
-        }
-    @endphp
-
     <div
         class="space-y-6"
         x-data="cpInvoiceForm({
@@ -31,14 +19,9 @@
         })"
     >
         @include('admin.partials.breadcrumb', [
-            'breadcrumbRootUrl' => match (auth()->user()->role) {
-                'employee' => route('employee.dashboard'),
-                'accountant' => route('accountant.dashboard'),
-                'hr' => route('hr.dashboard'),
-                default => route('admin.dashboard'),
-            },
-            'breadcrumbRootLabel' => 'Home',
-            'segments' => $breadcrumbSegments,
+            'breadcrumbRootUrl' => $breadcrumbRootUrl,
+            'breadcrumbRootLabel' => $breadcrumbRootLabel,
+            'segments' => $cpInvoiceBreadcrumbSegments,
         ])
 
         <div class="flex flex-col gap-3 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-start sm:justify-between">
@@ -53,7 +36,7 @@
                 <div>
                     @include('admin.partials.page_heading', [
                         'title' => 'New CP invoice',
-                        'subtitle' => $subtitle,
+                        'subtitle' => $cpInvoicePageSubtitle,
                     ])
                     <span class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-2.5 py-1 text-[11px] font-bold text-violet-300 ring-1 ring-violet-500/25">
                         Cards &amp; Printing

@@ -5,30 +5,6 @@
 @section('body_class', 'reports-legacy-scope')
 
 @section('content')
-    @php
-        $money = static fn ($n) => '₹' . number_format((float) ($n ?? 0), 0);
-        $qBase = ['period' => $filterPeriod];
-        if ($filterDiv > 0) {
-            $qBase['div'] = $filterDiv;
-        }
-        if ($filterPeriod === 'custom') {
-            $qBase['from'] = $dateFrom;
-            $qBase['to'] = $dateTo;
-        }
-        $reportDivChipTw = [
-            'GC' => 'border-yellow-400/50 bg-yellow-400/10 text-yellow-300',
-            'CP' => 'border-violet-500/50 bg-violet-500/10 text-violet-300',
-            'DC' => 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300',
-            'AU' => 'border-amber-500/50 bg-amber-500/10 text-amber-300',
-        ];
-        $reportDivLabelTw = [
-            'GC' => 'text-yellow-400',
-            'CP' => 'text-violet-400',
-            'DC' => 'text-emerald-400',
-            'AU' => 'text-amber-400',
-        ];
-    @endphp
-
     @include('admin.partials.breadcrumb', ['segments' => [['label' => 'Reports']]])
     @include('admin.partials.page_heading', [
         'title' => 'Reports',
@@ -39,14 +15,10 @@
         <form method="get" action="{{ route('admin.reports.index') }}" class="filter-bar" id="filterForm" x-data x-ref="filterForm">
             <div class="filter-row">
                 <span class="filter-label">Period:</span>
-                @php $q = $qBase; $q['period'] = 'today'; @endphp
-                <a href="{{ route('admin.reports.index', $q) }}" class="chip {{ $filterPeriod === 'today' ? 'active' : '' }}">Today</a>
-                @php $q['period'] = 'week'; @endphp
-                <a href="{{ route('admin.reports.index', $q) }}" class="chip {{ $filterPeriod === 'week' ? 'active' : '' }}">This Week</a>
-                @php $q['period'] = 'month'; @endphp
-                <a href="{{ route('admin.reports.index', $q) }}" class="chip {{ $filterPeriod === 'month' ? 'active' : '' }}">This Month</a>
-                @php $q['period'] = 'custom'; $q['from'] = $dateFrom; $q['to'] = $dateTo; @endphp
-                <a href="{{ route('admin.reports.index', $q) }}" class="chip {{ $filterPeriod === 'custom' ? 'active' : '' }}">Custom</a>
+                <a href="{{ $reportPeriodUrls['today'] }}" class="chip {{ $filterPeriod === 'today' ? 'active' : '' }}">Today</a>
+                <a href="{{ $reportPeriodUrls['week'] }}" class="chip {{ $filterPeriod === 'week' ? 'active' : '' }}">This Week</a>
+                <a href="{{ $reportPeriodUrls['month'] }}" class="chip {{ $filterPeriod === 'month' ? 'active' : '' }}">This Month</a>
+                <a href="{{ $reportPeriodUrls['custom'] }}" class="chip {{ $filterPeriod === 'custom' ? 'active' : '' }}">Custom</a>
             </div>
             @if ($filterPeriod === 'custom')
                 <div class="filter-row custom-dates">
@@ -63,11 +35,9 @@
             @endif
             <div class="filter-row">
                 <span class="filter-label">Division:</span>
-                @php $qd = $qBase; unset($qd['div']); @endphp
-                <a href="{{ route('admin.reports.index', $qd) }}" class="chip chip-div {{ $filterDiv === 0 ? 'active' : '' }}">All</a>
+                <a href="{{ $reportDivisionUrls['all'] }}" class="chip chip-div {{ $filterDiv === 0 ? 'active' : '' }}">All</a>
                 @foreach ($divMap as $id => $code)
-                    @php $qd['div'] = $id; @endphp
-                    <a href="{{ route('admin.reports.index', $qd) }}"
+                    <a href="{{ $reportDivisionUrls['by_id'][(int) $id] }}"
                        class="chip chip-div {{ $filterDiv === (int) $id ? 'active '.($reportDivChipTw[$code] ?? '') : '' }}">{{ $code }}</a>
                 @endforeach
             </div>
@@ -188,23 +158,18 @@
                     <span>Division Comparison</span>
                 </div>
                 <div class="card-body">
-                    @php $totalRev = array_sum(array_map(fn ($d) => (float) ($d->revenue ?? 0), $divs)) ?: 1.0; @endphp
-                    @foreach ($divs as $d)
-                        @php
-                            $color = $divColors[$d->short_code] ?? '#6B7280';
-                            $pct = $totalRev > 0 ? ((float) ($d->revenue ?? 0) / $totalRev * 100) : 0;
-                        @endphp
+                    @foreach ($divisionsWithPct as $d)
                         <div class="bar-row">
                             <div class="bar-label">
-                                <span class="font-bold {{ $reportDivLabelTw[$d->short_code] ?? 'text-gray-400' }}">{{ $d->short_code }}</span>
-                                <span class="text-[0.7rem] text-[var(--muted)]"> · {{ $d->jobs }} jobs</span>
+                                <span class="font-bold {{ $d['label_class'] }}">{{ $d['short_code'] }}</span>
+                                <span class="text-[0.7rem] text-[var(--muted)]"> · {{ $d['jobs'] }} jobs</span>
                             </div>
                             <div class="bar-track">
                                 <svg class="bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-                                    <rect x="0" y="0" width="{{ min(100, $pct) }}" height="8" rx="4" fill="{{ $color }}" />
+                                    <rect x="0" y="0" width="{{ $d['bar_width'] }}" height="8" rx="4" fill="{{ $d['color'] }}" />
                                 </svg>
                             </div>
-                            <div class="bar-val">{{ $money($d->revenue ?? 0) }}</div>
+                            <div class="bar-val">{{ $d['revenue_money'] }}</div>
                         </div>
                     @endforeach
                 </div>
@@ -216,24 +181,18 @@
                     <span>Payment Modes</span>
                 </div>
                 <div class="card-body">
-                    @php $maxPay = max(array_map(fn ($p) => (float) ($p->total ?? 0), $payModes) ?: [1.0]); @endphp
-                    @foreach ($payModes as $pm)
-                        @php
-                            $color = $payColors[$pm->payment_mode] ?? '#6B7280';
-                            $pct = $maxPay > 0 ? ((float) $pm->total / $maxPay * 100) : 0;
-                            $label = $pmLabels[$pm->payment_mode] ?? ucfirst((string) $pm->payment_mode);
-                        @endphp
+                    @foreach ($paymentModesWithPct as $pm)
                         <div class="bar-row">
-                            <div class="bar-label text-[11px]">{{ $label }}</div>
+                            <div class="bar-label text-[11px]">{{ $pm['label'] }}</div>
                             <div class="bar-track">
                                 <svg class="bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-                                    <rect x="0" y="0" width="{{ min(100, $pct) }}" height="8" rx="4" fill="{{ $color }}" />
+                                    <rect x="0" y="0" width="{{ $pm['bar_width'] }}" height="8" rx="4" fill="{{ $pm['color'] }}" />
                                 </svg>
                             </div>
-                            <div class="bar-val">{{ $money($pm->total) }}</div>
+                            <div class="bar-val">{{ $pm['total_money'] }}</div>
                         </div>
                     @endforeach
-                    @if (empty($payModes))
+                    @if (empty($paymentModesWithPct))
                         <div class="empty-period">No payments in period</div>
                     @endif
                 </div>
@@ -272,19 +231,15 @@
                     <table class="trend-table">
                         <thead><tr><th>Month</th><th>Jobs</th><th>Revenue</th><th>Cost</th><th>Margin</th><th>Margin %</th><th>Cancelled</th></tr></thead>
                         <tbody>
-                        @forelse ($trend as $t)
-                            @php
-                                $tp = $t->margin_pct ?? null;
-                                $tpShow = ($tp !== null && $tp !== '' && is_numeric($tp)) ? (float) $tp : null;
-                            @endphp
+                        @forelse ($trendRows as $tr)
                             <tr>
-                                <td class="font-semibold">{{ e($t->label) }}</td>
-                                <td>{{ $t->jobs }}</td>
-                                <td class="trend-cell-accent">{{ $money($t->revenue) }}</td>
-                                <td class="trend-cell-amber">{{ $money($t->cost) }}</td>
-                                <td class="trend-cell-green">{{ $money($t->margin) }}</td>
-                                <td class="trend-cell-text">{{ $tpShow !== null ? e((string) $tpShow).'%' : '—' }}</td>
-                                <td class="font-semibold">{{ (int) ($t->cancelled ?? 0) }}</td>
+                                <td class="font-semibold">{{ e($tr['label']) }}</td>
+                                <td>{{ $tr['jobs'] }}</td>
+                                <td class="trend-cell-accent">{{ $tr['revenue_money'] }}</td>
+                                <td class="trend-cell-amber">{{ $tr['cost_money'] }}</td>
+                                <td class="trend-cell-green">{{ $tr['margin_money'] }}</td>
+                                <td class="trend-cell-text">{{ $tr['margin_pct_cell'] }}</td>
+                                <td class="font-semibold">{{ $tr['cancelled'] }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="trend-empty">No data</td></tr>
@@ -296,24 +251,22 @@
 
         </div>
 
-        @if (! empty($jobTypes))
+        @if (! empty($jobTypesWithPct))
             <div class="card">
                 <div class="card-head">
                     <x-flowos-icon name="wrench" class="h-4 w-4 shrink-0 text-[var(--muted)]" />
                     <span>Job Types</span>
                 </div>
                 <div class="card-body">
-                    @php $maxJt = max(array_map(fn ($jt) => (float) ($jt->revenue ?? 0), $jobTypes) ?: [1.0]); @endphp
-                    @foreach ($jobTypes as $jt)
-                        @php $pct = $maxJt > 0 ? ((float) $jt->revenue / $maxJt * 100) : 0; @endphp
+                    @foreach ($jobTypesWithPct as $jt)
                         <div class="bar-row">
-                            <div class="bar-label">{{ e($jt->service_type) }} <span class="text-[0.7rem] text-[var(--muted)]">({{ $jt->cnt }})</span></div>
+                            <div class="bar-label">{{ e($jt['service_type']) }} <span class="text-[0.7rem] text-[var(--muted)]">({{ $jt['cnt'] }})</span></div>
                             <div class="bar-track">
                                 <svg class="bar-svg text-[var(--accent)]" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-                                    <rect class="bar-fill-accent" x="0" y="0" width="{{ min(100, $pct) }}" height="8" rx="4" />
+                                    <rect class="bar-fill-accent" x="0" y="0" width="{{ $jt['bar_width'] }}" height="8" rx="4" />
                                 </svg>
                             </div>
-                            <div class="bar-val">{{ $money($jt->revenue) }}</div>
+                            <div class="bar-val">{{ $jt['revenue_money'] }}</div>
                         </div>
                     @endforeach
                 </div>

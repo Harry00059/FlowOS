@@ -1,8 +1,3 @@
-@php
-    $fcPlaceholder = ($role ?? '') === 'employee'
-        ? 'Type job update…'
-        : 'Type a message to the field team…';
-@endphp
 <section
     id="fcJobChatCard"
     class="scroll-mt-24 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm transition-shadow"
@@ -28,7 +23,7 @@
             sseUrl: @json($flowchatSseUrl ?? ''),
             csrf: @json(csrf_token()),
             empId: {{ (int) auth()->id() }},
-            placeholder: @json($fcPlaceholder),
+            placeholder: @json($flowchatEmbedPlaceholder ?? ''),
         })"
     >
         <div x-show="loading" x-cloak class="flex flex-1 items-center justify-center p-6 text-[13px] text-[var(--muted)]">Loading chat…</div>

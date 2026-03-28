@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * HR shell navigation (same item shape as admin / employee sidebars).
+ * HR shell navigation (minimal).
  */
 class HrSidebarNav
 {
@@ -22,13 +22,13 @@ class HrSidebarNav
             ],
             [
                 'href' => route('admin.employees.index'),
-                'label' => 'Employees',
+                'label' => 'Team',
                 'active' => $active === 'employees',
                 'icon' => 'employees',
             ],
             [
                 'href' => route('account.password.edit'),
-                'label' => 'Change password',
+                'label' => 'Password',
                 'active' => $active === 'password',
                 'icon' => 'key',
             ],

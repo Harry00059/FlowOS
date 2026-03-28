@@ -7,7 +7,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\JobService;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class JobsController extends Controller
 {
@@ -15,8 +16,8 @@ class JobsController extends Controller
         private readonly JobService $jobService,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        return $this->jobService->adminJobIndex($request);
+        return Inertia::render('Admin/Jobs/Index', $this->jobService->adminJobIndexInertiaProps($request));
     }
 }

@@ -4,43 +4,6 @@
 
 @section('title', 'Customers — SST Ventures OS')
 
-@php
-    use App\Support\WhatsAppNumber;
-    use Illuminate\Support\Str;
-
-    /** @var array<string, array{label: string, color: string, bg: string, id: int}> */
-    $divMeta = [
-        'GC' => ['label' => 'Greenchip Solutions', 'color' => '#FFEE32', 'bg' => 'rgba(255,238,50,.15)', 'id' => 1],
-        'CP' => ['label' => 'Cards & Printers', 'color' => '#7C3AED', 'bg' => 'rgba(124,58,237,.15)', 'id' => 2],
-        'DC' => ['label' => 'Digital Copier', 'color' => '#059669', 'bg' => 'rgba(5,150,105,.15)', 'id' => 3],
-        'AU' => ['label' => 'Automation', 'color' => '#D97706', 'bg' => 'rgba(217,119,6,.15)', 'id' => 4],
-    ];
-
-    $crmUrl = fn (int $id): string => route('crm.customers.show', $id);
-    $adminProfileUrl = fn (int $id): string => route('admin.customers.show', $id);
-    $jobCreateUrl = fn (object $c): string => route('employee.jobs.create', [
-        'customer_id' => $c->id,
-        'customer_name' => $c->name ?? '',
-    ]);
-
-    $sortLabels = ['name' => 'Name A–Z', 'jobs' => 'Most jobs', 'created' => 'Newest first'];
-    $focus = $focus ?? '';
-
-    $statLink = function (?string $statFocus) use ($routeName, $search, $division, $sort): string {
-        return route($routeName, array_filter([
-            'q' => $search !== '' ? $search : null,
-            'div' => $division !== '' ? $division : null,
-            'sort' => $sort !== 'name' ? $sort : null,
-            'focus' => $statFocus,
-            'page' => 1,
-        ], fn ($v) => $v !== null && $v !== ''));
-    };
-
-    $rowNavigateUrl = fn (object $c): string => ($role === 'admin')
-        ? $adminProfileUrl((int) $c->id)
-        : $crmUrl((int) $c->id);
-@endphp
-
 @push('styles')
     <style>
         .cust-dir-enhanced { --cd-radius: 14px; }
@@ -340,7 +303,7 @@
             </x-page>
         @else
             <x-page class="cd-animate-in" fullWidth>
-                @if ($role === 'admin')
+                @if ($showAdminCustomersBreadcrumb)
                     @include('admin.partials.breadcrumb', [
                         'breadcrumbRootUrl' => $breadcrumbRootUrl,
                         'breadcrumbRootLabel' => $breadcrumbRootLabel,
@@ -352,20 +315,16 @@
 
                 <x-page-header
                     title="Customers"
-                    :subtitle="number_format($stats['all_total']).' on file — search, filter by division, or use the overview cards below.'"
+                    :subtitle="$directoryHeaderSubtitle"
                 >
                     <x-slot name="actions">
-                        @if ($role === 'employee')
-                            <a href="{{ route('employee.customers.create') }}" class="cd-btn cd-btn-primary">+ Add customer</a>
+                        @if ($showEmployeeAddCustomerButton)
+                            <a href="{{ $employeeCustomersCreateUrl }}" class="cd-btn cd-btn-primary">+ Add customer</a>
                         @endif
                     </x-slot>
                 </x-page-header>
 
-                @php
-                    $hasFilters = $search !== '' || $division !== '' || $focus !== '' || $sort !== 'name';
-                @endphp
-
-                <form method="get" action="{{ route($routeName) }}" id="cd-filterForm">
+                <form method="get" action="{{ $directoryIndexUrl }}" id="cd-filterForm">
                     <input type="hidden" name="focus" value="{{ $focus }}">
                     <div class="cd-filter-bar">
                         <div class="cd-search-wrap">
@@ -384,14 +343,14 @@
 
                         <div class="cd-filter-chips">
                             <a
-                                href="{{ request()->fullUrlWithQuery(['div' => '', 'page' => 1]) }}"
+                                href="{{ $divChipUrls[''] }}"
                                 class="cd-chip {{ $division === '' ? 'active' : '' }}"
                             >All divisions</a>
                             @foreach ($divMeta as $code => $_m)
-                                <a
-                                    href="{{ request()->fullUrlWithQuery(['div' => $code, 'page' => 1]) }}"
-                                    class="cd-chip {{ strtolower($code) }} {{ $division === $code ? 'active' : '' }}"
-                                >{{ $code }}</a>
+                            <a
+                                href="{{ $divChipUrls[$code] }}"
+                                class="cd-chip {{ $_m['chip_slug'] }} {{ $division === $code ? 'active' : '' }}"
+                            >{{ $code }}</a>
                             @endforeach
                         </div>
 
@@ -410,8 +369,8 @@
                 @if ($hasFilters)
                     <div class="cd-summary" role="status">
                         <span>Active filters:</span>
-                        @if ($search !== '')
-                            <span class="cd-pill">Search: “{{ Str::limit($search, 32) }}”</span>
+                        @if ($directorySearchPillText)
+                            <span class="cd-pill">Search: “{{ $directorySearchPillText }}”</span>
                         @endif
                         @if ($division !== '')
                             <span class="cd-pill">Division: {{ $division }}</span>
@@ -424,39 +383,39 @@
                         @if ($sort !== 'name')
                             <span class="cd-pill">{{ $sortLabels[$sort] ?? $sort }}</span>
                         @endif
-                        <a href="{{ route($routeName) }}" class="text-[12px] font-semibold text-[var(--accent)] underline-offset-2 hover:underline">Clear all</a>
+                        <a href="{{ $directoryIndexUrl }}" class="text-[12px] font-semibold text-[var(--accent)] underline-offset-2 hover:underline">Clear all</a>
                     </div>
                 @endif
 
                 <div class="cd-stats-row">
-                    <a href="{{ $statLink(null) }}" class="cd-stat-card cd-stat-blue cd-stat-animate {{ $focus === '' ? 'cd-stat-active' : '' }}" aria-current="{{ $focus === '' ? 'true' : 'false' }}">
+                    <a href="{{ $directoryStatUrls['all'] }}" class="cd-stat-card cd-stat-blue cd-stat-animate {{ $focus === '' ? 'cd-stat-active' : '' }}" aria-current="{{ $focus === '' ? 'true' : 'false' }}">
                         <div class="cd-stat-top">
                             <div class="cd-stat-icon blue">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
                             </div>
                         </div>
                         <div class="cd-stat-label">Total customers</div>
-                        <div class="cd-stat-num">{{ number_format($stats['all_total']) }}</div>
+                        <div class="cd-stat-num">{{ $statsFormatted['all_total'] }}</div>
                         <div class="cd-stat-hint">Full directory</div>
                     </a>
-                    <a href="{{ $statLink('active') }}" class="cd-stat-card cd-stat-green cd-stat-animate {{ $focus === 'active' ? 'cd-stat-active' : '' }}" aria-current="{{ $focus === 'active' ? 'true' : 'false' }}">
+                    <a href="{{ $directoryStatUrls['active'] }}" class="cd-stat-card cd-stat-green cd-stat-animate {{ $focus === 'active' ? 'cd-stat-active' : '' }}" aria-current="{{ $focus === 'active' ? 'true' : 'false' }}">
                         <div class="cd-stat-top">
                             <div class="cd-stat-icon green">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
                             </div>
                         </div>
                         <div class="cd-stat-label">With active jobs</div>
-                        <div class="cd-stat-num">{{ number_format($stats['active_cust']) }}</div>
+                        <div class="cd-stat-num">{{ $statsFormatted['active_cust'] }}</div>
                         <div class="cd-stat-hint">Tap to filter list</div>
                     </a>
-                    <a href="{{ $statLink('new_month') }}" class="cd-stat-card cd-stat-amber cd-stat-animate {{ $focus === 'new_month' ? 'cd-stat-active' : '' }}" aria-current="{{ $focus === 'new_month' ? 'true' : 'false' }}">
+                    <a href="{{ $directoryStatUrls['new_month'] }}" class="cd-stat-card cd-stat-amber cd-stat-animate {{ $focus === 'new_month' ? 'cd-stat-active' : '' }}" aria-current="{{ $focus === 'new_month' ? 'true' : 'false' }}">
                         <div class="cd-stat-top">
                             <div class="cd-stat-icon amber">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                             </div>
                         </div>
                         <div class="cd-stat-label">Active this month</div>
-                        <div class="cd-stat-num">{{ number_format($stats['new_this_month']) }}</div>
+                        <div class="cd-stat-num">{{ $statsFormatted['new_this_month'] }}</div>
                         <div class="cd-stat-hint">Customers with jobs (this month)</div>
                     </a>
                 </div>
@@ -464,14 +423,10 @@
                 <div class="flowos-data-table cd-table-wrap">
                     <div class="flowos-data-table__toolbar cd-table-head">
                         <span class="cd-table-head-label">
-                            @if ($search !== '' || $division !== '' || $focus !== '')
-                                Showing {{ $customers->count() }} of {{ $customers->total() }} results
-                            @else
-                                All customers
-                            @endif
+                            {{ $directoryTableHeadline }}
                         </span>
-                        @if ($search !== '' || $division !== '' || $focus !== '')
-                            <a href="{{ route($routeName) }}" class="cd-btn cd-btn-outline" style="padding:6px 14px;font-size:.78rem;">Clear filters</a>
+                        @if ($showDirectoryTableClear)
+                            <a href="{{ $directoryIndexUrl }}" class="cd-btn cd-btn-outline" style="padding:6px 14px;font-size:.78rem;">Clear filters</a>
                         @endif
                     </div>
 
@@ -481,14 +436,14 @@
                                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                             </svg>
                             <div class="cd-empty-text">
-                                @if ($search !== '' || $division !== '' || $focus !== '')
+                                @if ($showDirectoryTableClear)
                                     No customers match your filters. Try clearing search or switching the overview card.
                                 @else
                                     No customers yet.
                                 @endif
                             </div>
-                            @if ($role === 'employee' && $search === '' && $division === '' && $focus === '')
-                                <a href="{{ route('employee.customers.create') }}" class="cd-btn cd-btn-primary" style="margin-top:16px;">+ Add customer</a>
+                            @if ($showEmployeeEmptyStateAddCustomer && ! $showDirectoryTableClear)
+                                <a href="{{ $employeeCustomersCreateUrl }}" class="cd-btn cd-btn-primary" style="margin-top:16px;">+ Add customer</a>
                             @endif
                         </div>
                     @else
@@ -505,40 +460,32 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($customers as $c)
-                                        @php
-                                            $divCode = $idToCode[(int) ($c->division_id ?? 0)] ?? '';
-                                            $hasActive = (int) ($c->active_jobs ?? 0) > 0;
-                                            $lastJob = ! empty($c->last_job_date)
-                                                ? \Illuminate\Support\Carbon::parse($c->last_job_date)->format('d M Y')
-                                                : '—';
-                                            $wa = WhatsAppNumber::forUrl($c->mobile ?? '');
-                                        @endphp
+                                    @foreach ($customers as $row)
                                         <tr
                                             class="cd-row-nav"
-                                            data-row-nav="{{ $rowNavigateUrl($c) }}"
+                                            data-row-nav="{{ $row['row_nav_url'] }}"
                                             role="button"
                                             tabindex="0"
-                                            aria-label="Open {{ $c->name ?? 'customer' }}"
+                                            aria-label="Open {{ $row['customer']->name ?? 'customer' }}"
                                         >
                                             <td data-label="Customer">
-                                                <div class="cd-customer-name">{{ $c->name ?? '—' }}</div>
-                                                @if (! empty($c->email))
-                                                    <div class="cd-customer-sub">{{ $c->email }}</div>
+                                                <div class="cd-customer-name">{{ $row['customer']->name ?? '—' }}</div>
+                                                @if (! empty($row['customer']->email))
+                                                    <div class="cd-customer-sub">{{ $row['customer']->email }}</div>
                                                 @endif
-                                                @if (! empty($c->area))
-                                                    <div class="cd-customer-sub">{{ $c->area }}</div>
+                                                @if (! empty($row['customer']->area))
+                                                    <div class="cd-customer-sub">{{ $row['customer']->area }}</div>
                                                 @endif
                                             </td>
 
                                             <td data-label="Phone">
-                                                @if (! empty($c->mobile))
-                                                    <a href="tel:{{ preg_replace('/\s+/', '', $c->mobile) }}" class="text-[var(--text)] no-underline hover:underline" data-stop-row-nav>
-                                                        {{ $c->mobile }}
+                                                @if ($row['tel_href'])
+                                                    <a href="{{ $row['tel_href'] }}" class="text-[var(--text)] no-underline hover:underline" data-stop-row-nav>
+                                                        {{ $row['customer']->mobile }}
                                                     </a>
-                                                    @if (! empty($c->mobile2))
+                                                    @if (! empty($row['customer']->mobile2))
                                                         <div class="text-[.75rem] text-[var(--muted)] mt-0.5">
-                                                            {{ $c->mobile2 }}
+                                                            {{ $row['customer']->mobile2 }}
                                                         </div>
                                                     @endif
                                                 @else
@@ -547,39 +494,38 @@
                                             </td>
 
                                             <td data-label="Division">
-                                                @if ($divCode !== '' && isset($divMeta[$divCode]))
-                                                    @php $m = $divMeta[$divCode]; @endphp
-                                                    <span class="inline-block rounded-full border px-2 py-0.5 text-[.68rem] font-semibold tracking-wide" style="background:{{ $m['bg'] }};color:{{ $m['color'] }};border-color:{{ $m['color'] }}44;">{{ $divCode }}</span>
+                                                @if ($row['div_pill_style'])
+                                                    <span class="inline-block rounded-full border px-2 py-0.5 text-[.68rem] font-semibold tracking-wide" style="{{ $row['div_pill_style'] }}">{{ $row['div_code'] }}</span>
                                                 @else
                                                     <span class="text-[.7rem] text-[var(--muted)]">&mdash;</span>
                                                 @endif
                                             </td>
 
                                             <td data-label="Jobs">
-                                                <span class="cd-job-badge {{ $hasActive ? 'cd-has-active' : 'cd-no-active' }}">
-                                                    @if ($hasActive)
+                                                <span class="cd-job-badge {{ $row['has_active'] ? 'cd-has-active' : 'cd-no-active' }}">
+                                                    @if ($row['has_active'])
                                                         <span class="cd-dot-pulse" aria-hidden="true"></span>
                                                     @endif
-                                                    {{ (int) ($c->job_count ?? 0) }} job{{ (int) ($c->job_count ?? 0) !== 1 ? 's' : '' }}
-                                                    @if ($hasActive)
-                                                        &nbsp;({{ (int) $c->active_jobs }} active)
+                                                    {{ $row['job_count'] }} job{{ $row['job_plural'] ? 's' : '' }}
+                                                    @if ($row['has_active'])
+                                                        &nbsp;({{ $row['active_jobs'] }} active)
                                                     @endif
                                                 </span>
                                             </td>
 
-                                            <td data-label="Last job" class="text-[var(--muted)] text-[.8rem]">{{ $lastJob }}</td>
+                                            <td data-label="Last job" class="text-[var(--muted)] text-[.8rem]">{{ $row['last_job_label'] }}</td>
 
                                             <td data-label="Actions">
                                                 <div class="cd-action-group">
-                                                    @if ($role === 'admin')
-                                                        <a href="{{ $adminProfileUrl((int) $c->id) }}" class="cd-act-btn cd-act-primary" data-stop-row-nav>Profile</a>
-                                                        <a href="{{ $crmUrl((int) $c->id) }}" class="cd-act-btn cd-act-crm" data-stop-row-nav>CRM</a>
+                                                    @if ($showAdminCustomerTableActions)
+                                                        <a href="{{ $row['admin_profile_url'] }}" class="cd-act-btn cd-act-primary" data-stop-row-nav>Profile</a>
+                                                        <a href="{{ $row['crm_url'] }}" class="cd-act-btn cd-act-crm" data-stop-row-nav>CRM</a>
                                                     @else
-                                                        <a href="{{ $crmUrl((int) $c->id) }}" class="cd-act-btn cd-act-primary" data-stop-row-nav>Open</a>
-                                                        <a href="{{ $jobCreateUrl($c) }}" class="cd-act-btn cd-act-job" data-stop-row-nav>+ Job</a>
+                                                        <a href="{{ $row['crm_url'] }}" class="cd-act-btn cd-act-primary" data-stop-row-nav>Open</a>
+                                                        <a href="{{ $row['job_create_url'] }}" class="cd-act-btn cd-act-job" data-stop-row-nav>+ Job</a>
                                                     @endif
-                                                    @if ($wa !== '')
-                                                        <a href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener" class="cd-act-btn cd-act-wa" data-stop-row-nav>WhatsApp</a>
+                                                    @if ($row['wa_path'] !== '')
+                                                        <a href="https://wa.me/{{ $row['wa_path'] }}" target="_blank" rel="noopener" class="cd-act-btn cd-act-wa" data-stop-row-nav>WhatsApp</a>
                                                     @else
                                                         <span class="cd-act-btn cd-act-disabled">WA</span>
                                                     @endif

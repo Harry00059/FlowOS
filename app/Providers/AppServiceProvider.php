@@ -2,14 +2,20 @@
 
 namespace App\Providers;
 
+use App\Models\UserUiPreference;
+use App\Policies\InvoiceListRowPolicy;
+use App\Policies\UserUiPreferencePolicy;
 use App\Support\AdminGreeting;
 use App\Support\BrandLogo;
 use App\Support\RoleLayout;
+use App\View\Composers\BreadcrumbComposer;
+use App\View\Composers\FlowosStyledFormComposer;
 use App\View\Composers\ShellLayoutComposer;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\View as ViewInstance;
@@ -29,6 +35,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(UserUiPreference::class, UserUiPreferencePolicy::class);
+
+        Gate::define('invoice-list-edit-row', [InvoiceListRowPolicy::class, 'editRow']);
+        Gate::define('invoice-list-delete-row', [InvoiceListRowPolicy::class, 'deleteRow']);
+        Gate::define('invoice-list-pay-row', [InvoiceListRowPolicy::class, 'payRow']);
+
         Paginator::defaultView('vendor.pagination.flowos');
         Paginator::defaultSimpleView('vendor.pagination.simple-flowos');
 
@@ -58,6 +70,8 @@ class AppServiceProvider extends ServiceProvider
 
         View::composer('layouts.shell', ShellLayoutComposer::class);
         View::composer('layouts.shell-invoice', ShellLayoutComposer::class);
+        View::composer('admin.partials.breadcrumb', BreadcrumbComposer::class);
+        View::composer('partials.flowos-styled-form', FlowosStyledFormComposer::class);
 
         View::composer([
             'admin.partials.sidebar',

@@ -5,42 +5,6 @@
 @section('title', 'Invoices — SST Ventures OS')
 
 @section('content')
-    @php
-        use App\Http\Controllers\InvoiceListController;
-        use Illuminate\Support\Str;
-
-        $sortClass = static function (string $cur, string $asc, string $desc = ''): string {
-            if ($cur === $asc) {
-                return 'inv-th--asc';
-            }
-            if ($desc !== '' && $cur === $desc) {
-                return 'inv-th--desc';
-            }
-
-            return '';
-        };
-
-        $qBase = request()->except(['page']);
-        $chip = fn (array $merge) => route('invoices.index', array_merge($qBase, $merge, ['page' => 1]));
-        $pstatus = request()->query('pstatus', '');
-        $overdue = request()->boolean('overdue');
-        $divSel = request()->query('div', '');
-        $sortCur = $sort;
-        $datePreset = request()->query('date', '');
-        $from = request()->query('from', '');
-        $to = request()->query('to', '');
-        $search = request()->query('q', '');
-        $filterJobId = max(0, (int) request()->query('job_id', 0));
-        $filterCustomerId = max(0, (int) request()->query('customer_id', 0));
-        $hasActiveFilters = $search !== '' || $pstatus !== '' || $overdue || $divSel !== '' || $datePreset !== '' || $from !== '' || $to !== '' || $filterJobId > 0 || $filterInvoiceId > 0 || $filterCustomerId > 0;
-
-        $divBadge = [
-            'GC' => ['bg' => 'rgba(255,238,50,0.14)', 'fg' => '#FFEE32', 'bd' => 'rgba(255,238,50,0.35)'],
-            'CP' => ['bg' => 'rgba(124,58,237,0.14)', 'fg' => '#a78bfa', 'bd' => 'rgba(124,58,237,0.4)'],
-            'DC' => ['bg' => 'rgba(5,150,105,0.14)', 'fg' => '#34d399', 'bd' => 'rgba(5,150,105,0.35)'],
-            'AU' => ['bg' => 'rgba(217,119,6,0.14)', 'fg' => '#fbbf24', 'bd' => 'rgba(217,119,6,0.4)'],
-        ];
-    @endphp
     @if (! $hasTable)
         <x-page>
             <x-card>
@@ -55,15 +19,16 @@
             id="inv-list-root"
             data-inv-total="{{ $invoices->total() }}"
             data-inv-per-page="{{ $invoices->perPage() }}"
-            data-inv-filters="{{ e(json_encode(request()->except(['page']))) }}"
+            data-inv-filters="{{ e($filterJson) }}"
         >
             <header class="inv-shell-topbar inv-reveal" aria-label="Invoices">
+                <a href="{{ $breadcrumbRootUrl ?? route('admin.dashboard') }}" class="inv-topbar-back" title="Back" aria-label="Back to {{ $breadcrumbRootLabel ?? 'dashboard' }}">←</a>
                 <div class="inv-shell-topbar-text">
                     <div class="inv-shell-topbar-title">Invoices</div>
                     <div class="inv-shell-topbar-sub">{{ $invoices->total() }} invoice{{ $invoices->total() !== 1 ? 's' : '' }}</div>
                 </div>
                 <div class="inv-shell-topbar-right">
-                    @if (in_array($role, ['admin', 'accountant'], true) || ! empty(session('can_quick_bill')))
+                    @if ($ui['show_quick_bill'])
                         <a
                             href="{{ route('invoices.quick-bill') }}"
                             class="inv-shell-topbar-btn inv-shell-topbar-btn--outline"
@@ -71,7 +36,7 @@
                             ⚡ Quick bill
                         </a>
                     @endif
-                    @if ($role === 'employee')
+                    @if ($ui['show_new_invoice_button'])
                         <a href="{{ route('invoices.create') }}" class="inv-shell-topbar-btn inv-shell-topbar-btn--primary">
                             + New invoice
                         </a>
@@ -95,37 +60,40 @@
                 <div class="inv-flash-warn inv-reveal" role="status">
                     <strong>Single-invoice view:</strong> the address bar has
                     <code class="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[12px]">?id={{ $filterInvoiceId }}</code>, so only that invoice is listed.
-                    <a href="{{ route('invoices.index') }}" class="inv-flash-link">View all invoices</a>
+                    <a href="{{ $filterUrls['index'] }}" class="inv-flash-link">View all invoices</a>
                 </div>
             @endif
 
             <section class="inv-list-summary inv-reveal" aria-label="Summary">
                 <div class="inv-stat-grid">
                     <div class="inv-stat-card inv-stat-card--s1">
-                        <div class="inv-stat-num">₹{{ number_format((float) ($stats->total_billed ?? 0), 0) }}</div>
+                        <div class="inv-stat-num">{{ $summaryMoney['total_billed'] }}</div>
                         <div class="inv-stat-lbl">Total billed</div>
                         @if ($trendPct !== null)
-                            <div class="inv-stat-meta {{ $trendPct >= 0 ? 'inv-stat-meta--up' : 'inv-stat-meta--down' }}">
-                                {{ $trendPct >= 0 ? '+' : '' }}{{ $trendPct }}% vs last month
+                            <div class="inv-stat-meta {{ $trendMetaClass }}">
+                                {{ $trendPctSigned }}% vs last month
                             </div>
                         @endif
                     </div>
                     <div class="inv-stat-card inv-stat-card--s2">
-                        <div class="inv-stat-num">₹{{ number_format((float) ($stats->total_collected ?? 0), 0) }}</div>
+                        <div class="inv-stat-num">{{ $summaryMoney['total_collected'] }}</div>
                         <div class="inv-stat-lbl">Collected</div>
+                        <div class="inv-stat-rate-bar" aria-hidden="true">
+                            <div class="inv-stat-rate-bar-fill" style="width: {{ min(100, (int) $collectionPct) }}%"></div>
+                        </div>
                         <div class="inv-stat-meta">{{ $collectionPct }}% collection rate</div>
                     </div>
                     <div class="inv-stat-card inv-stat-card--s3">
-                        <div class="inv-stat-num" style="color:var(--red,#f87171)">₹{{ number_format((float) ($stats->total_balance ?? 0), 0) }}</div>
+                        <div class="inv-stat-num" style="color:var(--red,#f87171)">{{ $summaryMoney['total_balance'] }}</div>
                         <div class="inv-stat-lbl">Outstanding</div>
                     </div>
                     <div class="inv-stat-card inv-stat-card--s4">
-                        <div class="inv-stat-num" style="color:var(--red,#f87171)">₹{{ number_format($overdueAmount, 0) }}</div>
+                        <div class="inv-stat-num" style="color:var(--red,#f87171)">{{ $summaryMoney['overdue'] }}</div>
                         <div class="inv-stat-lbl">Overdue &gt;30d</div>
                     </div>
                     <div class="inv-stat-card inv-stat-card--s5">
-                        <div class="inv-stat-num" style="color:#c4b5fd">₹{{ number_format($monthRevenue, 0) }}</div>
-                        <div class="inv-stat-lbl">This month (paid)</div>
+                        <div class="inv-stat-num" style="color:#c4b5fd">{{ $summaryMoney['month_revenue'] }}</div>
+                        <div class="inv-stat-lbl">This month</div>
                     </div>
                     <div class="inv-stat-card inv-stat-card--s6">
                         <div class="inv-stat-num" style="color:var(--amber,#fbbf24)">{{ (int) ($stats->pending ?? 0) }}</div>
@@ -139,11 +107,11 @@
                     @if ($filterInvoiceId > 0)
                         <input type="hidden" name="id" value="{{ $filterInvoiceId }}">
                     @endif
-                    @if ($filterJobId > 0)
-                        <input type="hidden" name="job_id" value="{{ $filterJobId }}">
+                    @if ($filters['filter_job_id'] > 0)
+                        <input type="hidden" name="job_id" value="{{ $filters['filter_job_id'] }}">
                     @endif
-                    @if ($filterCustomerId > 0)
-                        <input type="hidden" name="customer_id" value="{{ $filterCustomerId }}">
+                    @if ($filters['filter_customer_id'] > 0)
+                        <input type="hidden" name="customer_id" value="{{ $filters['filter_customer_id'] }}">
                     @endif
 
                     <div class="inv-filter-row-search">
@@ -156,8 +124,8 @@
                                 type="search"
                                 name="q"
                                 id="inv-q"
-                                value="{{ $search }}"
-                                placeholder="Invoice #, job #, customer, mobile… (Ctrl+K)"
+                                value="{{ $filters['search'] }}"
+                                placeholder="Invoice no, job no (e.g. CP-013), customer, mobile… (Ctrl+K)"
                                 autocomplete="off"
                                 aria-label="Search invoices"
                             />
@@ -166,47 +134,47 @@
                     </div>
 
                     <div class="inv-filter-row-chips">
-                        <a href="{{ $chip(['pstatus' => '', 'overdue' => '']) }}" class="inv-chip {{ $pstatus === '' && ! $overdue ? 'inv-chip--active' : '' }}">All</a>
-                        <a href="{{ $chip(['pstatus' => 'pending', 'overdue' => '']) }}" class="inv-chip inv-chip--pending {{ $pstatus === 'pending' ? 'inv-chip--active' : '' }}">Pending</a>
-                        <a href="{{ $chip(['pstatus' => 'partial', 'overdue' => '']) }}" class="inv-chip inv-chip--partial {{ $pstatus === 'partial' ? 'inv-chip--active' : '' }}">Partial</a>
-                        <a href="{{ $chip(['pstatus' => 'paid', 'overdue' => '']) }}" class="inv-chip inv-chip--paid {{ $pstatus === 'paid' ? 'inv-chip--active' : '' }}">Paid</a>
-                        <a href="{{ $chip(['overdue' => '1', 'pstatus' => '']) }}" class="inv-chip inv-chip--overdue {{ $overdue ? 'inv-chip--active' : '' }}">Overdue</a>
+                        <a href="{{ $filterUrls['chip_all'] }}" class="inv-chip {{ $filters['pstatus'] === '' && ! $filters['overdue'] ? 'inv-chip--active' : '' }}">All</a>
+                        <a href="{{ $filterUrls['chip_pending'] }}" class="inv-chip inv-chip--pending {{ $filters['pstatus'] === 'pending' ? 'inv-chip--active' : '' }}">Pending</a>
+                        <a href="{{ $filterUrls['chip_partial'] }}" class="inv-chip inv-chip--partial {{ $filters['pstatus'] === 'partial' ? 'inv-chip--active' : '' }}">Partial</a>
+                        <a href="{{ $filterUrls['chip_paid'] }}" class="inv-chip inv-chip--paid {{ $filters['pstatus'] === 'paid' ? 'inv-chip--active' : '' }}">Paid</a>
+                        <a href="{{ $filterUrls['chip_overdue'] }}" class="inv-chip inv-chip--overdue {{ $filters['overdue'] ? 'inv-chip--active' : '' }}"><span class="inv-chip-status-dot" aria-hidden="true"></span>Overdue</a>
 
                         <select name="div" class="inv-filter-select inv-filter-select--div" onchange="this.form.submit()">
-                            <option value="">All divisions</option>
+                            <option value="">All Divisions</option>
                             @foreach ($divCodes as $code)
-                                <option value="{{ $code }}" @selected($divSel === $code)>{{ $code }}</option>
+                                <option value="{{ $code }}" @selected($filters['div_sel'] === $code)>{{ $code }}</option>
                             @endforeach
                         </select>
 
                         <select name="sort" class="inv-filter-select inv-filter-select--sort" onchange="this.form.submit()">
-                            <option value="newest" @selected($sortCur === 'newest')>Newest first</option>
-                            <option value="oldest" @selected($sortCur === 'oldest')>Oldest first</option>
-                            <option value="amount" @selected($sortCur === 'amount')>Highest amount</option>
-                            <option value="amount_asc" @selected($sortCur === 'amount_asc')>Lowest amount</option>
-                            <option value="balance" @selected($sortCur === 'balance')>Highest balance</option>
-                            <option value="balance_asc" @selected($sortCur === 'balance_asc')>Lowest balance</option>
-                            <option value="customer_asc" @selected($sortCur === 'customer_asc')>Customer A–Z</option>
-                            <option value="customer_desc" @selected($sortCur === 'customer_desc')>Customer Z–A</option>
+                            <option value="newest" @selected($sort === 'newest')>Newest first</option>
+                            <option value="oldest" @selected($sort === 'oldest')>Oldest first</option>
+                            <option value="amount" @selected($sort === 'amount')>Highest amount</option>
+                            <option value="amount_asc" @selected($sort === 'amount_asc')>Lowest amount</option>
+                            <option value="balance" @selected($sort === 'balance')>Highest balance</option>
+                            <option value="balance_asc" @selected($sort === 'balance_asc')>Lowest balance</option>
+                            <option value="customer_asc" @selected($sort === 'customer_asc')>Customer A–Z</option>
+                            <option value="customer_desc" @selected($sort === 'customer_desc')>Customer Z–A</option>
                         </select>
 
-                        @if ($search || $pstatus || $overdue || $divSel || $datePreset || $from || $to || $filterJobId || $filterInvoiceId || $filterCustomerId)
-                            <a href="{{ route('invoices.index') }}" class="inv-ra-btn inv-ra-btn--clear">✕ Clear all</a>
+                        @if ($filters['has_active_filters'])
+                            <a href="{{ $filterUrls['index'] }}" class="inv-ra-btn inv-ra-btn--clear">✕ Clear all</a>
                         @endif
                     </div>
 
                     <div class="inv-date-bar">
                         <span class="inv-date-bar-label">Date</span>
-                        <a href="{{ $chip(['date' => 'today', 'from' => '', 'to' => '']) }}" class="inv-date-chip {{ $datePreset === 'today' ? 'inv-date-chip--active' : '' }}">Today</a>
-                        <a href="{{ $chip(['date' => 'week', 'from' => '', 'to' => '']) }}" class="inv-date-chip {{ $datePreset === 'week' ? 'inv-date-chip--active' : '' }}">This week</a>
-                        <a href="{{ $chip(['date' => 'month', 'from' => '', 'to' => '']) }}" class="inv-date-chip {{ $datePreset === 'month' ? 'inv-date-chip--active' : '' }}">This month</a>
+                        <a href="{{ $filterUrls['date_today'] }}" class="inv-date-chip {{ $filters['date_preset'] === 'today' ? 'inv-date-chip--active' : '' }}">Today</a>
+                        <a href="{{ $filterUrls['date_week'] }}" class="inv-date-chip {{ $filters['date_preset'] === 'week' ? 'inv-date-chip--active' : '' }}">This week</a>
+                        <a href="{{ $filterUrls['date_month'] }}" class="inv-date-chip {{ $filters['date_preset'] === 'month' ? 'inv-date-chip--active' : '' }}">This month</a>
                         <span class="inv-date-bar-muted">or</span>
-                        <input type="date" name="from" form="inv-filter-form" class="inv-date-input" value="{{ $from }}" aria-label="From date" />
+                        <input type="date" name="from" form="inv-filter-form" class="inv-date-input" value="{{ $filters['from'] }}" aria-label="From date" />
                         <span class="inv-date-bar-muted">–</span>
-                        <input type="date" name="to" form="inv-filter-form" class="inv-date-input" value="{{ $to }}" aria-label="To date" />
+                        <input type="date" name="to" form="inv-filter-form" class="inv-date-input" value="{{ $filters['to'] }}" aria-label="To date" />
                         <button type="submit" form="inv-filter-form" class="inv-date-chip inv-date-chip--apply">Apply range</button>
-                        @if ($datePreset || $from || $to)
-                            <a href="{{ $chip(['date' => '', 'from' => '', 'to' => '']) }}" class="inv-date-chip inv-date-chip--danger">✕ Date</a>
+                        @if ($filters['date_preset'] || $filters['from'] || $filters['to'])
+                            <a href="{{ $filterUrls['date_clear'] }}" class="inv-date-chip inv-date-chip--danger">✕ Date</a>
                         @endif
                     </div>
 
@@ -219,11 +187,11 @@
             </section>
 
             <div class="inv-sticky-context inv-reveal" id="inv-sticky-context" role="status">
-                <span>Filtered <strong id="inv-sticky-count">{{ $invoices->total() }}</strong> invoice{{ $invoices->total() !== 1 ? 's' : '' }}</span>
+                <span>Filtered <strong id="inv-sticky-count">{{ $listMeta['sticky_count_label'] }}</strong></span>
                 <span aria-hidden="true">·</span>
-                <span>Outstanding <strong>₹{{ number_format((float) ($stats->total_balance ?? 0), 0) }}</strong></span>
+                <span>Outstanding <strong>{{ $summaryMoney['total_balance'] }}</strong></span>
                 <span aria-hidden="true">·</span>
-                <span>Billed <strong>₹{{ number_format((float) ($stats->total_billed ?? 0), 0) }}</strong></span>
+                <span>Billed <strong>{{ $summaryMoney['total_billed'] }}</strong></span>
                 <span aria-hidden="true">·</span>
                 <span>Pending <strong>{{ (int) ($stats->pending ?? 0) }}</strong></span>
             </div>
@@ -233,12 +201,12 @@
                 <div class="flowos-data-table__toolbar inv-table-toolbar inv-table-toolbar--stack">
                     <div class="inv-table-toolbar-extras">
                         <p class="inv-table-toolbar-summary">
-                            @if ($search || $pstatus || $overdue)
+                            @if ($filters['is_table_toolbar_filtered'])
                                 Showing {{ $invoices->total() }} result{{ $invoices->total() !== 1 ? 's' : '' }}
                             @else
                                 All {{ $invoices->total() }} invoice{{ $invoices->total() !== 1 ? 's' : '' }}
                             @endif
-                            @if ($invoices->total() > $invoices->count())
+                            @if ($listMeta['show_select_all_matching'])
                                 <span class="inv-toolbar-sep" aria-hidden="true">—</span>
                                 <button type="button" class="inv-select-all-matching" id="inv-select-all-matching">
                                     Select all {{ $invoices->total() }} matching
@@ -252,15 +220,15 @@
                     </div>
                     <div class="inv-table-toolbar-row2">
                         <div class="inv-per-page">
-                            <span>Per page</span>
+                            <span>Show:</span>
                             <select name="per" form="inv-filter-form" class="inv-filter-select inv-filter-select--per" onchange="document.getElementById('inv-filter-form').submit()">
                                 @foreach ([25, 50, 100] as $pp)
                                     <option value="{{ $pp }}" @selected($perPage === $pp)>{{ $pp }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <a href="{{ route('invoices.export', request()->query()) }}" class="inv-ra-btn inv-ra-btn--toolbar">↓ CSV</a>
-                        <a href="{{ route('invoices.export', array_merge(request()->query(), ['format' => 'excel'])) }}" class="inv-ra-btn inv-ra-btn--toolbar">↓ Excel</a>
+                        <a href="{{ $exportCsvUrl }}" class="inv-ra-btn inv-ra-btn--toolbar">↓ CSV</a>
+                        <a href="{{ $exportExcelUrl }}" class="inv-ra-btn inv-ra-btn--toolbar">↓ Excel</a>
                     </div>
                 </div>
 
@@ -271,103 +239,52 @@
                                 <th class="inv-th-check" scope="col">
                                     <input type="checkbox" id="inv-select-all" title="Select all on this page" class="inv-row-check inv-row-check--header" />
                                 </th>
-                                <th>Invoice</th>
-                                <th class="inv-th-sort {{ $sortClass($sortCur, 'customer_asc', 'customer_desc') }}" data-inv-sort="customer" scope="col">
+                                <th class="inv-th-caps">Invoice no</th>
+                                <th class="inv-th-sort inv-th-caps {{ $sortTh['customer'] }}" data-inv-sort="customer" scope="col">
                                     Customer <span class="inv-sort-arrow"></span>
                                 </th>
-                                <th>Job</th>
-                                <th>Div</th>
-                                <th class="inv-th-sort {{ $sortClass($sortCur, 'amount', 'amount_asc') }}" data-inv-sort="amount" scope="col">
+                                <th class="inv-th-caps">Job</th>
+                                <th class="inv-th-caps">Div</th>
+                                <th class="inv-th-sort inv-th-caps {{ $sortTh['amount'] }}" data-inv-sort="amount" scope="col">
                                     Amount <span class="inv-sort-arrow"></span>
                                 </th>
-                                <th>Paid</th>
-                                <th class="inv-th-sort {{ $sortClass($sortCur, 'balance', 'balance_asc') }}" data-inv-sort="balance" scope="col">
+                                <th class="inv-th-caps">Paid</th>
+                                <th class="inv-th-sort inv-th-caps {{ $sortTh['balance'] }}" data-inv-sort="balance" scope="col">
                                     Balance <span class="inv-sort-arrow"></span>
                                 </th>
-                                <th>Status</th>
-                                <th class="inv-th-sort {{ $sortClass($sortCur, 'newest', 'oldest') }}" data-inv-sort="date" scope="col">
+                                <th class="inv-th-caps">Status</th>
+                                <th class="inv-th-sort inv-th-caps {{ $sortTh['date'] }}" data-inv-sort="date" scope="col">
                                     Date <span class="inv-sort-arrow"></span>
                                 </th>
-                                <th>Actions</th>
+                                <th class="inv-th-caps inv-th-actions">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($invoices as $inv)
-                                @php
-                                    $ps = (string) ($inv->payment_status ?? '');
-                                    $psLabel = match ($ps) {
-                                        'paid' => 'Paid ✓',
-                                        'partial' => 'Partial',
-                                        'pending', 'pending_approval' => $ps === 'pending_approval' ? 'Awaiting approval' : 'Pending',
-                                        default => $ps !== '' ? Str::title($ps) : '—',
-                                    };
-                                    $psTone = match (true) {
-                                        $ps === 'paid' => 'inv-badge--ps-paid',
-                                        $ps === 'partial' => 'inv-badge--ps-partial',
-                                        $ps === 'pending' || $ps === 'pending_approval' => 'inv-badge--ps-pending',
-                                        default => 'inv-badge--ps-muted',
-                                    };
-                                    $divId = (int) ($inv->division_id ?? 0);
-                                    $divMeta = [1 => 'GC', 2 => 'CP', 3 => 'DC', 4 => 'AU'];
-                                    $divCode = $inv->short_code ?? $divMeta[$divId] ?? '?';
-                                    $dbadges = $divBadge[$divCode] ?? ['bg' => 'var(--surface2)', 'fg' => 'var(--muted)', 'bd' => 'var(--border)'];
-                                    $created = $inv->created_at ?? null;
-                                    $daysOld = $created ? now()->diffInDays(\Illuminate\Support\Carbon::parse($created)) : 0;
-                                    $rowPaid = $ps === 'paid';
-                                    $finalT = (float) ($inv->final_total ?? 0);
-                                    $paidAmt = (float) ($inv->amount_paid ?? 0);
-                                    $bal = (float) ($inv->balance ?? 0);
-                                    $pct = $finalT > 0 ? min(100, (int) round(($paidAmt / $finalT) * 100)) : 0;
-                                    $unpaid = ! $rowPaid;
-                                    $rowClass = $rowPaid
-                                        ? 'inv-row--paid'
-                                        : ($daysOld >= 30
-                                            ? 'inv-row--overdue'
-                                            : ($daysOld <= 7
-                                                ? 'inv-row--recent'
-                                                : ''));
-                                    $agingDot = $unpaid && $daysOld > 30 ? 'red' : ($unpaid && $daysOld > 7 ? 'orange' : '');
-                                    $pdfUrl = InvoiceListController::pdfUrl((int) $inv->id);
-                                    $waUrl = InvoiceListController::waUrl(
-                                        $inv->mobile ?? null,
-                                        (string) ($inv->invoice_number ?? ''),
-                                        $finalT,
-                                        $bal,
-                                        $pdfUrl
-                                    );
-                                    $canEdit = $role === 'employee' && InvoiceListController::employeeCanMutate($inv, $empId);
-                                    $canDel = $role === 'employee' && InvoiceListController::employeeCanDelete($inv, $empId);
-                                    $canPay = ! $rowPaid && $bal > 0.01 && ($role !== 'employee' || $canEdit);
-                                    $custId = (int) ($inv->customer_id ?? 0);
-                                    $jobId = (int) ($inv->job_id ?? 0);
-                                @endphp
+                            @forelse ($invoices as $row)
                                 <tr
-                                    class="{{ $rowClass }}"
-                                    data-inv-href="{{ route('invoices.show', $inv->id) }}"
-                                    data-inv-wa="{{ $waUrl ?? '' }}"
+                                    class="{{ $row['row_class'] }}"
+                                    data-inv-href="{{ $row['show_url'] }}"
+                                    data-inv-wa="{{ $row['wa_url'] ?? '' }}"
                                 >
                                     <td class="inv-td-check" data-inv-stop="1">
-                                        <input type="checkbox" class="inv-row-check" value="{{ (int) $inv->id }}" />
+                                        <input type="checkbox" class="inv-row-check" value="{{ $row['id'] }}" />
                                     </td>
                                     <td>
-                                        <a href="{{ route('invoices.show', $inv->id) }}" class="inv-num inv-num--link" data-inv-stop="1">{{ $inv->invoice_number ?? '#'.$inv->id }}</a>
+                                        <a href="{{ $row['show_url'] }}" class="inv-num inv-num--link inv-legacy-gold" data-inv-stop="1">{{ $row['invoice_number_display'] }}</a>
                                     </td>
                                     <td data-inv-stop="1">
-                                        @if ($custId > 0)
-                                            <a href="{{ route('crm.customers.show', $custId) }}" class="inv-table-link">{{ $inv->customer_name ?? '—' }}</a>
+                                        @if ($row['customer_id'] > 0)
+                                            <a href="{{ $row['customer_crm_url'] }}" class="inv-table-link inv-legacy-gold">{{ $row['customer_name'] }}</a>
                                         @else
-                                            <span class="inv-table-strong">{{ $inv->customer_name ?? '—' }}</span>
+                                            <span class="inv-table-strong inv-legacy-gold">{{ $row['customer_name'] }}</span>
                                         @endif
-                                        @if (! empty($inv->mobile))
-                                            <div class="inv-table-muted">{{ $inv->mobile }}</div>
+                                        @if ($row['mobile'] !== '')
+                                            <div class="inv-table-muted">{{ $row['mobile'] }}</div>
                                         @endif
                                     </td>
                                     <td class="inv-td-job" data-inv-stop="1">
-                                        @if ($jobId > 0)
-                                            <a
-                                                href="{{ $role === 'admin' ? route('admin.jobs.index', ['q' => $inv->job_number ?? '']) : route('employee.jobs.show', $jobId) }}"
-                                                class="inv-table-link"
-                                            >{{ $inv->job_number ?? 'Job #'.$jobId }}</a>
+                                        @if ($row['job_id'] > 0)
+                                            <a href="{{ $row['job_href'] }}" class="inv-table-link inv-legacy-gold">{{ $row['job_number_display'] }}</a>
                                         @else
                                             <span class="inv-td-empty" title="No job linked">—</span>
                                         @endif
@@ -375,76 +292,96 @@
                                     <td>
                                         <span
                                             class="inv-badge"
-                                            style="background:{{ $dbadges['bg'] }};color:{{ $dbadges['fg'] }};border:1px solid {{ $dbadges['bd'] }}"
-                                        >{{ $divCode }}</span>
+                                            style="background:{{ $row['div_badge']['bg'] }};color:{{ $row['div_badge']['fg'] }};border:1px solid {{ $row['div_badge']['bd'] }}"
+                                        >{{ $row['div_code'] }}</span>
                                     </td>
-                                    <td class="inv-td-num">₹{{ number_format($finalT, 2) }}</td>
+                                    <td class="inv-td-num">{{ $row['final_total_money'] }}</td>
                                     <td class="inv-td-paid">
-                                        ₹{{ number_format($paidAmt, 2) }}
-                                        <div class="inv-pay-bar"><div class="inv-pay-bar-fill" style="width:{{ $pct }}%"></div></div>
+                                        <span class="inv-paid-amount-line">
+                                            {{ $row['amount_paid_money'] }}
+                                            @if ($row['row_paid'])
+                                                <span class="inv-paid-inline-check" aria-hidden="true">✓</span>
+                                            @endif
+                                        </span>
+                                        <div class="inv-pay-bar"><div class="inv-pay-bar-fill" style="width:{{ $row['paid_percent'] }}%"></div></div>
                                     </td>
-                                    <td class="inv-td-balance {{ $bal > 0.01 ? 'inv-td-balance--due' : 'inv-td-balance--zero' }}">
-                                        @if ($bal > 0.01)
-                                            ₹{{ number_format($bal, 2) }}
+                                    <td class="inv-td-balance {{ $row['balance_td_class'] }}">
+                                        @if ($row['balance_is_due'])
+                                            {{ $row['balance_money'] }}
                                         @else
                                             ✓
                                         @endif
                                     </td>
                                     <td>
-                                        <span class="inv-badge {{ $psTone }}">{{ $psLabel }}</span>
-                                        @if ($agingDot === 'red')
-                                            <span class="inv-aging-dot inv-aging-dot--red" title="{{ $daysOld }} days old"></span>
-                                        @elseif ($agingDot === 'orange')
-                                            <span class="inv-aging-dot inv-aging-dot--orange" title="{{ $daysOld }} days old"></span>
+                                        <span class="inv-badge {{ $row['payment_status_tone'] }}">{{ $row['payment_status_label'] }}</span>
+                                        @if ($row['aging_dot'] === 'red')
+                                            <span class="inv-aging-dot inv-aging-dot--red" title="{{ $row['days_old'] }} days old"></span>
+                                        @elseif ($row['aging_dot'] === 'orange')
+                                            <span class="inv-aging-dot inv-aging-dot--orange" title="{{ $row['days_old'] }} days old"></span>
                                         @endif
                                     </td>
                                     <td class="inv-td-date">
-                                        @if ($created)
-                                            {{ \Illuminate\Support\Carbon::parse($created)->format('d M Y') }}
-                                            <div class="inv-date-age">{{ $daysOld === 0 ? 'Today' : ($daysOld === 1 ? 'Yesterday' : $daysOld.' days ago') }}</div>
+                                        @if ($row['has_created_at'])
+                                            {{ $row['date_label'] }}
+                                            <div class="inv-date-age">{{ $row['date_age_label'] }}</div>
                                         @else
                                             —
                                         @endif
                                     </td>
-                                    <td data-inv-stop="1">
-                                        <div class="inv-row-actions">
-                                            <div class="inv-row-actions-main">
-                                                @if ($waUrl && $unpaid)
-                                                    <a href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer" class="inv-ra-btn inv-ra-btn--wa inv-row-primary" data-inv-stop="1">WhatsApp</a>
-                                                @else
-                                                    <a href="{{ $pdfUrl }}" target="_blank" rel="noopener noreferrer" class="inv-ra-btn inv-row-primary" data-inv-stop="1">Print</a>
-                                                @endif
-                                                @php $invPopId = 'inv-pop-'.(int) $inv->id; @endphp
+                                    <td class="inv-td-actions" data-inv-stop="1">
+                                        <div class="inv-row-actions inv-row-actions--legacy">
+                                            <a
+                                                href="{{ $row['pdf_url'] }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="inv-ra-btn inv-ra-btn--print"
+                                                data-inv-stop="1"
+                                            >Print</a>
+                                            @if ($row['wa_url'])
+                                                <a
+                                                    href="{{ $row['wa_url'] }}"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    class="inv-ra-btn inv-ra-btn--wa"
+                                                    data-inv-stop="1"
+                                                >WhatsApp</a>
+                                            @else
+                                                <span class="inv-ra-btn inv-ra-btn--disabled" title="No mobile number on file">WhatsApp</span>
+                                            @endif
+                                            @if ($row['can_pay'])
+                                                <button
+                                                    type="button"
+                                                    class="inv-ra-btn inv-ra-btn--pay inv-open-pay"
+                                                    data-inv-id="{{ $row['id'] }}"
+                                                    data-inv-num="{{ $row['invoice_number'] }}"
+                                                    data-inv-bal="{{ $row['balance'] }}"
+                                                    data-inv-stop="1"
+                                                >Update payment</button>
+                                            @else
+                                                <span class="inv-ra-btn inv-ra-btn--disabled" title="No balance due">Paid</span>
+                                            @endif
+                                            @if ($row['can_edit'] || $row['can_delete'])
                                                 <button
                                                     type="button"
                                                     class="inv-row-more-btn"
-                                                    popovertarget="{{ $invPopId }}"
+                                                    popovertarget="{{ $row['popover_id'] }}"
                                                     aria-label="More actions"
                                                     data-inv-stop="1"
                                                 >
                                                     ⋯
                                                 </button>
-                                                <div id="{{ $invPopId }}" popover class="inv-row-popover">
-                                                    <a href="{{ $pdfUrl }}" target="_blank" rel="noopener noreferrer">Print / PDF</a>
-                                                    @if ($canEdit)
-                                                        <a href="{{ route('invoices.create', ['edit' => $inv->id]) }}">Edit invoice</a>
+                                                <div id="{{ $row['popover_id'] }}" popover class="inv-row-popover">
+                                                    @if ($row['can_edit'])
+                                                        <a href="{{ $row['edit_url'] }}">Edit invoice</a>
                                                     @endif
-                                                    @if ($canDel)
-                                                        <form method="post" action="{{ route('employee.invoices.soft-delete', ['invoice' => $inv->id]) }}" class="inv-popover-form" onsubmit="return confirm('Delete this invoice? It will be hidden from the list (soft-delete).');">
+                                                    @if ($row['can_delete'])
+                                                        <form method="post" action="{{ $row['soft_delete_url'] }}" class="inv-popover-form" onsubmit="return confirm('Delete this invoice? It will be hidden from the list (soft-delete).');">
                                                             @csrf
                                                             <button type="submit" class="inv-popover-danger">Delete</button>
                                                         </form>
                                                     @endif
-                                                    @if ($waUrl)
-                                                        <a href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                                                    @endif
-                                                    @if ($canPay)
-                                                        <button type="button" class="inv-open-pay" data-inv-id="{{ (int) $inv->id }}" data-inv-num="{{ $inv->invoice_number }}" data-inv-bal="{{ $bal }}">Update payment</button>
-                                                    @elseif ($rowPaid)
-                                                        <span class="inv-popover-muted">Fully paid</span>
-                                                    @endif
                                                 </div>
-                                            </div>
+                                            @endif
                                         </div>
                                     </td>
                                 </tr>
@@ -453,17 +390,17 @@
                                     <td colspan="11" class="p-0">
                                         <div class="inv-empty-panel">
                                             <div class="text-4xl opacity-30" aria-hidden="true">🧾</div>
-                                            @if ($hasActiveFilters)
+                                            @if ($filters['has_active_filters'])
                                                 <p class="inv-empty-title">No invoices match these filters</p>
                                                 <p class="inv-empty-hint">Try widening the date range, clearing the search box, or switching payment status.</p>
                                                 <div class="inv-empty-actions">
-                                                    <a href="{{ $chip(['date' => '', 'from' => '', 'to' => '']) }}" class="inv-chip">Clear dates</a>
-                                                    <a href="{{ $chip(['pstatus' => 'pending', 'overdue' => '']) }}" class="inv-chip">Show pending only</a>
-                                                    <a href="{{ route('invoices.index') }}" class="inv-chip inv-chip--ghost">Reset all filters</a>
+                                                    <a href="{{ $filterUrls['empty_clear_dates'] }}" class="inv-chip">Clear dates</a>
+                                                    <a href="{{ $filterUrls['empty_pending_only'] }}" class="inv-chip">Show pending only</a>
+                                                    <a href="{{ $filterUrls['index'] }}" class="inv-chip inv-chip--ghost">Reset all filters</a>
                                                 </div>
                                             @else
                                                 <p class="inv-empty-sub">No invoices yet.</p>
-                                                @if ($role === 'employee')
+                                                @if ($ui['show_empty_create_cta'])
                                                     <div class="inv-empty-actions">
                                                         <a href="{{ route('invoices.create') }}" class="inv-shell-topbar-btn inv-shell-topbar-btn--primary inv-empty-cta">+ Create first invoice</a>
                                                     </div>
@@ -485,7 +422,7 @@
                 </div>
             </section>
 
-            @if ($role === 'employee')
+            @if ($ui['show_fab'])
                 <a href="{{ route('invoices.create') }}" class="inv-fab" title="New invoice (Ctrl+N)" aria-label="New invoice">+</a>
             @endif
 
@@ -550,7 +487,7 @@
 
             <div class="inv-bulk-bar" id="inv-bulk-bar" aria-live="polite">
                 <span class="inv-bulk-count" id="inv-bulk-count">0 selected</span>
-                @if (in_array($role, ['admin', 'accountant'], true))
+                @if ($ui['show_bulk_mark_paid'])
                     <button type="button" class="inv-ra-btn inv-ra-btn--bulk-paid" id="inv-bulk-paid">✓ Mark paid</button>
                 @endif
                 <button type="button" class="inv-ra-btn inv-ra-btn--bulk" id="inv-bulk-remind">📲 Remind</button>

@@ -7,11 +7,11 @@ namespace App\Services;
 use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
 use App\Support\EmployeeSidebarNav;
+use App\Support\RoleLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
 
 class InvoiceService
 {
@@ -27,7 +27,10 @@ class InvoiceService
     /** @var list<string> */
     private const POST_ACTIONS = ['save', 'print'];
 
-    public function normalCreatePage(Request $request): View|RedirectResponse
+    /**
+     * @return array<string, mixed>|RedirectResponse
+     */
+    public function normalCreatePagePayload(Request $request): array|RedirectResponse
     {
         $redirect = $this->ensureEmployeeCanInvoice($request);
         if ($redirect !== null) {
@@ -137,10 +140,7 @@ class InvoiceService
             ];
         }
 
-        return view('invoices.create', [
-            'adminNav' => $this->sidebarNavForRole($role),
-            'mobileNavActive' => $this->mobileNavActiveForRole(),
-            'bodyClass' => '',
+        return [
             'pageIsEdit' => $pageIsEdit,
             'editId' => $editId,
             'editInvoice' => $editInvoice,
@@ -158,7 +158,17 @@ class InvoiceService
             'initialItems' => $initialItems,
             'backUrl' => $this->backUrlForRole($role),
             'hasInvoicesTable' => Schema::hasTable('invoices'),
-        ]);
+            'invoicePageSubtitle' => $this->normalInvoicePageSubtitle($pageIsEdit, $editInvoice, $preJob),
+            'invoiceBreadcrumbSegments' => $this->normalInvoiceBreadcrumbSegments($pageIsEdit, $role),
+            'breadcrumbRootUrl' => RoleLayout::homeDashboardUrl($role),
+            'breadcrumbRootLabel' => 'Home',
+            'internalUrls' => [
+                'customerSearch' => route('customers.search', [], false),
+                'invoicesToday' => route('invoices.today', [], false),
+                'invoicesCreate' => route('invoices.create', [], false),
+                'invoicesStore' => route('invoices.store', [], false),
+            ],
+        ];
     }
 
     /**
@@ -1006,6 +1016,59 @@ class InvoiceService
         return in_array($value, $allowed, true) ? $value : $default;
     }
 
+    /**
+     * @param  array<string, mixed>|null  $editInvoice
+     * @param  array<string, mixed>|null  $preJob
+     */
+    private function normalInvoicePageSubtitle(bool $pageIsEdit, ?array $editInvoice, ?array $preJob): string
+    {
+        if ($pageIsEdit) {
+            return 'Invoice #'.($editInvoice['invoice_number'] ?? '');
+        }
+
+        if ($preJob !== null) {
+            return 'For job '.($preJob['job_number'] ?? '#'.$preJob['id']);
+        }
+
+        return 'Create invoice for any job or direct';
+    }
+
+    private function normalInvoiceBreadcrumbSegments(bool $pageIsEdit, string $role): array
+    {
+        $segments = [
+            ['label' => $pageIsEdit ? 'Edit invoice' : 'New invoice'],
+        ];
+        if ($role === 'admin') {
+            array_unshift($segments, ['label' => 'Invoices', 'url' => route('invoices.index')]);
+        }
+
+        return $segments;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $preJob
+     */
+    private function cpInvoicePageSubtitle(?array $preJob): string
+    {
+        if ($preJob !== null) {
+            return 'Job '.($preJob['job_number'] ?? '#'.$preJob['id']);
+        }
+
+        return 'Printing cost, customer price, GST — same billing rules as other invoices';
+    }
+
+    private function cpInvoiceBreadcrumbSegments(string $role): array
+    {
+        $segments = [
+            ['label' => 'New CP invoice'],
+        ];
+        if ($role === 'admin') {
+            array_unshift($segments, ['label' => 'Invoices', 'url' => route('invoices.index')]);
+        }
+
+        return $segments;
+    }
+
     private function sidebarNavForRole(string $role): array
     {
         return match ($role) {
@@ -1040,7 +1103,10 @@ class InvoiceService
 
     // --- CP (Cards & Printing) invoice flow ---
 
-    public function cpCreatePage(Request $request): View|RedirectResponse
+    /**
+     * @return array<string, mixed>|RedirectResponse
+     */
+    public function cpCreatePagePayload(Request $request): array|RedirectResponse
     {
         $redirect = $this->ensureEmployeeCanInvoice($request);
         if ($redirect !== null) {
@@ -1116,10 +1182,7 @@ class InvoiceService
             ];
         }
 
-        return view('invoices.cp.create', [
-            'adminNav' => $this->sidebarNavForRole($role),
-            'mobileNavActive' => $this->mobileNavActiveForRole(),
-            'bodyClass' => '',
+        return [
             'cpDivisionId' => $cpDivisionId,
             'cpDivisionName' => (string) ($cpRow->name ?? 'Cards & Printing'),
             'preJob' => $preJob,
@@ -1135,7 +1198,16 @@ class InvoiceService
             'fillCustomerCost' => $fillCustomerCost,
             'backUrl' => $this->backUrlForRole($role),
             'hasInvoicesTable' => Schema::hasTable('invoices'),
-        ]);
+            'cpInvoicePageSubtitle' => $this->cpInvoicePageSubtitle($preJob),
+            'cpInvoiceBreadcrumbSegments' => $this->cpInvoiceBreadcrumbSegments($role),
+            'breadcrumbRootUrl' => RoleLayout::homeDashboardUrl($role),
+            'breadcrumbRootLabel' => 'Home',
+            'internalUrls' => [
+                'customerSearch' => route('customers.search', [], false),
+                'invoicesCpToday' => route('invoices.cp.today', [], false),
+                'invoicesCpStore' => route('invoices.cp.store', [], false),
+            ],
+        ];
     }
 
     /**

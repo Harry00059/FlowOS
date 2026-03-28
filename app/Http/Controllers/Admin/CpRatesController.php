@@ -3,13 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSidebarNav;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CpRatesController extends Controller
 {
@@ -22,17 +24,15 @@ class CpRatesController extends Controller
         'addon' => ['icon' => '✨', 'label' => 'Add-ons (per card)'],
     ];
 
-    public function edit(): View
+    public function edit(): Response
     {
-        $adminNav = AdminSidebarNav::items('settings');
-
         if (! Schema::hasTable('cp_pricing_settings')) {
-            return view('admin.cp_rates.index', [
-                'adminNav' => $adminNav,
-                'categories' => collect(),
-                'originals' => [],
-                'categoryLabels' => self::CATEGORY_LABELS,
+            return Inertia::render('Admin/Settings/CpRates', [
+                'categories' => [],
+                'originals' => (object) [],
                 'hasTable' => false,
+                'updateUrl' => route('admin.cp-rates.update'),
+                'settingsHubUrl' => route('admin.settings.index'),
             ]);
         }
 
@@ -47,15 +47,36 @@ class CpRatesController extends Controller
 
         $originals = [];
         foreach ($ratesRaw as $r) {
-            $originals[(int) $r->id] = (float) $r->setting_value;
+            $originals[(string) ((int) $r->id)] = (float) $r->setting_value;
         }
 
-        return view('admin.cp_rates.index', [
-            'adminNav' => $adminNav,
-            'categories' => $grouped,
+        $categoriesPayload = [];
+        foreach ($grouped as $cat => $rows) {
+            $cl = self::CATEGORY_LABELS[$cat] ?? ['icon' => '📋', 'label' => Str::title((string) $cat)];
+            $categoriesPayload[] = [
+                'category' => (string) $cat,
+                'icon' => $cl['icon'],
+                'label' => $cl['label'],
+                'rows' => $rows->map(static function ($r): array {
+                    $updated = $r->updated_at ?? null;
+
+                    return [
+                        'id' => (int) $r->id,
+                        'setting_key' => (string) $r->setting_key,
+                        'setting_label' => (string) $r->setting_label,
+                        'setting_value' => (float) $r->setting_value,
+                        'updated_at_label' => $updated ? Carbon::parse($updated)->format('d M Y, h:i A') : null,
+                    ];
+                })->values()->all(),
+            ];
+        }
+
+        return Inertia::render('Admin/Settings/CpRates', [
+            'categories' => $categoriesPayload,
             'originals' => $originals,
-            'categoryLabels' => self::CATEGORY_LABELS,
             'hasTable' => true,
+            'updateUrl' => route('admin.cp-rates.update'),
+            'settingsHubUrl' => route('admin.settings.index'),
         ]);
     }
 

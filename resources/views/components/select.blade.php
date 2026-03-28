@@ -1,25 +1,12 @@
-@props([
-    'label' => null,
-    'name',
-    'error' => null,
-    'hint' => null,
-    'hintClass' => 'text-[11px] text-[var(--muted)]',
-])
-
-@php
-    $id = $attributes->get('id') ?? ($name.'_'.uniqid());
-    $errorId = $id.'_error';
-@endphp
-
 <div class="flex flex-col gap-1.5">
     @if ($label)
-        <label for="{{ $id }}" class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">{{ $label }}</label>
+        <label for="{{ $fieldId }}" class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">{{ $label }}</label>
     @endif
     <select
         name="{{ $name }}"
-        id="{{ $id }}"
+        id="{{ $fieldId }}"
         @if ($error) aria-invalid="true" aria-describedby="{{ $errorId }}" @endif
-        {{ $attributes->merge([
+        {{ $attributes->except('id')->merge([
             'class' =>
                 'min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-[13px] text-[var(--text)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-bg)]',
         ]) }}

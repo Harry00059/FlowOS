@@ -52,7 +52,56 @@ class CommandSearchController extends Controller
             }
         }
 
-        return ApiResponse::success(['suggestions' => $suggestions]);
+        $context = trim((string) $request->query('context', ''));
+
+        return ApiResponse::success([
+            'suggestions' => $suggestions,
+            'context_suggestions' => $this->contextualGhostSuggestions($context, $role),
+        ]);
+    }
+
+    /**
+     * Lightweight “ghost” actions for the command palette based on current path.
+     *
+     * @return list<array{type: string, label: string, url: string, icon: string}>
+     */
+    private function contextualGhostSuggestions(string $contextPath, string $role): array
+    {
+        if ($contextPath === '' || ! str_starts_with($contextPath, '/')) {
+            return [];
+        }
+
+        $path = $contextPath;
+        $out = [];
+
+        if (str_contains($path, '/employee/jobs') && $role === 'employee') {
+            $out[] = [
+                'type' => 'context',
+                'label' => 'New job',
+                'url' => route('employee.jobs.create'),
+                'icon' => '✨',
+            ];
+        }
+
+        if (str_contains($path, '/invoices') && in_array($role, ['admin', 'employee', 'accountant'], true)) {
+            $out[] = [
+                'type' => 'context',
+                'label' => 'New invoice',
+                'url' => $role === 'employee' ? route('invoices.create') : route('invoices.create'),
+                'icon' => '🧾',
+            ];
+        }
+
+        if (str_contains($path, '/admin/jobs') && $role === 'admin') {
+            $out[] = [
+                'type' => 'context',
+                'label' => 'All jobs',
+                'url' => route('admin.jobs.index'),
+                'icon' => '📋',
+            ];
+        }
+
+        return $out;
     }
 
     /**

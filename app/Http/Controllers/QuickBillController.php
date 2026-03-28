@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Services\InvoiceDocumentLoader;
+use App\Services\InvoiceListService;
 use App\Services\QuickBillService;
 use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
@@ -15,7 +16,8 @@ use App\Support\InvoicePresentation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class QuickBillController extends Controller
 {
@@ -23,7 +25,7 @@ class QuickBillController extends Controller
         private readonly QuickBillService $quickBillService,
     ) {}
 
-    public function create(Request $request): View|RedirectResponse
+    public function create(Request $request): Response|RedirectResponse
     {
         $redirect = $this->ensureCanQuickBill($request);
         if ($redirect !== null) {
@@ -36,8 +38,12 @@ class QuickBillController extends Controller
 
         $role = (string) ($request->user()->role ?? '');
 
-        return view('invoices.quick-bill', array_merge($this->shellForRole($role), [
-            'bodyClass' => '',
+        return Inertia::render('Invoices/QuickBill', array_merge($this->shellForRole($role), [
+            'internalUrls' => [
+                'quickBillStore' => route('invoices.quick-bill.store', [], false),
+                'quickBill' => route('invoices.quick-bill', [], false),
+                'invoicesIndex' => route('invoices.index', [], false),
+            ],
         ]));
     }
 
@@ -93,7 +99,7 @@ class QuickBillController extends Controller
             ->with('success', 'Invoice '.$result['invoice_number'].' saved.');
     }
 
-    public function receipt(Request $request, int $invoice): View
+    public function receipt(Request $request, int $invoice): Response
     {
         if (! Schema::hasTable('invoices')) {
             abort(404);
@@ -123,7 +129,7 @@ class QuickBillController extends Controller
         $pdfUrl = route('invoices.pdf', ['invoice' => $invoice, 't' => InvoicePdfToken::make($invoice)]);
         $finalTotal = (float) ($inv['final_total'] ?? 0);
         $balance = (float) ($inv['balance'] ?? 0);
-        $waUrl = InvoiceListController::waUrl(
+        $waUrl = InvoiceListService::waUrl(
             isset($inv['mobile']) ? (string) $inv['mobile'] : null,
             (string) ($inv['invoice_number'] ?? ''),
             $finalTotal,
@@ -152,7 +158,7 @@ class QuickBillController extends Controller
             $tagline = 'CCTV · IT Service · Computer Sales';
         }
 
-        return view('invoices.quick-print', array_merge($this->shellForRole($role), [
+        return Inertia::render('Invoices/QuickPrint', array_merge($this->shellForRole($role), [
             'inv' => $inv,
             'items' => $items,
             'cs' => $cs,
@@ -165,6 +171,9 @@ class QuickBillController extends Controller
             'createdAt' => $createdAt,
             'tagline' => $tagline,
             'autoPrint' => $request->boolean('new'),
+            'internalUrls' => [
+                'quickBill' => route('invoices.quick-bill', [], false),
+            ],
         ]));
     }
 
@@ -209,19 +218,19 @@ class QuickBillController extends Controller
     {
         return match ($role) {
             'admin' => [
-                'adminNav' => AdminSidebarNav::items('invoices'),
+                'shellNav' => AdminSidebarNav::items('invoices'),
                 'mobileNavActive' => 'invoices',
                 'breadcrumbRootUrl' => route('admin.dashboard'),
                 'breadcrumbRootLabel' => 'Dashboard',
             ],
             'accountant' => [
-                'adminNav' => AccountantSidebarNav::items('invoices'),
+                'shellNav' => AccountantSidebarNav::items('invoices'),
                 'mobileNavActive' => 'invoices',
                 'breadcrumbRootUrl' => route('accountant.dashboard'),
                 'breadcrumbRootLabel' => 'Dashboard',
             ],
             default => [
-                'adminNav' => EmployeeSidebarNav::items('invoices'),
+                'shellNav' => EmployeeSidebarNav::items('invoices'),
                 'mobileNavActive' => 'invoices',
                 'breadcrumbRootUrl' => route('employee.dashboard'),
                 'breadcrumbRootLabel' => 'Workspace',

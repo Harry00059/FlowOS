@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSidebarNav;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +11,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ExpensesController extends Controller
 {
@@ -35,9 +35,8 @@ class ExpensesController extends Controller
         'Other' => ['icon' => '📋', 'color' => '#8B949E', 'tw' => 'border-gray-600 bg-gray-800 text-gray-400'],
     ];
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        $adminNav = AdminSidebarNav::items('expenses');
         $filterMonth = $this->validateMonthInput($request->query('month'));
         $filterTab = $this->whitelistTab($request->query('tab'));
 
@@ -50,19 +49,21 @@ class ExpensesController extends Controller
         $jobExpenses = null;
 
         if ($filterTab === 'employee' && Schema::hasTable('employee_expenses')) {
-            $employeeExpenses = $this->loadEmployeeExpenses($monthStart, $monthEnd, $request);
+            $paginator = $this->loadEmployeeExpenses($monthStart, $monthEnd, $request);
+            $employeeExpenses = $paginator ? $this->paginatorToInertia($paginator) : null;
         }
         if ($filterTab === 'infra' && Schema::hasTable('infrastructure_expenses')) {
-            $infraExpenses = $this->loadInfrastructureExpenses($monthStart, $monthEnd, $request);
+            $paginator = $this->loadInfrastructureExpenses($monthStart, $monthEnd, $request);
+            $infraExpenses = $paginator ? $this->paginatorToInertia($paginator) : null;
         }
         if ($filterTab === 'job' && Schema::hasTable('job_expenses')) {
-            $jobExpenses = $this->loadJobExpenses($monthStart, $monthEnd, $request);
+            $paginator = $this->loadJobExpenses($monthStart, $monthEnd, $request);
+            $jobExpenses = $paginator ? $this->paginatorToInertia($paginator) : null;
         }
 
         $divisionsForSelect = $this->divisionsIdToCode();
 
-        return view('admin.expenses.index', [
-            'adminNav' => $adminNav,
+        return Inertia::render('Admin/Expenses/Index', [
             'filterMonth' => $filterMonth,
             'filterTab' => $filterTab,
             'monthLabel' => Carbon::createFromFormat('Y-m-d', $filterMonth.'-01')->translatedFormat('F Y'),
@@ -79,7 +80,25 @@ class ExpensesController extends Controller
             'hasEmployeeExpensesTable' => Schema::hasTable('employee_expenses'),
             'hasInfrastructureExpensesTable' => Schema::hasTable('infrastructure_expenses'),
             'hasJobExpensesTable' => Schema::hasTable('job_expenses'),
+            'expensesIndexPath' => route('admin.expenses.index', [], false),
+            'infraStoreUrl' => route('admin.expenses.infrastructure.store'),
+            'defaultExpenseDate' => now()->format('Y-m-d'),
+            'jobsIndexPath' => route('admin.jobs.index', [], false),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function paginatorToInertia(LengthAwarePaginator $paginator): array
+    {
+        $arr = $paginator->toArray();
+        $arr['data'] = array_values(array_map(
+            static fn ($row): array => json_decode(json_encode($row), true, 512, JSON_THROW_ON_ERROR),
+            $paginator->items()
+        ));
+
+        return $arr;
     }
 
     public function storeInfrastructure(Request $request): RedirectResponse

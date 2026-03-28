@@ -6,6 +6,13 @@
   --app-shell-footer-height: 3rem;
 }
 
+/* Dashboard-style rhythm (reference: common Tailwind admin kits): width + gutters + content cap — colors stay theme tokens */
+body.app-shell {
+  --shell-sidebar-w: 270px;
+  --shell-pad-x: 28px;
+  --shell-pad-y: 26px;
+}
+
 body.app-shell .admin-main {
   margin-left: var(--shell-sidebar-w, 256px);
   min-height: 100dvh;
@@ -17,8 +24,9 @@ body.app-shell .admin-page.flowos-page {
   padding-bottom: calc(var(--shell-pad-y, 24px) + var(--app-shell-footer-height, 3rem));
   box-sizing: border-box;
   width: 100%;
-  max-width: none;
-  margin-left: 0;
+  max-width: min(100%, 96rem);
+  margin-left: auto;
+  margin-right: auto;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -26,8 +34,8 @@ body.app-shell .admin-page.flowos-page {
 body.app-shell .admin-topbar {
   padding-left: var(--shell-pad-x, 24px);
   padding-right: var(--shell-pad-x, 24px);
-  height: var(--shell-topbar-h, 58px);
-  min-height: var(--shell-topbar-h, 58px);
+  height: var(--shell-topbar-h);
+  min-height: var(--shell-topbar-h);
   box-sizing: border-box;
 }
 
@@ -38,18 +46,14 @@ body.app-shell .admin-context-bar {
   margin-bottom: var(--shell-gap-section, 20px);
   padding-left: var(--shell-pad-x, 24px);
   padding-right: var(--shell-pad-x, 24px);
-  top: var(--shell-topbar-h, 58px);
-  min-height: var(--shell-topbar-h, 58px);
+  top: var(--shell-topbar-h);
+  min-height: var(--shell-topbar-h);
   box-sizing: border-box;
 }
 
 body.app-shell .admin-sidebar,
 body.app-shell aside.admin-sidebar {
   width: var(--shell-sidebar-w, 256px);
-}
-
-body.role-shell--employee.app-shell {
-  --shell-sidebar-w: 232px;
 }
 
 @media (max-width: 900px) {
@@ -73,5 +77,87 @@ body.role-shell--employee.app-shell {
     margin-right: calc(-1 * max(var(--shell-pad-x, 24px), env(safe-area-inset-right, 0px)));
     padding-left: max(var(--shell-pad-x, 24px), env(safe-area-inset-left, 0px));
     padding-right: max(var(--shell-pad-x, 24px), env(safe-area-inset-right, 0px));
+  }
+}
+
+/* Mobile sidebar drawer — max-width 768px; body[data-mobile-sidebar="open"|"closed"] */
+@media (max-width: 768px) {
+  body.app-shell.shell-mobile-drawer-open {
+    overflow: hidden;
+  }
+
+  .shell-mobile-sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 198;
+    background: rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.28s ease,
+      visibility 0.28s ease;
+  }
+
+  body.app-shell[data-mobile-sidebar='open'] .shell-mobile-sidebar-overlay {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  body.app-shell aside.admin-sidebar.shell-sidebar {
+    display: flex !important;
+    z-index: 205;
+    transform: translateX(-100%);
+    pointer-events: none;
+    transition:
+      transform 0.28s ease,
+      width 0.25s ease,
+      padding 0.15s ease,
+      margin 0.15s ease,
+      height 0.15s ease,
+      border-radius 0.15s ease;
+  }
+
+  body.app-shell[data-mobile-sidebar='open'] aside.admin-sidebar.shell-sidebar {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  body.app-shell .shell-topbar.admin-topbar {
+    z-index: 210;
+  }
+
+  /* Rail toggle is irrelevant on drawer UX; unchanged in sidebar-state.js */
+  body.app-shell .sst-sidebar-toggle {
+    display: none !important;
+  }
+
+  .sst-mobile-sidebar-toggle {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 769px) {
+  .shell-mobile-sidebar-overlay {
+    display: none !important;
+    pointer-events: none !important;
+  }
+
+  .sst-mobile-sidebar-toggle {
+    display: none !important;
+  }
+
+  body.app-shell.shell-mobile-drawer-open {
+    overflow: revert;
+  }
+}
+
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  body.app-shell aside.admin-sidebar.shell-sidebar,
+  .shell-mobile-sidebar-overlay {
+    transition-duration: 0.01ms !important;
   }
 }

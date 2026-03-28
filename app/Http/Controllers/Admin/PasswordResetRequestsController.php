@@ -4,15 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PasswordResetRequest;
-use App\Support\AdminSidebarNav;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PasswordResetRequestsController extends Controller
 {
-    public function index(Request $request): View
+    public function index(): Response
     {
         $requests = collect();
 
@@ -24,9 +24,21 @@ class PasswordResetRequestsController extends Controller
                 ->get();
         }
 
-        return view('admin.password-reset-requests.index', [
-            'requests' => $requests,
-            'adminNav' => AdminSidebarNav::items('password-resets'),
+        $rows = $requests->map(static function (PasswordResetRequest $r): array {
+            return [
+                'id' => $r->id,
+                'created_label' => $r->created_at?->timezone(config('app.timezone'))->format('d M Y, H:i') ?? '—',
+                'employee_name' => $r->employee?->name ?? '—',
+                'username' => $r->employee?->username ?? '—',
+                'identifier_used' => $r->identifier_used,
+                'ip_address' => $r->ip_address ?? '—',
+                'resolve_url' => route('admin.password-reset-requests.resolve', $r),
+            ];
+        })->values()->all();
+
+        return Inertia::render('Admin/PasswordResetRequests/Index', [
+            'requests' => $rows,
+            'employeesUrl' => route('admin.employees.index'),
         ]);
     }
 

@@ -12,8 +12,10 @@
     @stack('styles')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="app-shell role-shell role-shell--{{ $shellRole }} has-mobile-nav min-h-dvh text-gray-200 antialiased @yield('body_class')" data-role="{{ $shellRole }}">
+<body class="app-shell role-shell role-shell--{{ $shellRole }} has-mobile-nav min-h-dvh text-gray-200 antialiased @yield('body_class')" data-role="{{ $shellRole }}" data-sidebar="expanded" data-density="default" data-mobile-sidebar="closed">
+@include('layouts.partials.shell-sidebar-state')
 @include($shellSidebar, $shellSidebarData)
+<div class="shell-mobile-sidebar-overlay" data-shell-mobile-overlay aria-hidden="true"></div>
 
 <div class="admin-main">
     @include($shellTopbar)

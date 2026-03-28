@@ -73,6 +73,8 @@
             <x-customer-search-combobox
                 class="mb-6"
                 :search-url="route('customers.search')"
+                :crm-url-tpl="$customerSearchCrmUrlTpl"
+                :edit-url-tpl="$customerSearchEditUrlTpl"
                 label="Quick lookup"
                 description="See if this customer already exists before you add a duplicate."
             />
@@ -203,12 +205,11 @@
                                     name="site_type"
                                     class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface2)] px-3 py-2.5 text-[13px] text-[var(--text)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-bg)]"
                                 >
-                                    @php $st = old('site_type', 'home'); @endphp
-                                    <option value="home" @selected($st === 'home')>🏠 Home</option>
-                                    <option value="shop" @selected($st === 'shop')>🏪 Shop</option>
-                                    <option value="office" @selected($st === 'office')>🏢 Office</option>
-                                    <option value="multi_floor" @selected($st === 'multi_floor')>🏬 Multi Floor</option>
-                                    <option value="other" @selected($st === 'other')>📌 Other</option>
+                                    <option value="home" @selected(old('site_type', 'home') === 'home')>🏠 Home</option>
+                                    <option value="shop" @selected(old('site_type', 'home') === 'shop')>🏪 Shop</option>
+                                    <option value="office" @selected(old('site_type', 'home') === 'office')>🏢 Office</option>
+                                    <option value="multi_floor" @selected(old('site_type', 'home') === 'multi_floor')>🏬 Multi Floor</option>
+                                    <option value="other" @selected(old('site_type', 'home') === 'other')>📌 Other</option>
                                 </select>
                                 <p class="text-[10px] text-[var(--muted)]">Helps with CCTV camera suggestions</p>
                             </div>

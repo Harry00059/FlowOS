@@ -6,15 +6,18 @@ namespace App\Services;
 
 use App\Models\Employee;
 use App\Support\AdminSidebarNav;
+use App\Support\EmployeeDashboard;
 use App\Support\EmployeeSidebarNav;
 use App\Support\VoiceAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class JobService
@@ -252,7 +255,10 @@ class JobService
         return $out !== [] ? $out : self::ALLOWED_DIV_CODES;
     }
 
-    public function employeeIndex(Request $request): View
+    /**
+     * @return array<string, mixed>
+     */
+    public function employeeIndexPayload(Request $request): array
     {
         $adminNav = EmployeeSidebarNav::items('jobs');
         $empId = (int) auth()->id();
@@ -268,7 +274,7 @@ class JobService
         $hasMultipleCreate = count($createOptions) >= 2;
 
         if (! Schema::hasTable('jobs')) {
-            return view('employee.jobs.index', $this->emptyPayload($request, $adminNav, $hasMultipleCreate, $canCctv, $canWedding, $canOtherPrinting, $canNormalInvoice, $canQuickBill));
+            return $this->emptyPayload($request, $adminNav, $hasMultipleCreate, $canCctv, $canWedding, $canOtherPrinting, $canNormalInvoice, $canQuickBill);
         }
 
         $search = trim((string) $request->query('q', ''));
@@ -370,6 +376,7 @@ class JobService
 
         /** @var Collection<int, object> $jobs */
         $jobs = $query->offset($offset)->limit(self::PER_PAGE)->get();
+        $this->decorateEmployeeJobsIndexRows($jobs);
 
         $paginator = new LengthAwarePaginator(
             $jobs,
@@ -385,10 +392,23 @@ class JobService
 
         $stats = $this->loadMyJobStats($empId);
 
-        return view('employee.jobs.index', [
-            'adminNav' => $adminNav,
-            'paginator' => $paginator,
-            'jobs' => $jobs,
+        $noteTypeLabels = [
+            'customer' => 'Customer notes',
+            'parts' => 'Parts notes',
+            'followup' => 'Follow-up notes',
+            'payment' => 'Payment notes',
+            'access' => 'Access notes',
+        ];
+
+        $panelId = max(0, (int) $request->query('panel', 0));
+        $panelJob = $panelId > 0 ? $this->briefJobForPanel($panelId, $empId) : null;
+
+        $stubId = 999_999_999;
+
+        return array_merge([
+            'shellNav' => $adminNav,
+            'paginator' => $paginator->toArray(),
+            'jobs' => $jobs->map(fn ($j) => (array) json_decode(json_encode($j), true))->values()->all(),
             'total' => $total,
             'stats' => $stats,
             'search' => $search,
@@ -397,13 +417,7 @@ class JobService
             'noteType' => $noteType,
             'sort' => $sort,
             'allowedStatuses' => sst_job_allowed_statuses(),
-            'noteTypeLabels' => [
-                'customer' => 'Customer notes',
-                'parts' => 'Parts notes',
-                'followup' => 'Follow-up notes',
-                'payment' => 'Payment notes',
-                'access' => 'Access notes',
-            ],
+            'noteTypeLabels' => $noteTypeLabels,
             'hasMultipleCreate' => $hasMultipleCreate,
             'canQuickBill' => $canQuickBill,
             'canCctv' => $canCctv,
@@ -411,7 +425,143 @@ class JobService
             'canOtherPrinting' => $canOtherPrinting,
             'canNormalInvoice' => $canNormalInvoice,
             'mobileNavActive' => 'jobs',
-        ]);
+            'panelJobId' => $panelId,
+            'panelJob' => $panelJob,
+            'jobShowUrlTpl' => str_replace((string) $stubId, '__ID__', route('employee.jobs.show', ['job' => $stubId])),
+            'features' => [
+                'jobs_enabled' => true,
+                'has_approved_at' => Schema::hasColumn('jobs', 'approved_at'),
+            ],
+        ], $this->employeeJobsIndexPresentation($stats, $total, $search, $status, $division, $noteType, $noteTypeLabels, $paginator));
+    }
+
+    /**
+     * Minimal job row for slide-over preview (same ownership rules as index).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function briefJobForPanel(int $jobId, int $empId): ?array
+    {
+        if (! Schema::hasTable('jobs')) {
+            return null;
+        }
+
+        $row = DB::table('jobs as j')
+            ->leftJoin('customers as c', 'c.id', '=', 'j.customer_id')
+            ->leftJoin('divisions as d', 'd.id', '=', 'j.division_id')
+            ->where('j.id', $jobId)
+            ->where(function ($inner) use ($empId): void {
+                $inner->where('j.assigned_to', $empId)->orWhere('j.created_by', $empId);
+            })
+            ->select([
+                'j.id',
+                'j.job_number',
+                'j.status',
+                'j.priority',
+                'j.service_type',
+                'j.total_amount',
+                'c.name as customer_name',
+                'c.mobile',
+                'd.short_code',
+            ])
+            ->first();
+
+        if ($row === null) {
+            return null;
+        }
+
+        return (array) json_decode(json_encode($row), true);
+    }
+
+    /**
+     * @param  array<string, string>  $noteTypeLabels
+     * @return array<string, mixed>
+     */
+    private function employeeJobsIndexPresentation(
+        array $stats,
+        int $total,
+        string $search,
+        string $status,
+        string $division,
+        string $noteType,
+        array $noteTypeLabels,
+        LengthAwarePaginator $paginator,
+    ): array {
+        return [
+            'pageHeadingSubtitle' => $stats['total'].' total · '.$stats['pending'].' pending',
+            'breadcrumbRootUrl' => route('employee.dashboard'),
+            'employeeJobsIndexUrl' => route('employee.jobs.index'),
+            'employeeJobsCreateUrl' => route('employee.jobs.create'),
+            'invoicesQuickBillUrl' => route('invoices.quick-bill'),
+            'cctvQuotationsCreateUrl' => route('cctv-quotations.create'),
+            'jobsIndexToolbarText' => $this->employeeJobsIndexToolbarLine($total, $noteType, $noteTypeLabels, $search, $status, $division),
+            'showClearFiltersLink' => $search !== '' || $status !== '' || $division !== '' || $noteType !== '',
+            'jobsListEmptyFiltered' => $search !== '' || $status !== '' || $division !== '' || $noteType !== '',
+            'paginationPageNumbers' => $this->paginationWindowPages($paginator),
+            'paginationCurrentPage' => $paginator->currentPage(),
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $noteTypeLabels
+     */
+    private function employeeJobsIndexToolbarLine(
+        int $total,
+        string $noteType,
+        array $noteTypeLabels,
+        string $search,
+        string $status,
+        string $division,
+    ): string {
+        if ($noteType !== '') {
+            $label = $noteTypeLabels[$noteType] ?? $noteType;
+
+            return 'Jobs with '.$label.': '.$total;
+        }
+        if ($search !== '' || $status !== '' || $division !== '') {
+            return 'Showing '.$total.' result'.($total === 1 ? '' : 's');
+        }
+
+        return 'My '.$total.' job'.($total === 1 ? '' : 's');
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function paginationWindowPages(LengthAwarePaginator $paginator): array
+    {
+        if (! $paginator->hasPages()) {
+            return [];
+        }
+        $cur = $paginator->currentPage();
+        $last = $paginator->lastPage();
+        $from = max(1, $cur - 2);
+        $to = min($last, $cur + 2);
+
+        return range($from, $to);
+    }
+
+    /**
+     * @param  Collection<int, object>  $jobs
+     */
+    private function decorateEmployeeJobsIndexRows(Collection $jobs): void
+    {
+        foreach ($jobs as $j) {
+            $ts = ! empty($j->start_time) ? $j->start_time : $j->created_at;
+            $j->ui_date_display = Carbon::parse($ts)->format('d M Y · h:i A');
+            $j->ui_show_url = route('employee.jobs.show', $j->id);
+            $j->ui_customer_url = ! empty($j->customer_id) ? route('crm.customers.show', $j->customer_id) : null;
+            $pri = EmployeeDashboard::priorityCell($j->priority ?? 'normal');
+            $j->ui_priority_class = $pri['class'];
+            $j->ui_priority_label = $pri['label'];
+            $j->ui_status_badge_classes = EmployeeDashboard::statusBadgeClasses($j->status ?? '');
+            $j->ui_division_badge_classes = EmployeeDashboard::divisionBadgeClasses($j->short_code ?? '');
+            $j->ui_status_has_pulse = EmployeeDashboard::statusHasPulse($j->status ?? '');
+            $desc = (string) ($j->description ?? '');
+            $j->ui_description_preview = $desc !== '' ? Str::limit($desc, 35) : null;
+            $amt = (float) ($j->total_amount ?? 0);
+            $j->ui_amount_display = $amt > 0 ? '₹'.number_format($amt, 2) : null;
+        }
     }
 
     /**
@@ -501,10 +651,20 @@ class JobService
             'overdue' => 0,
         ];
 
-        return [
-            'adminNav' => $adminNav,
-            'paginator' => $paginator,
-            'jobs' => collect(),
+        $noteTypeLabels = [
+            'customer' => 'Customer notes',
+            'parts' => 'Parts notes',
+            'followup' => 'Follow-up notes',
+            'payment' => 'Payment notes',
+            'access' => 'Access notes',
+        ];
+
+        $stubId = 999_999_999;
+
+        return array_merge([
+            'shellNav' => $adminNav,
+            'paginator' => $paginator->toArray(),
+            'jobs' => [],
             'total' => 0,
             'stats' => $stats,
             'search' => '',
@@ -513,13 +673,7 @@ class JobService
             'noteType' => '',
             'sort' => 'newest',
             'allowedStatuses' => sst_job_allowed_statuses(),
-            'noteTypeLabels' => [
-                'customer' => 'Customer notes',
-                'parts' => 'Parts notes',
-                'followup' => 'Follow-up notes',
-                'payment' => 'Payment notes',
-                'access' => 'Access notes',
-            ],
+            'noteTypeLabels' => $noteTypeLabels,
             'hasMultipleCreate' => $hasMultipleCreate,
             'canQuickBill' => $canQuickBill,
             'canCctv' => $canCctv,
@@ -527,7 +681,14 @@ class JobService
             'canOtherPrinting' => $canOtherPrinting,
             'canNormalInvoice' => $canNormalInvoice,
             'mobileNavActive' => 'jobs',
-        ];
+            'panelJobId' => 0,
+            'panelJob' => null,
+            'jobShowUrlTpl' => str_replace((string) $stubId, '__ID__', route('employee.jobs.show', ['job' => $stubId])),
+            'features' => [
+                'jobs_enabled' => false,
+                'has_approved_at' => Schema::hasTable('jobs') && Schema::hasColumn('jobs', 'approved_at'),
+            ],
+        ], $this->employeeJobsIndexPresentation($stats, 0, '', '', '', '', $noteTypeLabels, $paginator));
     }
 
     private function whitelistSort(mixed $sort): string
@@ -553,11 +714,49 @@ class JobService
 
     public function adminJobIndex(Request $request): View
     {
+        $data = $this->adminJobIndexData($request);
+
+        return view('admin.jobs.index', $data);
+    }
+
+    /**
+     * Serializable props for Inertia admin jobs index (same filters/data as Blade).
+     *
+     * @return array<string, mixed>
+     */
+    public function adminJobIndexInertiaProps(Request $request): array
+    {
+        $data = $this->adminJobIndexData($request);
+        unset($data['adminNav']);
+
+        /** @var LengthAwarePaginator $paginator */
+        $paginator = $data['jobs'];
+        $pageArr = $paginator->toArray();
+        $pageArr['data'] = array_values(array_map(
+            static fn ($row): array => json_decode(json_encode($row), true, 512, JSON_THROW_ON_ERROR),
+            $paginator->items()
+        ));
+        $data['jobs'] = $pageArr;
+
+        $stubJob = 999_999_999;
+        $data['jobShowUrlTpl'] = str_replace((string) $stubJob, '__ID__', route('employee.jobs.show', ['job' => $stubJob]));
+        $stubCust = 999_999_998;
+        $data['customerShowUrlTpl'] = str_replace((string) $stubCust, '__ID__', route('admin.customers.show', ['customer' => $stubCust]));
+        $data['jobsIndexPath'] = route('admin.jobs.index', [], false);
+
+        return json_decode(json_encode($data, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function adminJobIndexData(Request $request): array
+    {
         $adminNav = AdminSidebarNav::items('jobs');
         $emptyPayload = $this->adminEmptyViewData($adminNav);
 
         if (! Schema::hasTable('jobs')) {
-            return view('admin.jobs.index', $emptyPayload);
+            return $emptyPayload;
         }
 
         $search = trim((string) $request->query('q', ''));
@@ -612,7 +811,7 @@ class JobService
 
         $hasActiveFilters = $search !== '' || $division !== '' || $status !== '' || $priority !== '';
 
-        return view('admin.jobs.index', [
+        return [
             'adminNav' => $adminNav,
             'jobs' => $jobsPaginator,
             'search' => $search,
@@ -627,7 +826,7 @@ class JobService
             'priorityCfg' => $this->adminPriorityConfig(),
             'divisionCfg' => $this->adminDivisionConfig(),
             'divisionChips' => $this->adminDivisionChipStyles(),
-        ]);
+        ];
     }
 
     /**

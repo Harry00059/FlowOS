@@ -4,47 +4,6 @@
 
 @section('title', 'Dashboard — SST Ventures OS')
 
-@php
-    use App\Support\EmployeeDashboard;
-    use App\Support\WhatsAppNumber;
-
-    $totalMyJobs = $agg['total'];
-    $doneDelta = $agg['done_today'] - $doneYesterday;
-    $aiConfig = [
-        'urls' => [
-            'tips' => ($totalActive > 0 || $agg['urgent_count'] > 0) ? route('employee.ai.quick-tips') : '',
-            'summary' => $nextJob ? route('employee.ai.job-summary') : '',
-            'suggestions' => $jobsByArea->isNotEmpty() ? route('employee.ai.suggestions') : '',
-        ],
-        'payloads' => [
-            'tips' => [
-                'jobs_today' => $totalActive,
-                'urgent_count' => $agg['urgent_count'],
-                'done_today' => $agg['done_today'],
-                'next_job_number' => (string) ($nextJob->job_number ?? ''),
-                'next_job_customer' => (string) ($nextJob->customer_name ?? ''),
-                'next_job_service' => (string) ($nextJob->service_type ?? ''),
-            ],
-            'summary' => $nextJob
-                ? [
-                    'job_number' => $nextJob->job_number,
-                    'customer_name' => (string) ($nextJob->customer_name ?? ''),
-                    'service_type' => (string) ($nextJob->service_type ?? ''),
-                    'area' => (string) ($nextJob->area ?? ''),
-                    'status' => (string) ($nextJob->status ?? ''),
-                    'priority' => (string) ($nextJob->priority ?? 'normal'),
-                ]
-                : [],
-            'suggestions' => [
-                'jobs_by_area' => $jobsByArea
-                    ->map(fn ($r) => ['area' => $r->area, 'count' => $r->count, 'job_numbers' => $r->job_numbers])
-                    ->values()
-                    ->all(),
-            ],
-        ],
-    ];
-@endphp
-
 @section('content')
     <div
         class="space-y-6 pb-28"
@@ -119,16 +78,15 @@
                 <h3 class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">Priority tasks</h3>
                 <ul class="flowos-timeline-list flowos-timeline-list--inset mt-3">
                     @foreach ($priorityTasks as $pt)
-                        @php $pri = $pt->priority ?? 'normal'; @endphp
                         <li>
                             <a
                                 href="{{ route('employee.jobs.show', $pt->id) }}"
                                 class="flowos-timeline-entry__link"
                             >
                                 <span class="flex shrink-0 pt-0.5" aria-hidden="true">
-                                    @if ($pri === 'urgent')
+                                    @if (($pt->priority ?? 'normal') === 'urgent')
                                         <span class="h-2 w-2 rounded-full bg-red-500" title="Urgent"></span>
-                                    @elseif ($pri === 'high')
+                                    @elseif (($pt->priority ?? 'normal') === 'high')
                                         <span class="h-2 w-2 rounded-full bg-amber-400" title="High"></span>
                                     @else
                                         <x-flowos-icon name="clipboard" class="h-4 w-4 text-[var(--muted)]" />
@@ -221,7 +179,6 @@
                 <h2 class="text-[11px] font-bold uppercase tracking-widest text-[var(--muted)]">What’s next?</h2>
 
                 @if ($nextJob)
-                    @php $callHref = EmployeeDashboard::callHref($nextJob); @endphp
                     <div class="mt-6 flex flex-col gap-4 border-b border-[var(--border)] pb-6 lg:flex-row lg:items-center">
                         <a
                             href="{{ route('employee.jobs.show', $nextJob->id) }}"
@@ -234,7 +191,7 @@
                                 <strong class="block text-[16px] text-[var(--text)]">{{ $nextJob->customer_name ?? 'N/A' }}</strong>
                                 <span class="mt-1 block text-[13px] text-[var(--muted)]">
                                     {{ $nextJob->area ?? '' }} · {{ $nextJob->service_type ?? '' }} ·
-                                    <span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-bold ring-1 {{ EmployeeDashboard::divisionBadgeClasses($nextJob->short_code ?? '') }}">
+                                    <span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-bold ring-1 {{ \App\Support\EmployeeDashboard::divisionBadgeClasses($nextJob->short_code ?? '') }}">
                                         {{ $nextJob->short_code ?? '' }}
                                     </span>
                                     · {{ $nextJob->status }}
@@ -244,9 +201,9 @@
                                 Open →
                             </span>
                         </a>
-                        @if ($callHref !== '')
+                        @if ($nextJobCallHref !== '')
                             <a
-                                href="{{ $callHref }}"
+                                href="{{ $nextJobCallHref }}"
                                 class="inline-flex shrink-0 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-5 py-2.5 text-[14px] font-semibold text-emerald-300 no-underline transition hover:bg-emerald-500/20"
                                 aria-label="Call {{ $nextJob->customer_name ?? 'customer' }}"
                             >📞 Call</a>
@@ -336,21 +293,17 @@
                     @else
                         <ul class="flowos-timeline-list flowos-timeline-list--boxed">
                             @foreach ($cpUpcomingEvents as $ev)
-                                @php
-                                    $evDate = $ev->event_date ? \Illuminate\Support\Carbon::parse($ev->event_date)->format('d M Y') : '';
-                                    $waDigits = WhatsAppNumber::forUrl($ev->mobile ?? '');
-                                @endphp
                                 <li class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                                     <div class="min-w-0">
                                         <div class="font-semibold text-[var(--text)]">{{ $ev->celebrant }}</div>
                                         <div class="mt-1 text-[13px] text-[var(--muted)]">
-                                            {{ $ev->event_type }} · {{ $evDate }} · {{ $ev->customer_name }}
+                                            {{ $ev->event_type }} · {{ $ev->event_date ? \Illuminate\Support\Carbon::parse($ev->event_date)->format('d M Y') : '' }} · {{ $ev->customer_name }}
                                         </div>
                                     </div>
                                     <button
                                         type="button"
                                         class="shrink-0 rounded-xl bg-violet-500/15 px-4 py-2 text-[13px] font-semibold text-violet-200 ring-1 ring-violet-500/30 transition hover:bg-violet-500/25"
-                                        @click="openWishes(@js($ev->celebrant), @js($ev->event_type), @js($waDigits))"
+                                        @click="openWishes(@js($ev->celebrant), @js($ev->event_type), @js(\App\Support\WhatsAppNumber::forUrl($ev->mobile ?? '')))"
                                     >
                                         Send wishes
                                     </button>
@@ -477,7 +430,7 @@
                                     {{ $job->customer_name ?? 'N/A' }}
                                 @endif
                             </span>
-                            <span class="inline-flex shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold ring-1 {{ EmployeeDashboard::statusBadgeClasses($job->status ?? '') }}">{{ $job->status }}</span>
+                            <span class="inline-flex shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold ring-1 {{ \App\Support\EmployeeDashboard::statusBadgeClasses($job->status ?? '') }}">{{ $job->status }}</span>
                         </div>
                     @empty
                         <div class="px-5 py-12 text-center">
@@ -501,8 +454,7 @@
                     <a href="{{ route('employee.jobs.index') }}" class="text-[12px] font-semibold text-[var(--accent)] no-underline hover:underline">View all →</a>
                 </div>
                 <div>
-                    @php $recentSlice = $myJobs->take(5); @endphp
-                    @forelse ($recentSlice as $job)
+                    @forelse ($myJobs->take(5) as $job)
                         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4 last:border-0 hover:bg-[var(--surface2)]/80">
                             <a href="{{ route('employee.jobs.show', $job->id) }}" class="text-[14px] font-medium text-[var(--accent)] no-underline hover:underline">
                                 {{ $job->job_number }}
@@ -514,7 +466,7 @@
                                     {{ $job->customer_name ?? 'N/A' }}
                                 @endif
                             </span>
-                            <span class="inline-flex shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold ring-1 {{ EmployeeDashboard::statusBadgeClasses($job->status ?? '') }}">{{ $job->status }}</span>
+                            <span class="inline-flex shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold ring-1 {{ \App\Support\EmployeeDashboard::statusBadgeClasses($job->status ?? '') }}">{{ $job->status }}</span>
                         </div>
                     @empty
                         <div class="px-5 py-12 text-center">

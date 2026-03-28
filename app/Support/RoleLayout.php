@@ -81,4 +81,17 @@ final class RoleLayout
             'features' => $cfg['features'] ?? [],
         ];
     }
+
+    /**
+     * Shell breadcrumb “Home” target for the signed-in role (dashboard entry).
+     */
+    public static function homeDashboardUrl(string $role): string
+    {
+        return match ($role) {
+            'employee' => route('employee.dashboard'),
+            'accountant' => route('accountant.dashboard'),
+            'hr' => route('hr.dashboard'),
+            default => route('admin.dashboard'),
+        };
+    }
 }

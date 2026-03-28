@@ -48,21 +48,19 @@
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="settings-lab__field">
                     <label class="settings-lab__label">GST rate %</label>
-                    @php $gr = old('gst_rate', $settings['gst_rate']); @endphp
                     <select name="gst_rate" class="settings-lab__input settings-lab__select">
-                        <option value="0" @selected((string) $gr === '0')>0% (exempt)</option>
-                        <option value="5" @selected((string) $gr === '5')>5%</option>
-                        <option value="12" @selected((string) $gr === '12')>12%</option>
-                        <option value="18" @selected((string) $gr === '18')>18% (standard)</option>
-                        <option value="28" @selected((string) $gr === '28')>28%</option>
+                        <option value="0" @selected((string) old('gst_rate', $settings['gst_rate']) === '0')>0% (exempt)</option>
+                        <option value="5" @selected((string) old('gst_rate', $settings['gst_rate']) === '5')>5%</option>
+                        <option value="12" @selected((string) old('gst_rate', $settings['gst_rate']) === '12')>12%</option>
+                        <option value="18" @selected((string) old('gst_rate', $settings['gst_rate']) === '18')>18% (standard)</option>
+                        <option value="28" @selected((string) old('gst_rate', $settings['gst_rate']) === '28')>28%</option>
                     </select>
                 </div>
                 <div class="settings-lab__field">
                     <label class="settings-lab__label">Currency</label>
-                    @php $cur = old('currency', $settings['currency']); @endphp
                     <select name="currency" class="settings-lab__input settings-lab__select">
-                        <option value="INR" @selected($cur === 'INR')>₹ INR</option>
-                        <option value="USD" @selected($cur === 'USD')>$ USD</option>
+                        <option value="INR" @selected(old('currency', $settings['currency']) === 'INR')>₹ INR</option>
+                        <option value="USD" @selected(old('currency', $settings['currency']) === 'USD')>$ USD</option>
                     </select>
                 </div>
                 <div class="settings-lab__field sm:col-span-2 lg:col-span-1">

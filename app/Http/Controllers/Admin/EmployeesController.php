@@ -4,31 +4,50 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
-use App\Support\AdminSidebarNav;
+use App\Services\AdminEmployeesIndexService;
 use App\Support\DivisionCalculatorMapping;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class EmployeesController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $resetRequests = $this->pendingResetRequests();
         $employees = $this->employeesWithJobStats();
         $roleCfg = $this->roleConfig();
-        $adminNavWrapper = AdminSidebarNav::items('employees');
-        $isHr = $request->user()->role === 'hr';
+        $currentUserId = (int) $request->user()->id;
 
-        return view('admin.employees.index', [
-            'resetRequests' => $resetRequests,
-            'employees' => $employees,
-            'roleCfg' => $roleCfg,
-            'adminNav' => $adminNavWrapper,
-            'isHr' => $isHr,
+        $resetRequestRows = array_map(
+            static fn (object $rr): array => AdminEmployeesIndexService::presentResetRequestRow($rr),
+            $resetRequests
+        );
+        $employeeCards = array_map(
+            static function (object $e) use ($roleCfg, $currentUserId): array {
+                $card = AdminEmployeesIndexService::presentEmployeeCard($e, $roleCfg, $currentUserId);
+                $card['employee_id'] = (int) ($e->id ?? 0);
+                $card['employee_name'] = (string) ($e->name ?? '');
+                unset($card['employee']);
+
+                return $card;
+            },
+            $employees
+        );
+
+        return Inertia::render('Admin/Employees/Index', [
+            'resetRequestRows' => $resetRequestRows,
+            'showResetRequestsBanner' => count($resetRequests) > 0,
+            'resetBannerSubtitle' => AdminEmployeesIndexService::resetBannerSubtitle(count($resetRequests)),
+            'employeesPageIntroSubtitle' => AdminEmployeesIndexService::employeesPageIntroSubtitle(count($employees)),
+            'divisionCheckboxFields' => AdminEmployeesIndexService::divisionCheckboxFields(),
+            'employeeCards' => $employeeCards,
+            'employeesStoreUrl' => route('admin.employees.store'),
+            'employeesPageCssUrl' => asset('assets/css/admin-employees.css'),
         ]);
     }
 

@@ -4,15 +4,6 @@
 
 @section('title', ($job->job_number ?? 'Job').' — SST Ventures OS')
 
-@php
-    use App\Support\EmployeeDashboard;
-    $stLower = strtolower((string) ($job->status ?? ''));
-    $pri = strtolower((string) ($job->priority ?? 'normal'));
-    $canRecordPay = $balance > 0
-        && in_array($role ?? '', ['admin', 'employee', 'accountant'], true)
-        && (($role ?? '') !== 'employee' || (int) ($job->assigned_to ?? 0) === (int) auth()->id());
-@endphp
-
 @section('content')
     <div
         class="mx-auto max-w-6xl space-y-6 pb-32 lg:pb-28"
@@ -147,7 +138,7 @@
                 @if ($waNumber !== '')
                     <a href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[12px] font-semibold text-emerald-200 no-underline">WhatsApp</a>
                 @endif
-                <span class="inline-flex rounded-lg px-3 py-1.5 text-[12px] font-bold ring-1 {{ EmployeeDashboard::statusBadgeClasses($job->status ?? '') }}">{{ $job->status }}</span>
+                <span class="inline-flex rounded-lg px-3 py-1.5 text-[12px] font-bold ring-1 {{ \App\Support\EmployeeDashboard::statusBadgeClasses($job->status ?? '') }}">{{ $job->status }}</span>
                 @if (! empty($job->phase_tag) && isset($phaseTags[$job->phase_tag]))
                     <span class="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200">{{ $phaseTags[$job->phase_tag] }}</span>
                 @endif
@@ -165,8 +156,8 @@
         @if ($isApproved ?? false)
             <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100">
                 Approved by admin
-                @if (\Illuminate\Support\Facades\Schema::hasColumn('jobs', 'approved_at') && ! empty($job->approved_at))
-                    on {{ \Illuminate\Support\Carbon::parse($job->approved_at)->format('d M Y, h:i A') }}
+                @if ($features['has_approved_at'] && ! empty($approvedAtDisplay))
+                    on {{ $approvedAtDisplay }}
                 @endif
             </div>
         @elseif (! ($inEodScope ?? false))
@@ -193,8 +184,8 @@
                 {{-- Header card --}}
                 <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex rounded-md px-2.5 py-0.5 text-[11px] font-bold ring-1 {{ EmployeeDashboard::divisionBadgeClasses($job->short_code ?? '') }}">{{ $job->short_code ?? '—' }}</span>
-                        <span class="inline-flex rounded-md px-2.5 py-0.5 text-[11px] font-bold ring-1 {{ EmployeeDashboard::statusBadgeClasses($job->status ?? '') }}">{{ $job->status }}</span>
+                        <span class="inline-flex rounded-md px-2.5 py-0.5 text-[11px] font-bold ring-1 {{ \App\Support\EmployeeDashboard::divisionBadgeClasses($job->short_code ?? '') }}">{{ $job->short_code ?? '—' }}</span>
+                        <span class="inline-flex rounded-md px-2.5 py-0.5 text-[11px] font-bold ring-1 {{ \App\Support\EmployeeDashboard::statusBadgeClasses($job->status ?? '') }}">{{ $job->status }}</span>
                         <span class="text-[12px] text-[var(--muted)]">Priority: {{ ucfirst($pri) }}</span>
                     </div>
                     <div class="mt-4 h-2 overflow-hidden rounded-full bg-[var(--surface2)]">
@@ -329,7 +320,6 @@
                         </div>
                         <ul class="mt-3 divide-y divide-[var(--border)]">
                             @foreach ($checklistRows as $qrow)
-                                @php $qlabel = $qrow->task_label ?? $qrow->title ?? $qrow->label ?? 'Item'; @endphp
                                 <li class="flex items-start gap-2 py-2">
                                     @if (! empty($canEdit))
                                         <form method="post" action="{{ $viewStoreUrl }}" class="flex w-full items-center gap-2">
@@ -337,11 +327,11 @@
                                             <input type="hidden" name="action" value="checklist_toggle">
                                             <input type="hidden" name="checklist_id" value="{{ (int) $qrow->id }}">
                                             <input type="checkbox" name="checklist_done" value="1" class="mt-0.5 h-4 w-4 accent-emerald-500" {{ ! empty($qrow->is_done) ? 'checked' : '' }} onchange="this.form.submit()">
-                                            <span class="text-[13px] text-[var(--text)]">{{ $qlabel }}</span>
+                                            <span class="text-[13px] text-[var(--text)]">{{ $qrow->task_label ?? $qrow->title ?? $qrow->label ?? 'Item' }}</span>
                                         </form>
                                     @else
                                         <span>{{ ! empty($qrow->is_done) ? '☑' : '☐' }}</span>
-                                        <span class="text-[13px]">{{ $qlabel }}</span>
+                                        <span class="text-[13px]">{{ $qrow->task_label ?? $qrow->title ?? $qrow->label ?? 'Item' }}</span>
                                     @endif
                                 </li>
                             @endforeach
@@ -372,11 +362,7 @@
                     </div>
                     <div class="flowos-timeline-list flowos-timeline-list--loose p-5" id="timelineList">
                         @forelse ($timelineRows as $tl)
-                            @php
-                                $et = (string) ($tl->entry_type ?? 'note');
-                                $dataType = in_array($et, ['status_change', 'file', 'note'], true) ? $et : 'note';
-                            @endphp
-                            <div class="flowos-timeline-entry flowos-timeline-entry--stacked" x-show="tlFilter === 'all' || tlFilter === '{{ $dataType }}'">
+                            <div class="flowos-timeline-entry flowos-timeline-entry--stacked" x-show="tlFilter === 'all' || tlFilter === '{{ $tl->flowos_tl_filter }}'">
                                 <div class="flowos-timeline-entry__meta flex flex-wrap items-center gap-2 text-[11px]">
                                     <span class="font-semibold text-[var(--text)]">{{ $tl->emp_name ?? 'System' }}</span>
                                     <span>{{ \Illuminate\Support\Carbon::parse($tl->created_at ?? '')->format('d M Y, h:i A') }}</span>
@@ -388,8 +374,7 @@
                                     <p class="flowos-timeline-entry__text mt-2 whitespace-pre-wrap text-[13px]">{{ $tl->update_text }}</p>
                                 @endif
                                 @if (! empty($tl->file_path))
-                                    @php $isImg = ($tl->file_type ?? '') === 'image'; @endphp
-                                    @if ($isImg)
+                                    @if (($tl->file_type ?? '') === 'image')
                                         <a href="{{ asset($tl->file_path) }}" target="_blank" class="mt-2 block overflow-hidden rounded-lg border border-[var(--border)]">
                                             <img src="{{ asset($tl->file_path) }}" alt="" class="max-h-48 w-full object-cover">
                                         </a>

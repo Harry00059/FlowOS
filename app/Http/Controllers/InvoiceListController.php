@@ -6,7 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Services\InvoiceListService;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class InvoiceListController extends Controller
 {
@@ -14,9 +15,9 @@ class InvoiceListController extends Controller
         private readonly InvoiceListService $invoiceListService,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        return $this->invoiceListService->index($request);
+        return Inertia::render('Invoices/Index', $this->invoiceListService->indexPayload($request));
     }
 
     /**

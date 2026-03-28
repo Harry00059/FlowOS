@@ -6,7 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Services\InvoiceViewService;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class InvoiceController extends Controller
 {
@@ -14,8 +15,8 @@ class InvoiceController extends Controller
         private readonly InvoiceViewService $invoiceViewService,
     ) {}
 
-    public function show(Request $request, string $invoice): View
+    public function show(Request $request, string $invoice): Response
     {
-        return $this->invoiceViewService->show($request, $invoice);
+        return Inertia::render('Invoices/Show', $this->invoiceViewService->showPayload($request, $invoice));
     }
 }

@@ -1,17 +1,12 @@
-@php
-    $jnIcons = ['customer' => '👤', 'parts' => '🔧', 'followup' => '🔔', 'payment' => '💰', 'access' => '🚪'];
-    $resolved = (int) ($jn->is_resolved ?? 0);
-    $nt = (string) ($jn->note_type ?? 'customer');
-@endphp
 <div
-    class="bg-[var(--surface2)] px-4 py-3 {{ $resolved ? 'opacity-70' : '' }}"
+    class="bg-[var(--surface2)] px-4 py-3 {{ (int) ($jn->is_resolved ?? 0) ? 'opacity-70' : '' }}"
     data-note-id="{{ $jn->id }}"
-    data-resolved="{{ $resolved }}"
+    data-resolved="{{ (int) ($jn->is_resolved ?? 0) }}"
 >
     <div class="flex items-start gap-2">
-        <span>{{ $jnIcons[$nt] ?? '📝' }}</span>
-        <span class="text-[10px] font-bold uppercase text-[var(--muted)]">{{ $nt }}</span>
-        @if ($resolved)
+        <span>{{ \App\Support\SmartNotePresentation::typeEmoji((string) ($jn->note_type ?? 'customer')) }}</span>
+        <span class="text-[10px] font-bold uppercase text-[var(--muted)]">{{ $jn->note_type ?? 'customer' }}</span>
+        @if ((int) ($jn->is_resolved ?? 0))
             <span class="jn-resolved-badge ml-auto text-[10px] font-bold text-emerald-400">✓ Resolved</span>
         @else
             <button

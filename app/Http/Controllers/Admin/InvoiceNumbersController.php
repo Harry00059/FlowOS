@@ -3,33 +3,27 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSidebarNav;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class InvoiceNumbersController extends Controller
 {
-    public function edit(): View
+    public function edit(): Response
     {
-        $adminNav = AdminSidebarNav::items('settings');
         $divisions = $this->activeDivisions();
         $divisionRows = $this->buildDivisionRows($divisions);
 
-        $suggestedByKey = [];
-        foreach ($divisionRows as $r) {
-            $suggestedByKey[$r['setting_key']] = $r['suggested'];
-        }
-
-        return view('admin.settings.invoice_numbers', [
-            'adminNav' => $adminNav,
+        return Inertia::render('Admin/Settings/InvoiceNumbers', [
             'divisionRows' => $divisionRows,
-            'suggestedByKey' => $suggestedByKey,
             'hasDivisionsTable' => Schema::hasTable('divisions'),
             'hasSettingsTable' => Schema::hasTable('company_settings'),
+            'updateUrl' => route('admin.settings.invoice-numbers.update'),
+            'settingsHubUrl' => route('admin.settings.index'),
         ]);
     }
 

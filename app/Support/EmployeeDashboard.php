@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Collection;
+
 /**
  * Presentation helpers for the employee command-center dashboard.
  */
@@ -132,6 +134,50 @@ final class EmployeeDashboard
             'access' => [
                 'label' => 'Access Notes',
                 'svg' => '<svg class="h-3.5 w-3.5 shrink-0 opacity-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>',
+            ],
+        ];
+    }
+
+    /**
+     * Alpine `employeeDashboardAi()` bootstrap payload (URLs + POST bodies).
+     *
+     * @param  array<string, mixed>  $agg
+     * @param  Collection<int, object{area: string, count: int, job_numbers: list<string>}>  $jobsByArea
+     * @return array<string, mixed>
+     */
+    public static function dashboardAiConfig(int $totalActive, array $agg, ?object $nextJob, Collection $jobsByArea): array
+    {
+        return [
+            'urls' => [
+                'tips' => ($totalActive > 0 || (int) ($agg['urgent_count'] ?? 0) > 0) ? route('employee.ai.quick-tips') : '',
+                'summary' => $nextJob ? route('employee.ai.job-summary') : '',
+                'suggestions' => $jobsByArea->isNotEmpty() ? route('employee.ai.suggestions') : '',
+            ],
+            'payloads' => [
+                'tips' => [
+                    'jobs_today' => $totalActive,
+                    'urgent_count' => (int) ($agg['urgent_count'] ?? 0),
+                    'done_today' => (int) ($agg['done_today'] ?? 0),
+                    'next_job_number' => (string) ($nextJob->job_number ?? ''),
+                    'next_job_customer' => (string) ($nextJob->customer_name ?? ''),
+                    'next_job_service' => (string) ($nextJob->service_type ?? ''),
+                ],
+                'summary' => $nextJob
+                    ? [
+                        'job_number' => $nextJob->job_number,
+                        'customer_name' => (string) ($nextJob->customer_name ?? ''),
+                        'service_type' => (string) ($nextJob->service_type ?? ''),
+                        'area' => (string) ($nextJob->area ?? ''),
+                        'status' => (string) ($nextJob->status ?? ''),
+                        'priority' => (string) ($nextJob->priority ?? 'normal'),
+                    ]
+                    : [],
+                'suggestions' => [
+                    'jobs_by_area' => $jobsByArea
+                        ->map(fn ($r) => ['area' => $r->area, 'count' => $r->count, 'job_numbers' => $r->job_numbers])
+                        ->values()
+                        ->all(),
+                ],
             ],
         ];
     }

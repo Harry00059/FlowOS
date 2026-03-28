@@ -1,0 +1,67 @@
+/**
+ * Inertia.js AppShell — layout + glass/position fix.
+ *
+ * `.glass-panel` in flowos-glass.css sets `position: relative`, which overrides Tailwind
+ * `fixed` / `sticky` on the same element. That made the sidebar in-flow (stacked above main)
+ * while `.admin-main` still had margin-left — empty gap + full-width bar below.
+ *
+ * Strategy: CSS Grid for sidebar | main (no fixed + margin-left coupling), inner glass
+ * wrapper on the sidebar, and sticky restore for the top bar.
+ */
+
+/* Inner sidebar chrome: full-height glass without stealing outer positioning */
+body.app-shell .flowos-inertia-sidebar-surface.glass-panel {
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  min-height: 100dvh;
+}
+
+@media (min-width: 901px) {
+  body.app-shell .flowos-inertia-shell {
+    display: grid;
+    grid-template-columns: var(--shell-sidebar-w, 256px) minmax(0, 1fr);
+    grid-template-rows: minmax(100dvh, auto);
+    position: relative;
+    z-index: 10;
+    min-height: 100dvh;
+  }
+
+  /* Global shell uses margin-left on .admin-main; grid owns the second column */
+  body.app-shell .flowos-inertia-shell > .admin-main {
+    margin-left: 0 !important;
+    min-width: 0;
+  }
+
+  body.app-shell .flowos-inertia-shell > aside.inertia-app-sidebar {
+    display: flex !important;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+    z-index: 20;
+  }
+
+  body.app-shell .flowos-inertia-shell .admin-topbar.glass-panel {
+    position: sticky !important;
+    top: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  body.app-shell .flowos-inertia-shell {
+    display: block;
+    min-height: 100dvh;
+  }
+
+  body.app-shell .flowos-inertia-shell > aside.inertia-app-sidebar {
+    display: none !important;
+  }
+
+  body.app-shell .flowos-inertia-shell > .admin-main {
+    margin-left: 0 !important;
+  }
+
+  body.app-shell .flowos-inertia-sidebar-surface.glass-panel {
+    min-height: 0;
+  }
+}

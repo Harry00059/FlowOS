@@ -5,6 +5,7 @@ use App\Http\Middleware\CheckIdleTimeout;
 use App\Http\Middleware\EnsureCctvAccess;
 use App\Http\Middleware\EnsureLegacyEmployeeSession;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\MergeLegacyCsrfField;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             EnsureLegacyEmployeeSession::class,
+            HandleInertiaRequests::class,
         ]);
 
         $middleware->alias([

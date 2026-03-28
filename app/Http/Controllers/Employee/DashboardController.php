@@ -9,12 +9,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
+        $request->user()?->loadMissing('uiPreference');
+        $dashboardLayout = data_get($request->user()?->uiPreference?->preferences, 'dashboard_layouts.employee.widgets', []);
+
         $adminNav = EmployeeSidebarNav::items('dashboard');
         $empId = (int) auth()->id();
 
@@ -59,7 +63,7 @@ class DashboardController extends Controller
         ];
 
         if (! Schema::hasTable('jobs')) {
-            return view('employee.dashboard', array_merge(
+            return Inertia::render('Employee/Dashboard', $this->toInertiaProps(array_merge(
                 $this->shellVars($adminNav, $dateRange, $hasGc, $hasCp, $canCctv, $canWedding, $canOtherPrinting, $canNormalInvoice, $canQuickBill, $hasMultipleCreate, 0),
                 $empty,
                 [
@@ -67,8 +71,13 @@ class DashboardController extends Controller
                     'alertLabels' => EmployeeDashboard::noteAlertLabels(),
                     'notesToResolve' => 0,
                     'totalActive' => 0,
+                    'totalMyJobs' => 0,
+                    'doneDelta' => 0,
+                    'nextJobCallHref' => '',
+                    'aiConfig' => EmployeeDashboard::dashboardAiConfig(0, $empty['agg'], null, collect()),
+                    'dashboardLayout' => $dashboardLayout,
                 ]
-            ));
+            )));
         }
 
         $myJobs = DB::table('jobs as j')
@@ -243,7 +252,7 @@ class DashboardController extends Controller
             ? min(100, (int) round(100 * $agg['done_today'] / $totalActive))
             : 0;
 
-        return view('employee.dashboard', array_merge(
+        return Inertia::render('Employee/Dashboard', $this->toInertiaProps(array_merge(
             $this->shellVars($adminNav, $dateRange, $hasGc, $hasCp, $canCctv, $canWedding, $canOtherPrinting, $canNormalInvoice, $canQuickBill, $hasMultipleCreate, $progressPct),
             [
                 'myJobs' => $myJobs,
@@ -262,8 +271,22 @@ class DashboardController extends Controller
                 'totalActive' => $totalActive,
                 'greetingPeriod' => $greetingPeriod,
                 'alertLabels' => $alertLabels,
+                'totalMyJobs' => (int) $agg['total'],
+                'doneDelta' => (int) $agg['done_today'] - $doneYesterday,
+                'nextJobCallHref' => $nj !== null ? EmployeeDashboard::callHref($nj) : '',
+                'aiConfig' => EmployeeDashboard::dashboardAiConfig($totalActive, $agg, $nj, $jobsByArea),
+                'dashboardLayout' => $dashboardLayout,
             ]
-        ));
+        )));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function toInertiaProps(array $payload): array
+    {
+        return json_decode(json_encode($payload, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -283,7 +306,7 @@ class DashboardController extends Controller
         int $progressPct,
     ): array {
         return [
-            'adminNav' => $adminNav,
+            'shellNav' => $adminNav,
             'dateRange' => $dateRange,
             'hasGc' => $hasGc,
             'hasCp' => $hasCp,

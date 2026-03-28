@@ -7,12 +7,17 @@ use App\Support\AdminSidebarNav;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index(): View
+    public function index(): Response
     {
+        $user = auth()->user();
+        $user?->loadMissing('uiPreference');
+        $dashboardLayout = data_get($user?->uiPreference?->preferences, 'dashboard_layouts.admin.widgets', []);
+
         $cutoff = config('flow.data_cutoff_date');
         $today = now()->toDateString();
         $weekStart = now()->copy()->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
@@ -34,7 +39,7 @@ class DashboardController extends Controller
         $greetingPeriod = $this->greetingPeriod();
         $adminNav = AdminSidebarNav::items('dashboard');
 
-        return view('admin.dashboard', array_merge(
+        $payload = array_merge(
             $totals,
             compact(
                 'cutoff',
@@ -54,7 +59,12 @@ class DashboardController extends Controller
                 'adminNav',
             ),
             $briefing
-        ));
+        );
+        $payload['shellNav'] = $payload['adminNav'];
+        unset($payload['adminNav']);
+        $payload['dashboardLayout'] = $dashboardLayout;
+
+        return Inertia::render('Admin/Dashboard', json_decode(json_encode($payload, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -352,5 +362,4 @@ class DashboardController extends Controller
 
         return 'evening';
     }
-
 }

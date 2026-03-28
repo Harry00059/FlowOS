@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import './flowos-themes.css';
+@import './flowos-glass.css';
 @import './flowos-shell-unified.css';
+@import './inertia-shell.css';
 @import './flowos-ui-system.css';
 @import './admin-standard-pages.css';
 @import './login-motion.css';
@@ -29,6 +31,7 @@
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
+@source '../**/*.vue';
 
 @theme {
     --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',

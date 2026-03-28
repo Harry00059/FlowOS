@@ -11,7 +11,8 @@ use App\Services\InvoiceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CpInvoiceController extends Controller
 {
@@ -19,9 +20,14 @@ class CpInvoiceController extends Controller
         private readonly InvoiceService $invoiceService,
     ) {}
 
-    public function create(Request $request): View|RedirectResponse
+    public function create(Request $request): Response|RedirectResponse
     {
-        return $this->invoiceService->cpCreatePage($request);
+        $payload = $this->invoiceService->cpCreatePagePayload($request);
+        if ($payload instanceof RedirectResponse) {
+            return $payload;
+        }
+
+        return Inertia::render('Invoices/CpCreate', $payload);
     }
 
     public function todayForCustomer(InvoicesTodayForCustomerRequest $request): JsonResponse

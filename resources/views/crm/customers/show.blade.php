@@ -3,45 +3,7 @@
 ])
 
 @php
-    use App\Support\WhatsAppNumber;
     $c = $customer;
-    $name = (string) ($c->name ?? '');
-    $parts = $name === '' ? [] : array_values(array_filter(preg_split('/\s+/u', trim($name)) ?: []));
-    $initials = $name !== '' ? mb_strtoupper(mb_substr($name, 0, 1)) : '?';
-    if (count($parts) >= 2) {
-        $initials = mb_strtoupper(mb_substr($parts[0], 0, 1).mb_substr($parts[count($parts) - 1], 0, 1));
-    }
-    $avatarColor = $div['color'] ?? '#FFEE32';
-    $statusChipClass = match ($crmStatus) {
-        'new' => 'p-chip--status-new',
-        'idle' => 'p-chip--status-idle',
-        'risk' => 'p-chip--status-risk',
-        default => 'p-chip--status-active',
-    };
-    $channelClass = function (?string $ch): string {
-        return match (strtolower((string) $ch)) {
-            'call' => 'crm-log-channel--call',
-            'whatsapp' => 'crm-log-channel--whatsapp',
-            'email' => 'crm-log-channel--email',
-            'visit' => 'crm-log-channel--visit',
-            default => 'crm-log-channel--default',
-        };
-    };
-    $channelLabel = function (?string $ch): string {
-        return match (strtolower((string) $ch)) {
-            'call' => 'Call',
-            'whatsapp' => 'WhatsApp',
-            'email' => 'Email',
-            'visit' => 'Visit',
-            'other' => 'Other',
-            default => ucfirst((string) $ch),
-        };
-    };
-    $canRepeatJob = $role === 'employee';
-    $invoiceListUrl = fn (?string $invoiceNumber = null): string => route('invoices.index', array_filter(
-        ['customer_id' => $customerId, 'q' => $invoiceNumber],
-        fn ($v) => $v !== null && $v !== ''
-    ));
 @endphp
 
 @section('title', $name.' — CRM — SST Ventures OS')
@@ -193,7 +155,7 @@
                         <a href="{{ $crmUrls['editCustomer'] }}" class="qa-link">✏️ {{ $role === 'employee' ? 'Edit customer' : 'View record' }}</a>
                         @if (! empty($c->mobile))
                             <a href="tel:{{ $c->mobile }}" class="qa-link" @click="logCh('call')">📞 Call</a>
-                            <a href="https://wa.me/{{ WhatsAppNumber::forUrl($c->mobile) }}" target="_blank" rel="noopener noreferrer" class="qa-link" @click="logCh('whatsapp')">💬 WhatsApp</a>
+                            <a href="{{ $customerWhatsappHref }}" target="_blank" rel="noopener noreferrer" class="qa-link" @click="logCh('whatsapp')">💬 WhatsApp</a>
                         @endif
                         @if (! empty($c->gps_lat) && ! empty($c->gps_lng))
                             <a href="https://maps.google.com/?q={{ $c->gps_lat }},{{ $c->gps_lng }}" target="_blank" rel="noopener noreferrer" class="qa-link" @click="logCh('visit')">📍 Map (GPS)</a>
@@ -214,7 +176,7 @@
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>
                             Call
                         </a>
-                        <a href="https://wa.me/{{ WhatsAppNumber::forUrl($c->mobile) }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa" @click="logCh('whatsapp')">
+                        <a href="{{ $customerWhatsappHref }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa" @click="logCh('whatsapp')">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>
                             WhatsApp
                         </a>
@@ -446,7 +408,7 @@
                         @endif
                     </div>
 
-                    @if ($jobs->isEmpty())
+                    @if (count($jobTimelineItems) === 0)
                         <div class="empty-jobs">
                             <div class="empty-jobs-icon" aria-hidden="true">📋</div>
                             <div>No jobs yet for this customer.</div>
@@ -456,18 +418,13 @@
                         </div>
                     @else
                         <div class="timeline-wrap">
-                            @foreach ($jobs as $j)
+                            @foreach ($jobTimelineItems as $jt)
                                 @php
-                                    $jid = (int) $j->id;
-                                    $inv = $invoicesByJob[$jid] ?? null;
-                                    $lines = $itemsByJob[$jid] ?? [];
-                                    $st = $statusMap[$j->status] ?? ['color' => '#6B7280', 'bg' => 'rgba(107,114,128,.15)', 'dot' => false];
-                                    $jobOpenUrl = $role === 'admin'
-                                        ? route('admin.jobs.index', ['q' => $j->job_number ?? ''])
-                                        : route('employee.jobs.show', $jid);
-                                    $repeatUrl = $canRepeatJob
-                                        ? route('employee.jobs.create', ['customer_id' => $customerId, 'customer_name' => $name, 'clone_from' => $jid])
-                                        : null;
+                                    $j = $jt['job'];
+                                    $jid = $jt['jid'];
+                                    $st = $jt['status'];
+                                    $inv = $jt['invoice'];
+                                    $lines = $jt['lines'];
                                 @endphp
                                 <div class="job-tl-item">
                                     <span class="job-tl-dot" style="background:{{ $st['color'] }};"></span>
@@ -491,29 +448,29 @@
                                             @endif
                                         </div>
                                         <div class="job-tl-actions">
-                                            @if ($repeatUrl)
-                                                <a href="{{ $repeatUrl }}">🔁 Repeat</a>
+                                            @if (! empty($jt['repeat_url']))
+                                                <a href="{{ $jt['repeat_url'] }}">🔁 Repeat</a>
                                             @endif
-                                            <a href="{{ $jobOpenUrl }}">Open job</a>
-                                            @if ($inv)
-                                                <a href="{{ $invoiceListUrl($inv->invoice_number ?? null) }}">Invoice</a>
+                                            <a href="{{ $jt['open_url'] }}">Open job</a>
+                                            @if (! empty($jt['invoice_href']))
+                                                <a href="{{ $jt['invoice_href'] }}">Invoice</a>
                                             @endif
                                         </div>
                                     </div>
-                                    <a href="{{ $jobOpenUrl }}" class="job-card" style="margin-top:8px;">
+                                    <a href="{{ $jt['open_url'] }}" class="job-card" style="margin-top:8px;">
                                         <div class="job-desc">
                                             {{ $j->service_type }}
-                                            @if (! empty($j->description))
-                                                <span style="color:var(--muted);font-weight:400;font-size:.82rem;"> — {{ \Illuminate\Support\Str::limit($j->description, 80) }}</span>
+                                            @if ($jt['description_snippet'] !== '')
+                                                <span style="color:var(--muted);font-weight:400;font-size:.82rem;"> — {{ $jt['description_snippet'] }}</span>
                                             @endif
                                         </div>
                                         <div class="job-meta-row">
-                                            <span class="job-meta">📅 {{ \Illuminate\Support\Carbon::parse(! empty($j->start_time) ? $j->start_time : $j->created_at)->format('d M Y') }}</span>
+                                            <span class="job-meta">📅 {{ $jt['job_date_label'] }}</span>
                                             @if (! empty($j->assigned_name))
                                                 <span class="job-meta">👤 {{ $j->assigned_name }}</span>
                                             @endif
-                                            @if ((float) ($j->total_amount ?? 0) > 0)
-                                                <span class="job-amount">₹{{ number_format((float) $j->total_amount, 0) }}</span>
+                                            @if ($jt['amount_display'] !== null)
+                                                <span class="job-amount">{{ $jt['amount_display'] }}</span>
                                             @endif
                                         </div>
                                     </a>
@@ -581,7 +538,7 @@
                         @foreach ($contactLog as $lg)
                             <div class="crm-log-item">
                                 <div class="crm-log-meta">
-                                    <span class="crm-log-channel {{ $channelClass($lg->channel ?? '') }}">{{ $channelLabel($lg->channel ?? '') }}</span>
+                                    <span class="crm-log-channel {{ $lg->channel_css_class }}">{{ $lg->channel_display_label }}</span>
                                     <span style="font-size:.68rem;color:var(--muted);font-weight:600;">{{ $lg->emp_name ?? '—' }}</span>
                                     <span style="font-size:.68rem;color:var(--muted);">{{ $lg->created_at ? \Illuminate\Support\Carbon::parse($lg->created_at)->format('d M Y, g:i A') : '' }}</span>
                                 </div>

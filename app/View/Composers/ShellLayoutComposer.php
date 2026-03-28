@@ -23,6 +23,9 @@ final class ShellLayoutComposer
             $view->offsetExists('shellSidebarData') ? (array) $view->offsetGet('shellSidebarData') : []
         );
 
+        $displayName = $user !== null ? (string) ($user->name ?? '') : '';
+        $initials = $displayName !== '' ? strtoupper(substr($displayName, 0, 2)) : '—';
+
         $view->with([
             'shellRole' => $role,
             'roleConfig' => $roleConfig,
@@ -32,6 +35,9 @@ final class ShellLayoutComposer
             'mobileNavItems' => RoleLayout::mobileNavItems($role, $mobileNavActive),
             'shellClientConfig' => RoleLayout::clientConfig($role),
             'brandLogoUrl' => BrandLogo::publicUrl(),
+            'shellUserName' => $displayName,
+            'shellUserInitials' => $initials,
+            'shellUserRoleLabel' => ucfirst($role),
         ]);
     }
 }

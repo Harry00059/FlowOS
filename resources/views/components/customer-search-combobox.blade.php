@@ -1,18 +1,11 @@
 @props([
     'searchUrl',
+    'crmUrlTpl',
+    'editUrlTpl' => null,
     'label' => 'Find customer',
     'description' => 'Search by name, mobile, or area (min. 2 characters).',
     'placeholder' => 'Type to search…',
 ])
-
-@php
-    $stub = 999_999_999;
-    $crmUrlTpl = str_replace((string) $stub, '__ID__', route('crm.customers.show', ['customer' => $stub]));
-    $editUrlTpl = null;
-    if (auth()->check() && auth()->user()->role === 'employee') {
-        $editUrlTpl = str_replace((string) $stub, '__ID__', route('employee.customers.edit', ['customer' => $stub]));
-    }
-@endphp
 
 <section
     {{ $attributes->class('overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--surface)]') }}

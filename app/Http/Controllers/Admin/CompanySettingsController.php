@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSidebarNav;
+use App\Support\AdminSettingsNav;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class CompanySettingsController extends Controller
@@ -39,47 +40,116 @@ class CompanySettingsController extends Controller
         'invoice_approval_threshold' => '10000',
     ];
 
-    public function index(): View
+    public function index(): Response
     {
-        $adminNav = AdminSidebarNav::items('settings');
         $settings = $this->mergedSettings();
 
-        return view('admin.settings.index', [
-            'adminNav' => $adminNav,
+        return Inertia::render('Admin/Settings/Hub', [
             'settings' => $settings,
             'hasSettingsTable' => Schema::hasTable('company_settings'),
+            'navSections' => $this->settingsNavLinks(),
+            'toolsLinks' => $this->settingsToolsLinks(),
+            'settingsHubUrl' => route('admin.settings.index'),
+            'tiles' => [
+                [
+                    'kicker' => '01 · Identity',
+                    'title' => 'Company & contact',
+                    'description' => 'Legal name, address, phones — drives the invoice header.',
+                    'href' => route('admin.settings.show', 'company'),
+                    'mod' => 'cyan',
+                    'span' => 2,
+                ],
+                [
+                    'kicker' => '02 · Compliance',
+                    'title' => 'GST & invoicing',
+                    'description' => 'GSTIN, rates, currency, prefixes.',
+                    'href' => route('admin.settings.show', 'tax'),
+                    'mod' => 'amber',
+                    'span' => 1,
+                ],
+                [
+                    'kicker' => '03 · Money',
+                    'title' => 'Bank & UPI',
+                    'description' => 'Transfer lines + UPI on PDFs.',
+                    'href' => route('admin.settings.show', 'banking'),
+                    'mod' => 'violet',
+                    'span' => 1,
+                ],
+                [
+                    'kicker' => '04 · Voice',
+                    'title' => 'Invoice footer',
+                    'description' => 'Closing line on every document.',
+                    'href' => route('admin.settings.show', 'appearance'),
+                    'mod' => 'rose',
+                    'span' => 1,
+                ],
+                [
+                    'kicker' => 'Sequence',
+                    'title' => 'Invoice numbering',
+                    'description' => 'Next number per division · separate form.',
+                    'href' => route('admin.settings.invoice-numbers.edit'),
+                    'mod' => 'tool',
+                    'span' => 2,
+                ],
+                [
+                    'kicker' => 'Quotations',
+                    'title' => 'CP rate card',
+                    'description' => 'Category pricing for future quotes.',
+                    'href' => route('admin.cp-rates.edit'),
+                    'mod' => 'tool',
+                    'span' => 2,
+                ],
+            ],
         ]);
     }
 
-    public function show(string $section): View
+    public function show(string $section): Response
     {
         if (! in_array($section, self::SECTIONS, true)) {
             throw new NotFoundHttpException;
         }
 
-        $adminNav = AdminSidebarNav::items('settings');
         $settings = $this->mergedSettings();
 
-        return view('admin.settings.show', [
-            'adminNav' => $adminNav,
+        return Inertia::render('Admin/Settings/Section', [
             'section' => $section,
-            'settings' => $settings,
-            'alpineSettings' => [
-                'companyName' => $settings['company_name'],
-                'companyTagline' => $settings['company_tagline'],
-                'address' => $settings['address'],
-                'phone' => $settings['phone'],
-                'gstin' => $settings['gstin'],
-                'invoicePrefix' => $settings['invoice_prefix'],
-                'footerText' => $settings['invoice_footer'],
-                'bankName' => $settings['bank_name'],
-                'bankAccount' => $settings['bank_account'],
-                'bankIfsc' => $settings['bank_ifsc'],
-                'bankBranch' => $settings['bank_branch'],
-                'upiId' => $settings['upi_id'],
-            ],
             'sectionMeta' => self::sectionMeta($section),
+            'settings' => $settings,
+            'hasSettingsTable' => Schema::hasTable('company_settings'),
+            'navSections' => $this->settingsNavLinks(),
+            'toolsLinks' => $this->settingsToolsLinks(),
+            'settingsHubUrl' => route('admin.settings.index'),
+            'updateUrl' => route('admin.settings.update'),
+            'taxSettingsUrl' => route('admin.settings.show', 'tax'),
         ]);
+    }
+
+    /**
+     * @return list<array{key: string, label: string, href: string}>
+     */
+    private function settingsNavLinks(): array
+    {
+        $out = [];
+        foreach (AdminSettingsNav::sectionItems() as $key => $meta) {
+            $out[] = [
+                'key' => $key,
+                'label' => $meta['label'],
+                'href' => route('admin.settings.show', $key),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return list<array{label: string, href: string}>
+     */
+    private function settingsToolsLinks(): array
+    {
+        return [
+            ['label' => 'Invoice numbers', 'href' => route('admin.settings.invoice-numbers.edit')],
+            ['label' => 'CP rate card', 'href' => route('admin.cp-rates.edit')],
+        ];
     }
 
     /**

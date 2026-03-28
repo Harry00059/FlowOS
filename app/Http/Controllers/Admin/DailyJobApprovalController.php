@@ -5,18 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSidebarNav;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DailyJobApprovalController extends Controller
 {
-    public function show(): View
+    public function show(): Response
     {
-        $adminNav = AdminSidebarNav::items('approve-day');
         $today = now()->toDateString();
         $cutoff = (string) config('flow.data_cutoff_date', '2024-01-01');
 
@@ -24,16 +23,27 @@ class DailyJobApprovalController extends Controller
         $byDivision = $this->groupByDivisionCode($todayJobs);
         $unapprovedCount = count(array_filter($todayJobs, fn ($j) => empty($j->admin_approved)));
 
-        return view('admin.approve-day', [
-            'adminNav' => $adminNav,
-            'mobileNavActive' => 'approve-day',
+        $byDivisionSerialized = [];
+        foreach ($byDivision as $code => $jobs) {
+            $byDivisionSerialized[$code] = array_values(array_map(
+                static fn ($j) => json_decode(json_encode($j), true, 512, JSON_THROW_ON_ERROR),
+                $jobs
+            ));
+        }
+
+        $stubCust = 999_999_997;
+
+        return Inertia::render('Admin/ApproveDay', [
             'today' => $today,
             'cutoff' => $cutoff,
-            'todayJobs' => $todayJobs,
-            'byDivision' => $byDivision,
+            'byDivision' => $byDivisionSerialized,
+            'todayJobCount' => count($todayJobs),
             'unapprovedCount' => $unapprovedCount,
             'hasApprovalColumns' => Schema::hasTable('jobs')
                 && Schema::hasColumn('jobs', 'admin_approved'),
+            'approveDayUrl' => route('admin.approve-day.approve'),
+            'jobsIndexPath' => route('admin.jobs.index', [], false),
+            'customerShowUrlTpl' => str_replace((string) $stubCust, '__ID__', route('crm.customers.show', ['customer' => $stubCust])),
         ]);
     }
 

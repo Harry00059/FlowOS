@@ -1,15 +1,7 @@
-@php
-    $items = [
-        'company' => ['label' => 'Company', 'icon' => 'building'],
-        'tax' => ['label' => 'GST & invoices', 'icon' => 'file-text'],
-        'banking' => ['label' => 'Bank & UPI', 'icon' => 'landmark'],
-        'appearance' => ['label' => 'Footer', 'icon' => 'pen-line'],
-    ];
-@endphp
 <nav class="settings-lab__nav" aria-label="Settings sections">
     <p class="settings-lab__nav-label">Workspace</p>
     <ul class="settings-lab__nav-list">
-        @foreach ($items as $key => $meta)
+        @foreach (\App\Support\AdminSettingsNav::sectionItems() as $key => $meta)
             <li>
                 <a
                     href="{{ route('admin.settings.show', $key) }}"

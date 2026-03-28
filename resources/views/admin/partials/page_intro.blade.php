@@ -1,11 +1,6 @@
-@php
-    $segments = $segments ?? [];
-    $title = $title ?? '';
-    $subtitle = $subtitle ?? null;
-@endphp
 <div class="admin-page-intro">
-    @if (! empty($segments))
+    @if (! empty($segments ?? []))
         @include('admin.partials.breadcrumb', ['segments' => $segments])
     @endif
-    @include('admin.partials.page_heading', compact('title', 'subtitle'))
+    @include('admin.partials.page_heading', ['title' => $title ?? '', 'subtitle' => $subtitle ?? null])
 </div>

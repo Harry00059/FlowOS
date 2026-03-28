@@ -9,13 +9,15 @@
   --app-mobile-nav-height: 56px;
 }
 
-/* ── Narrow screens: hide fixed sidebar, full-width main ── */
-@media (max-width: 900px) {
+/* ── Narrow screens: hide fixed sidebar (tablet band only; ≤768px uses drawer in flowos-shell-unified.css) ── */
+@media (max-width: 900px) and (min-width: 769px) {
   body.app-shell aside.sidebar,
   body.app-shell aside.admin-sidebar {
     display: none !important;
   }
+}
 
+@media (max-width: 900px) {
   body.app-shell .main,
   body.app-shell .admin-main {
     margin-left: 0 !important;
@@ -150,17 +152,18 @@ body.app-shell .topbar-right {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
   flex-wrap: nowrap;
   flex-shrink: 0;
 }
 
 body.app-shell .topbar-right button.tb-btn {
-  width: 36px;
-  height: 36px;
+  width: var(--control-h);
+  height: var(--control-h);
+  min-width: var(--control-h);
   padding: 0;
   margin: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--muted);

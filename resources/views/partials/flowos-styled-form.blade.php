@@ -2,14 +2,7 @@
     FlowOS-styled form (matches shell theme: --surface, --border, --accent, etc.).
     @include('partials.flowos-styled-form', ['formAction' => url('/your-endpoint')])
 --}}
-@php
-    $formAction = $formAction ?? '#';
-    $formMethod = strtolower($formMethod ?? 'post');
-    $inputClass = 'w-full rounded-lg border border-[var(--border)] bg-[var(--surface2)] px-3 py-2.5 text-[13px] text-[var(--text)] outline-none transition placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-bg)]';
-    $labelClass = 'text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]';
-@endphp
-
-<form method="{{ $formMethod }}" action="{{ $formAction }}" class="space-y-5">
+<form method="{{ $flowosFormMethod }}" action="{{ $flowosFormAction }}" class="space-y-5">
     @csrf
 
     <section class="overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--surface)]">
@@ -24,7 +17,7 @@
         </div>
         <div class="grid gap-4 px-5 py-5 sm:grid-cols-2">
             <div class="flex flex-col gap-1.5">
-                <label class="{{ $labelClass }}" for="first_name">First name <span class="text-red-500">*</span></label>
+                <label class="{{ $flowosFormLabelClass }}" for="first_name">First name <span class="text-red-500">*</span></label>
                 <input
                     type="text"
                     id="first_name"
@@ -33,11 +26,11 @@
                     autocomplete="given-name"
                     placeholder="John"
                     required
-                    class="{{ $inputClass }}"
+                    class="{{ $flowosFormInputClass }}"
                 >
             </div>
             <div class="flex flex-col gap-1.5">
-                <label class="{{ $labelClass }}" for="last_name">Last name <span class="text-red-500">*</span></label>
+                <label class="{{ $flowosFormLabelClass }}" for="last_name">Last name <span class="text-red-500">*</span></label>
                 <input
                     type="text"
                     id="last_name"
@@ -46,11 +39,11 @@
                     autocomplete="family-name"
                     placeholder="Doe"
                     required
-                    class="{{ $inputClass }}"
+                    class="{{ $flowosFormInputClass }}"
                 >
             </div>
             <div class="flex flex-col gap-1.5">
-                <label class="{{ $labelClass }}" for="company">Company <span class="text-red-500">*</span></label>
+                <label class="{{ $flowosFormLabelClass }}" for="company">Company <span class="text-red-500">*</span></label>
                 <input
                     type="text"
                     id="company"
@@ -59,11 +52,11 @@
                     autocomplete="organization"
                     placeholder="Your company"
                     required
-                    class="{{ $inputClass }}"
+                    class="{{ $flowosFormInputClass }}"
                 >
             </div>
             <div class="flex flex-col gap-1.5">
-                <label class="{{ $labelClass }}" for="phone">Phone number <span class="text-red-500">*</span></label>
+                <label class="{{ $flowosFormLabelClass }}" for="phone">Phone number <span class="text-red-500">*</span></label>
                 <input
                     type="tel"
                     id="phone"
@@ -74,11 +67,11 @@
                     pattern="[0-9]{3}-[0-9]{2}-[0-9]{3}"
                     title="Format: 123-45-678"
                     required
-                    class="{{ $inputClass }}"
+                    class="{{ $flowosFormInputClass }}"
                 >
             </div>
             <div class="flex flex-col gap-1.5">
-                <label class="{{ $labelClass }}" for="website">Website URL <span class="text-red-500">*</span></label>
+                <label class="{{ $flowosFormLabelClass }}" for="website">Website URL <span class="text-red-500">*</span></label>
                 <input
                     type="url"
                     id="website"
@@ -87,11 +80,11 @@
                     autocomplete="url"
                     placeholder="https://example.com"
                     required
-                    class="{{ $inputClass }}"
+                    class="{{ $flowosFormInputClass }}"
                 >
             </div>
             <div class="flex flex-col gap-1.5">
-                <label class="{{ $labelClass }}" for="visitors">Unique visitors (per month) <span class="text-red-500">*</span></label>
+                <label class="{{ $flowosFormLabelClass }}" for="visitors">Unique visitors (per month) <span class="text-red-500">*</span></label>
                 <input
                     type="number"
                     id="visitors"
@@ -101,7 +94,7 @@
                     step="1"
                     placeholder="0"
                     required
-                    class="{{ $inputClass }}"
+                    class="{{ $flowosFormInputClass }}"
                 >
             </div>
         </div>
@@ -117,7 +110,7 @@
         </div>
         <div class="space-y-4 px-5 py-5">
             <div class="flex flex-col gap-1.5">
-                <label class="{{ $labelClass }}" for="email">Email address <span class="text-red-500">*</span></label>
+                <label class="{{ $flowosFormLabelClass }}" for="email">Email address <span class="text-red-500">*</span></label>
                 <input
                     type="email"
                     id="email"
@@ -126,11 +119,11 @@
                     autocomplete="email"
                     placeholder="john.doe@company.com"
                     required
-                    class="{{ $inputClass }}"
+                    class="{{ $flowosFormInputClass }}"
                 >
             </div>
             <div class="flex flex-col gap-1.5">
-                <label class="{{ $labelClass }}" for="password">Password <span class="text-red-500">*</span></label>
+                <label class="{{ $flowosFormLabelClass }}" for="password">Password <span class="text-red-500">*</span></label>
                 <input
                     type="password"
                     id="password"
@@ -138,11 +131,11 @@
                     autocomplete="new-password"
                     placeholder="••••••••"
                     required
-                    class="{{ $inputClass }}"
+                    class="{{ $flowosFormInputClass }}"
                 >
             </div>
             <div class="flex flex-col gap-1.5">
-                <label class="{{ $labelClass }}" for="confirm_password">Confirm password <span class="text-red-500">*</span></label>
+                <label class="{{ $flowosFormLabelClass }}" for="confirm_password">Confirm password <span class="text-red-500">*</span></label>
                 <input
                     type="password"
                     id="confirm_password"
@@ -150,7 +143,7 @@
                     autocomplete="new-password"
                     placeholder="••••••••"
                     required
-                    class="{{ $inputClass }}"
+                    class="{{ $flowosFormInputClass }}"
                 >
             </div>
         </div>

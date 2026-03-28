@@ -1,10 +1,5 @@
-@php
-    use App\Support\AccountantSidebarNav;
-
-    $active = $active ?? 'dashboard';
-    $shellNav = AccountantSidebarNav::items($active);
-@endphp
 @include('layouts.partials.shell-sidebar', [
+    'shellNav' => \App\Support\AccountantSidebarNav::items($active ?? 'dashboard'),
     'shellSidebarSubtitle' => 'Finance',
     'shellSidebarAsideLabel' => 'Accountant navigation',
     'shellSidebarNavLabel' => 'Accountant',

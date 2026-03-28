@@ -4,11 +4,6 @@
 
 @section('title', 'My jobs — SST Ventures OS')
 
-@php
-    use App\Support\EmployeeDashboard;
-    use Illuminate\Support\Str;
-@endphp
-
 @push('styles')
     <style>
         .employee-jobs-list .flowos-data-table thead th {
@@ -30,7 +25,7 @@
         @keydown.escape.window="closeCreateModal()"
     >
         @include('admin.partials.breadcrumb', [
-            'breadcrumbRootUrl' => route('employee.dashboard'),
+            'breadcrumbRootUrl' => $breadcrumbRootUrl,
             'breadcrumbRootLabel' => 'Home',
             'segments' => [
                 ['label' => 'My jobs'],
@@ -41,7 +36,7 @@
             <div>
                 @include('admin.partials.page_heading', [
                     'title' => 'My jobs',
-                    'subtitle' => $stats['total'].' total · '.$stats['pending'].' pending',
+                    'subtitle' => $pageHeadingSubtitle,
                 ])
             </div>
         </div>
@@ -84,13 +79,13 @@
             @endif
         </div>
 
-        @if (! \Illuminate\Support\Facades\Schema::hasTable('jobs'))
+        @if (! $features['jobs_enabled'])
             <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-[13px] text-amber-100" role="status">
                 The jobs table is not available yet.
             </div>
         @else
             {{-- Filters (search lives in the jobs table toolbar, below) --}}
-            <form id="employee-jobs-filter-form" method="get" action="{{ route('employee.jobs.index') }}" class="flex flex-col gap-3">
+            <form id="employee-jobs-filter-form" method="get" action="{{ $employeeJobsIndexUrl }}" class="flex flex-col gap-3">
                 <div class="flex flex-wrap items-center gap-2">
                     <select
                         name="status"
@@ -127,9 +122,9 @@
                     @if ($noteType !== '')
                         <input type="hidden" name="note_type" value="{{ $noteType }}">
                     @endif
-                    @if ($search !== '' || $status !== '' || $division !== '' || $noteType !== '')
+                    @if ($showClearFiltersLink)
                         <a
-                            href="{{ route('employee.jobs.index') }}"
+                            href="{{ $employeeJobsIndexUrl }}"
                             class="inline-flex items-center rounded-xl border border-[var(--border)] px-3 py-2 text-[12px] font-semibold text-[var(--muted)] no-underline hover:text-[var(--text)]"
                         >
                             ✕ Clear
@@ -142,13 +137,7 @@
                 <div class="flowos-data-table__toolbar flex flex-col flex-wrap gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
                         <span class="text-[12px] font-semibold text-[var(--muted)]">
-                            @if ($noteType !== '')
-                                Jobs with {{ $noteTypeLabels[$noteType] ?? $noteType }}: {{ $total }}
-                            @elseif ($search !== '' || $status !== '' || $division !== '')
-                                Showing {{ $total }} result{{ $total === 1 ? '' : 's' }}
-                            @else
-                                My {{ $total }} job{{ $total === 1 ? '' : 's' }}
-                            @endif
+                            {{ $jobsIndexToolbarText }}
                         </span>
                     </div>
                     <div class="relative w-full max-w-96 md:w-auto">
@@ -174,14 +163,14 @@
                             <x-flowos-icon name="clipboard" class="h-14 w-14 text-[var(--muted)]" />
                         </div>
                         <p class="mt-3 text-[14px] text-[var(--muted)]">
-                            @if ($search !== '' || $status !== '' || $division !== '' || $noteType !== '')
+                            @if ($jobsListEmptyFiltered)
                                 No jobs match your filters.
                             @else
                                 No jobs assigned to you yet.
                             @endif
                         </p>
                         <a
-                            href="{{ route('employee.jobs.create') }}"
+                            href="{{ $employeeJobsCreateUrl }}"
                             class="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-[13px] font-semibold text-[var(--on-accent)] no-underline shadow-sm hover:opacity-95"
                         >
                             ＋ Create first job
@@ -191,15 +180,12 @@
                     {{-- Mobile cards --}}
                     <div class="flex flex-col gap-2.5 p-3 md:hidden">
                         @foreach ($jobs as $j)
-                            @php
-                                $ts = ! empty($j->start_time) ? $j->start_time : $j->created_at;
-                            @endphp
                             <div
                                 role="link"
                                 tabindex="0"
                                 class="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-4 text-[var(--text)] transition hover:border-[var(--accent-border)] hover:bg-[var(--accent)]/5"
-                                @click="jobRowNav($event, '{{ route('employee.jobs.show', $j->id) }}')"
-                                @keydown.enter.prevent="window.location.href='{{ route('employee.jobs.show', $j->id) }}'"
+                                @click="jobRowNav($event, @js($j->ui_show_url))"
+                                @keydown.enter.prevent="window.location.href = @js($j->ui_show_url)"
                             >
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="font-mono text-[13px] font-bold text-[var(--accent)]">{{ $j->job_number }}</span>
@@ -210,8 +196,8 @@
                                             <x-flowos-icon name="clock" class="h-4 w-4 text-amber-400" />
                                         @endif
                                     </span>
-                                    <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 {{ EmployeeDashboard::statusBadgeClasses($j->status ?? '') }}">
-                                        @if (EmployeeDashboard::statusHasPulse($j->status ?? ''))
+                                    <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 {{ $j->ui_status_badge_classes }}">
+                                        @if ($j->ui_status_has_pulse)
                                             <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-current" aria-hidden="true"></span>
                                         @endif
                                         {{ $j->status }}
@@ -228,9 +214,9 @@
                                 </div>
                                 <div class="mt-2 text-[14px] font-semibold">{{ $j->service_type }}</div>
                                 <div class="mt-1 text-[12px] text-[var(--muted)]">
-                                    @if (! empty($j->customer_id))
+                                    @if ($j->ui_customer_url)
                                         <span class="inline-flex items-center gap-1 text-[var(--text)]"><x-flowos-icon name="user" class="h-3.5 w-3.5 text-[var(--muted)]" /></span>
-                                        <a href="{{ route('crm.customers.show', $j->customer_id) }}" class="text-[var(--accent)] no-underline hover:underline" @click.stop>{{ $j->customer_name ?? '—' }}</a>
+                                        <a href="{{ $j->ui_customer_url }}" class="text-[var(--accent)] no-underline hover:underline" @click.stop>{{ $j->customer_name ?? '—' }}</a>
                                     @else
                                         <span class="inline-flex items-center gap-1"><x-flowos-icon name="user" class="h-3.5 w-3.5 text-[var(--muted)]" /> {{ $j->customer_name ?? '—' }}</span>
                                     @endif
@@ -239,7 +225,7 @@
                                     @endif
                                 </div>
                                 <div class="mt-2 text-[11px] text-[var(--muted)]">
-                                    {{ \Illuminate\Support\Carbon::parse($ts)->format('d M Y · h:i A') }}
+                                    {{ $j->ui_date_display }}
                                 </div>
                             </div>
                         @endforeach
@@ -263,13 +249,9 @@
                             </thead>
                             <tbody>
                                 @foreach ($jobs as $j)
-                                    @php
-                                        $pri = EmployeeDashboard::priorityCell($j->priority ?? 'normal');
-                                        $ts = ! empty($j->start_time) ? $j->start_time : $j->created_at;
-                                    @endphp
                                     <tr
                                         class="cursor-pointer transition"
-                                        @click="jobRowNav($event, '{{ route('employee.jobs.show', $j->id) }}')"
+                                        @click="jobRowNav($event, @js($j->ui_show_url))"
                                     >
                                         <td class="text-center" title="{{ ! empty($j->admin_approved) ? 'Approved' : 'Pending approval' }}">
                                             @if (! empty($j->admin_approved))
@@ -283,8 +265,8 @@
                                         </td>
                                         <td class="max-w-[200px]">
                                             <div class="truncate font-semibold text-[var(--text)]">
-                                                @if (! empty($j->customer_id))
-                                                    <a href="{{ route('crm.customers.show', $j->customer_id) }}" class="text-inherit no-underline hover:text-[var(--accent)] hover:underline" @click.stop>{{ $j->customer_name ?? '—' }}</a>
+                                                @if ($j->ui_customer_url)
+                                                    <a href="{{ $j->ui_customer_url }}" class="text-inherit no-underline hover:text-[var(--accent)] hover:underline" @click.stop>{{ $j->customer_name ?? '—' }}</a>
                                                 @else
                                                     {{ $j->customer_name ?? '—' }}
                                                 @endif
@@ -305,18 +287,18 @@
                                         </td>
                                         <td class="max-w-[220px] text-[13px]">
                                             <div class="truncate">{{ $j->service_type }}</div>
-                                            @if (! empty($j->description))
-                                                <div class="mt-0.5 truncate text-[11px] text-[var(--muted)]">{{ Str::limit((string) $j->description, 35) }}</div>
+                                            @if ($j->ui_description_preview)
+                                                <div class="mt-0.5 truncate text-[11px] text-[var(--muted)]">{{ $j->ui_description_preview }}</div>
                                             @endif
                                         </td>
                                         <td>
-                                            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ring-1 {{ EmployeeDashboard::divisionBadgeClasses($j->short_code ?? '') }}">
+                                            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ring-1 {{ $j->ui_division_badge_classes }}">
                                                 {{ $j->short_code ?? '?' }}
                                             </span>
                                         </td>
                                         <td>
-                                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ring-1 {{ EmployeeDashboard::statusBadgeClasses($j->status ?? '') }}">
-                                                @if (EmployeeDashboard::statusHasPulse($j->status ?? ''))
+                                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ring-1 {{ $j->ui_status_badge_classes }}">
+                                                @if ($j->ui_status_has_pulse)
                                                     <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-current" aria-hidden="true"></span>
                                                 @endif
                                                 {{ $j->status }}
@@ -331,18 +313,18 @@
                                                 <span class="ml-1 inline-block h-2 w-2 rounded-full bg-violet-500 align-middle" title="Follow up"></span>
                                             @endif
                                         </td>
-                                        <td class="text-[12px] font-semibold {{ $pri['class'] }}">
-                                            {{ $pri['label'] }}
+                                        <td class="text-[12px] font-semibold {{ $j->ui_priority_class }}">
+                                            {{ $j->ui_priority_label }}
                                         </td>
                                         <td class="text-[13px] font-semibold">
-                                            @if ((float) ($j->total_amount ?? 0) > 0)
-                                                ₹{{ number_format((float) $j->total_amount, 2) }}
+                                            @if ($j->ui_amount_display)
+                                                {{ $j->ui_amount_display }}
                                             @else
                                                 <span class="text-[var(--muted)]">—</span>
                                             @endif
                                         </td>
                                         <td class="whitespace-nowrap text-[11px] text-[var(--muted)]">
-                                            {{ \Illuminate\Support\Carbon::parse($ts)->format('d M Y · h:i A') }}
+                                            {{ $j->ui_date_display }}
                                         </td>
                                     </tr>
                                 @endforeach
@@ -357,26 +339,20 @@
                             </div>
                             <div class="flowos-pagination-wrap">
                             <div class="flex flex-wrap gap-1.5">
-                                @php
-                                    $cur = $paginator->currentPage();
-                                    $last = $paginator->lastPage();
-                                    $from = max(1, $cur - 2);
-                                    $to = min($last, $cur + 2);
-                                @endphp
                                 <a
                                     href="{{ $paginator->previousPageUrl() ?? '#' }}"
                                     class="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)] no-underline hover:text-[var(--text)] {{ $paginator->onFirstPage() ? 'pointer-events-none opacity-35' : '' }}"
                                 >
                                     ← Prev
                                 </a>
-                                @for ($p = $from; $p <= $to; $p++)
+                                @foreach ($paginationPageNumbers as $p)
                                     <a
                                         href="{{ $paginator->url($p) }}"
-                                        class="rounded-lg border px-3 py-1.5 text-[12px] font-semibold no-underline {{ $p === $cur ? 'border-[var(--accent-secondary)] bg-[var(--accent-secondary)]/20 text-[var(--text)]' : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]' }}"
+                                        class="rounded-lg border px-3 py-1.5 text-[12px] font-semibold no-underline {{ $p === $paginationCurrentPage ? 'border-[var(--accent-secondary)] bg-[var(--accent-secondary)]/20 text-[var(--text)]' : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]' }}"
                                     >
                                         {{ $p }}
                                     </a>
-                                @endfor
+                                @endforeach
                                 <a
                                     href="{{ $paginator->nextPageUrl() ?? '#' }}"
                                     class="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)] no-underline hover:text-[var(--text)] {{ ! $paginator->hasMorePages() ? 'pointer-events-none opacity-35' : '' }}"
@@ -403,10 +379,10 @@
                     <p class="mt-2 text-[14px] text-[var(--muted)]">Choose what you want to create:</p>
                     <div class="mt-6 space-y-3">
                         @if ($canQuickBill)
-                            <a href="{{ route('invoices.quick-bill') }}" class="block rounded-xl border border-[var(--accent-border)] bg-[var(--accent)]/10 px-4 py-4 text-[15px] font-semibold text-[var(--accent)] no-underline ring-1 ring-[var(--accent-border)]/35 hover:bg-[var(--accent)]/15">Quick bill</a>
+                            <a href="{{ $invoicesQuickBillUrl }}" class="block rounded-xl border border-[var(--accent-border)] bg-[var(--accent)]/10 px-4 py-4 text-[15px] font-semibold text-[var(--accent)] no-underline ring-1 ring-[var(--accent-border)]/35 hover:bg-[var(--accent)]/15">Quick bill</a>
                         @endif
                         @if ($canCctv)
-                            <a href="{{ route('cctv-quotations.create') }}" class="block rounded-xl border border-violet-500/35 bg-violet-500/10 px-4 py-4 text-[15px] font-semibold text-violet-200 no-underline hover:bg-violet-500/15">CCTV quotation</a>
+                            <a href="{{ $cctvQuotationsCreateUrl }}" class="block rounded-xl border border-violet-500/35 bg-violet-500/10 px-4 py-4 text-[15px] font-semibold text-violet-200 no-underline hover:bg-violet-500/15">CCTV quotation</a>
                         @endif
                         @if ($canWedding)
                             <a href="#" class="block rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-4 text-[15px] font-semibold text-amber-200 no-underline hover:bg-amber-500/15">Wedding card quotation</a>

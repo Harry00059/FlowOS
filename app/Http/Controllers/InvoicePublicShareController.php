@@ -11,14 +11,15 @@ use App\Support\InvoicePresentation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Token-verified public invoice HTML (no login). Parity with legacy public share / print view.
  */
 class InvoicePublicShareController extends Controller
 {
-    public function __invoke(Request $request, int $invoice): View
+    public function __invoke(Request $request, int $invoice): Response
     {
         $token = trim((string) $request->query('t', ''));
 
@@ -68,7 +69,10 @@ class InvoicePublicShareController extends Controller
 
         $autoPrint = $request->has('print');
 
-        return view('invoices.public-share', [
+        $chromeTw = InvoicePresentation::paymentStatusChromeTw($paymentStatus, false);
+        $divTw = InvoicePresentation::divisionTextTw($inv['short_code'] ?? null, false);
+
+        return Inertia::render('Invoices/PublicShare', [
             'inv' => $inv,
             'items' => $items,
             'payments' => $payments,
@@ -79,10 +83,12 @@ class InvoicePublicShareController extends Controller
             'paymentModeLbl' => $paymentModeLbl,
             'chrome' => $chrome,
             'divColor' => $divColor,
-            'createdAt' => $createdAt,
+            'createdAtLabel' => $createdAt->format('d M Y'),
             'balanceLabel' => $balanceLabel,
             'balanceAmountDisplay' => $balanceAmountDisplay,
             'autoPrint' => $autoPrint,
-        ]);
+            'chromeTw' => $chromeTw,
+            'divTw' => $divTw,
+        ])->rootView('guest');
     }
 }

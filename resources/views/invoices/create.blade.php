@@ -5,20 +5,6 @@
 @section('title', ($pageIsEdit ? 'Edit invoice' : 'New invoice').' — SST Ventures OS')
 
 @section('content')
-    @php
-        $subtitle = $pageIsEdit
-            ? 'Invoice #'.($editInvoice['invoice_number'] ?? '')
-            : ($preJob
-                ? 'For job '.($preJob['job_number'] ?? '#'.$preJob['id'])
-                : 'Create invoice for any job or direct');
-        $breadcrumbSegments = [
-            ['label' => $pageIsEdit ? 'Edit invoice' : 'New invoice'],
-        ];
-        if (auth()->user()->role === 'admin') {
-            array_unshift($breadcrumbSegments, ['label' => 'Invoices', 'url' => route('invoices.index')]);
-        }
-    @endphp
-
     <div
         class="space-y-6"
         x-data="normalInvoiceForm({
@@ -33,14 +19,9 @@
         })"
     >
         @include('admin.partials.breadcrumb', [
-            'breadcrumbRootUrl' => match (auth()->user()->role) {
-                'employee' => route('employee.dashboard'),
-                'accountant' => route('accountant.dashboard'),
-                'hr' => route('hr.dashboard'),
-                default => route('admin.dashboard'),
-            },
-            'breadcrumbRootLabel' => 'Home',
-            'segments' => $breadcrumbSegments,
+            'breadcrumbRootUrl' => $breadcrumbRootUrl,
+            'breadcrumbRootLabel' => $breadcrumbRootLabel,
+            'segments' => $invoiceBreadcrumbSegments,
         ])
 
         <div class="flex flex-col gap-3 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-start sm:justify-between">
@@ -55,7 +36,7 @@
                 <div>
                     @include('admin.partials.page_heading', [
                         'title' => $pageIsEdit ? 'Edit invoice' : 'New invoice',
-                        'subtitle' => $subtitle,
+                        'subtitle' => $invoicePageSubtitle,
                     ])
                 </div>
             </div>
