@@ -1,14 +1,11 @@
 <?php
 
 /**
- * Role-driven shell: sidebar/topbar view names, feature flags, mobile nav items.
- * Route names must exist; ShellLayoutComposer resolves hrefs and active state.
+ * Role-driven app chrome for Inertia: feature flags + mobile bottom nav.
+ * Sidebar rail uses {@see \App\Support\InertiaShellNav} (shared) + per-page overrides.
  */
 return [
     'admin' => [
-        'sidebar' => 'admin.partials.sidebar',
-        'topbar' => 'admin.partials.topbar',
-        'sidebar_defaults' => [],
         'features' => [
             'command_center' => true,
             'shell_transitions' => true,
@@ -27,9 +24,6 @@ return [
         ],
     ],
     'employee' => [
-        'sidebar' => 'employee.partials.sidebar',
-        'topbar' => 'employee.partials.topbar',
-        'sidebar_defaults' => [],
         'features' => [
             'command_center' => false,
             'shell_transitions' => true,
@@ -45,9 +39,6 @@ return [
         ],
     ],
     'accountant' => [
-        'sidebar' => 'accountant.partials.sidebar',
-        'topbar' => 'accountant.partials.topbar',
-        'sidebar_defaults' => [],
         'features' => [
             'command_center' => true,
             'shell_transitions' => true,
@@ -61,9 +52,6 @@ return [
         ],
     ],
     'hr' => [
-        'sidebar' => 'hr.partials.sidebar',
-        'topbar' => 'hr.partials.topbar',
-        'sidebar_defaults' => ['active' => 'dashboard'],
         'features' => [
             'command_center' => false,
             'shell_transitions' => true,

@@ -9,21 +9,24 @@ use App\Models\PasswordResetRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Employee requests a manual password reset; admin resolves via employees UI / DB.
  */
 class ForgotPasswordController extends Controller
 {
-    public function create(Request $request): View|RedirectResponse
+    public function create(Request $request): Response|RedirectResponse
     {
         if (Auth::check()) {
             return redirect()->to(AuthController::dashboardPathForRole(Auth::user()->role));
         }
 
-        return view('auth.forgot-password', [
+        return Inertia::render('Auth/ForgotPassword', [
             'identifier' => old('identifier', ''),
+            'loginUrl' => route('login'),
+            'storeUrl' => route('password.request.store'),
         ]);
     }
 

@@ -1,4 +1,23 @@
 /**
+ * Inertia root — Laravel mounts the Vue app in #app; stretch to full viewport so
+ * grid shell + .admin-page.flowos-page padding/max-width match layouts.shell.
+ */
+body.app-shell #app {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Let the shell grid fill the Inertia column (matches legacy Blade shell height). */
+body.app-shell #app .flowos-inertia-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+/**
  * Inertia.js AppShell — layout + glass/position fix.
  *
  * `.glass-panel` in flowos-glass.css sets `position: relative`, which overrides Tailwind
@@ -9,42 +28,76 @@
  * wrapper on the sidebar, and sticky restore for the top bar.
  */
 
-/* Inner sidebar chrome: full-height glass without stealing outer positioning */
-body.app-shell .flowos-inertia-sidebar-surface.glass-panel {
-  border-radius: 0;
-  border: none;
-  box-shadow: none;
-  min-height: 100dvh;
-}
+/* Sidebar surface + rail tokens: resources/css/admin-shell-sidebar.css */
 
 @media (min-width: 901px) {
+  /*
+   * Viewport-locked shell: one row = exactly the viewport height. Main column scrolls
+   * internally; sidebar stays one frame (dock + sign-out always visible). Do not use
+   * minmax(100dvh, auto) on rows — that grows with main content and scrolls the page.
+   */
+  body.app-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
   body.app-shell .flowos-inertia-shell {
     display: grid;
     grid-template-columns: var(--shell-sidebar-w, 256px) minmax(0, 1fr);
-    grid-template-rows: minmax(100dvh, auto);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    align-items: stretch;
+    align-content: stretch;
     position: relative;
     z-index: 10;
-    min-height: 100dvh;
+    transition: grid-template-columns 0.25s ease;
   }
 
   /* Global shell uses margin-left on .admin-main; grid owns the second column */
   body.app-shell .flowos-inertia-shell > .admin-main {
     margin-left: 0 !important;
     min-width: 0;
+    min-height: 0;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
 
-  body.app-shell .flowos-inertia-shell > aside.inertia-app-sidebar {
+  body.app-shell .flowos-inertia-shell > aside.inertia-app-sidebar,
+  body.app-shell .flowos-inertia-shell > aside.flowos-admin-sidebar,
+  body.app-shell .flowos-inertia-shell > aside.layout-sidebar {
     display: flex !important;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
     position: relative;
     z-index: 20;
+  }
+
+  /* Page content scrolls here — not the document */
+  body.app-shell .flowos-inertia-shell > .admin-main > main.admin-page.flowos-page {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
   }
 
   body.app-shell .flowos-inertia-shell .admin-topbar.glass-panel {
     position: sticky !important;
     top: 0;
+    flex-shrink: 0;
   }
+
+  /* Top bar edge: see resources/css/admin-shell-topbar.css */
 }
 
 @media (max-width: 900px) {
@@ -53,7 +106,9 @@ body.app-shell .flowos-inertia-sidebar-surface.glass-panel {
     min-height: 100dvh;
   }
 
-  body.app-shell .flowos-inertia-shell > aside.inertia-app-sidebar {
+  body.app-shell .flowos-inertia-shell > aside.inertia-app-sidebar,
+  body.app-shell .flowos-inertia-shell > aside.flowos-admin-sidebar,
+  body.app-shell .flowos-inertia-shell > aside.layout-sidebar {
     display: none !important;
   }
 

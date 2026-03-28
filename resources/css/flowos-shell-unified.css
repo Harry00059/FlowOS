@@ -11,6 +11,10 @@ body.app-shell {
   --shell-sidebar-w: 270px;
   --shell-pad-x: 28px;
   --shell-pad-y: 26px;
+  /* Topbar height — must live on body so calc() picks density overrides from body[data-density] */
+  --shell-topbar-h: calc(var(--control-h) + var(--space-md) + var(--space-xs));
+  --shell-gap-section: var(--space-lg);
+  --shell-gap-block: var(--space-md);
 }
 
 body.app-shell .admin-main {

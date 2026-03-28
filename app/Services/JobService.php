@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Support\AdminSidebarNav;
 use App\Support\EmployeeDashboard;
 use App\Support\EmployeeSidebarNav;
+use App\Support\InertiaProps;
 use App\Support\VoiceAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class JobService
 {
@@ -56,10 +58,8 @@ class JobService
     /**
      * Target for new job flow (replaces jobs/add.php). Query parameters are preserved for deep links.
      */
-    public function employeeCreatePage(Request $request): View|RedirectResponse
+    public function employeeCreatePage(Request $request): InertiaResponse|RedirectResponse
     {
-        $adminNav = EmployeeSidebarNav::items('jobs');
-
         $prefillCustomerId = null;
         $cid = $request->query('customer_id', $request->query('customer'));
         if ($cid !== null && $cid !== '' && ctype_digit((string) $cid)) {
@@ -152,27 +152,117 @@ class JobService
         $errBag = $request->session()->get('errors');
         $formOnStepTwo = is_object($errBag) && method_exists($errBag, 'any') && $errBag->any();
 
-        return view('employee.jobs.create', [
-            'adminNav' => $adminNav,
+        $pre = $preCustomer;
+        $sticky = $stickyCustomer;
+        $clone = $cloneJob;
+
+        $oldCust = $request->old('customer_id');
+        $prefCustomerId = $oldCust !== null ? (int) $oldCust : ($prefillCustomerId ?? null);
+        $lockedCustomer = $pre !== null && (int) ($pre->id ?? 0) === (int) ($prefillCustomerId ?? 0);
+
+        $selDiv = (int) $request->old('division_id', 0);
+        if ($selDiv === 0 && $clone) {
+            $selDiv = (int) ($clone->division_id ?? 0);
+        }
+        if ($selDiv === 0 && $pre && isset($pre->division_id)) {
+            $selDiv = (int) $pre->division_id;
+        }
+
+        $pfPriority = (string) $request->old('priority', $clone ? (string) ($clone->priority ?? 'normal') : 'normal');
+        if (! in_array($pfPriority, ['normal', 'high', 'urgent'], true)) {
+            $pfPriority = 'normal';
+        }
+
+        $pfService = (string) $request->old('service_type', $clone ? (string) ($clone->service_type ?? '') : '');
+        $pfDesc = (string) $request->old('description', $clone ? (string) ($clone->description ?? '') : '');
+        $pfPurchase = (string) $request->old('purchase_cost', $clone ? (string) ($clone->purchase_cost ?? '') : '');
+        $pfTotal = (string) $request->old('total_amount', $clone ? (string) ($clone->total_amount ?? '') : '');
+        $pfPayment = (string) $request->old('payment_mode', $clone ? (string) ($clone->payment_mode ?? 'pending') : 'pending');
+        $pfAdvance = $request->old('advance_paid');
+        $pfAdvanceStr = $pfAdvance !== null ? (string) $pfAdvance : '';
+
+        $assignVal = (int) $request->old('assigned_to', auth()->id());
+
+        $fallbackCustId = 0;
+        if ($pre) {
+            $fallbackCustId = (int) $pre->id;
+        } elseif ($sticky) {
+            $fallbackCustId = (int) $sticky->id;
+        }
+        $pickedId = (int) $request->old('customer_id', $fallbackCustId);
+        $pickedName = $lockedCustomer && $pre ? (string) ($pre->name ?? '') : ($sticky ? (string) ($sticky->name ?? '') : '');
+        $pickedSub = '';
+        if ($lockedCustomer && $pre) {
+            $pickedSub = trim((string) ($pre->mobile ?? '').(isset($pre->area) && $pre->area !== '' ? ' · '.(string) $pre->area : ''));
+        } elseif ($sticky) {
+            $pickedSub = trim((string) ($sticky->mobile ?? '').(isset($sticky->area) && $sticky->area !== '' ? ' · '.(string) $sticky->area : ''));
+        }
+        $customerPickedInit = $lockedCustomer || ($sticky !== null);
+
+        $flowModalActions = [];
+        $flowModalSkipUrl = '';
+        if ($showFlowModal && $flowModalJobId > 0) {
+            $flowModalSkipUrl = route('employee.jobs.show', $flowModalJobId);
+            if ($flowType === 'gc_cctv') {
+                $flowModalActions = [
+                    ['href' => route('cctv-quotations.create', ['job_id' => $flowModalJobId]), 'label' => 'CCTV quotation', 'emoji' => '📋'],
+                    ['href' => route('invoices.create', ['job_id' => $flowModalJobId]), 'label' => 'Invoice (sales / service)', 'emoji' => '🧾'],
+                ];
+            } elseif ($flowType === 'cp') {
+                $flowModalActions = [
+                    ['href' => route('invoices.cp.create', ['job_id' => $flowModalJobId]), 'label' => 'Wedding card (CP)', 'emoji' => '💒'],
+                    ['href' => route('invoices.create', ['job_id' => $flowModalJobId]), 'label' => 'Other orders', 'emoji' => '🧾'],
+                ];
+            }
+        }
+
+        $errors = [];
+        if (is_object($errBag) && method_exists($errBag, 'all')) {
+            $errors = $errBag->all();
+        }
+
+        $payload = [
+            'hasJobsTable' => Schema::hasTable('jobs'),
+            'canUseVoice' => $employee instanceof Employee ? VoiceAccess::forUser($employee) : false,
+            'formOnStepTwo' => $formOnStepTwo,
+            'showFlowModal' => $showFlowModal,
+            'flowType' => $flowType,
+            'flowModalJobId' => $flowModalJobId,
+            'flowModalActions' => $flowModalActions,
+            'flowModalSkipUrl' => $flowModalSkipUrl,
+            'scrollAi' => $request->query('ai') === '1',
+            'customerSearchUrl' => route('customers.search'),
+            'voiceTranscribeUrl' => route('employee.ai.voice-transcribe'),
+            'aiJobDescriptionUrl' => route('employee.ai.job-description'),
+            'newCustomerUrl' => route('employee.customers.create'),
+            'jobsStoreUrl' => route('employee.jobs.store'),
+            'employeeDashboardUrl' => route('employee.dashboard'),
+            'employeeJobsIndexUrl' => route('employee.jobs.index'),
+            'employeeJobsCreateUrl' => route('employee.jobs.create'),
             'prefillCustomerId' => $prefillCustomerId,
             'preCustomer' => $preCustomer,
             'stickyCustomer' => $stickyCustomer,
             'cloneJob' => $cloneJob,
             'divisions' => $divisions,
             'serviceTypes' => self::SERVICE_TYPES,
-            'hasJobsTable' => Schema::hasTable('jobs'),
-            'mobileNavActive' => 'jobs',
-            'canUseVoice' => $employee instanceof Employee ? VoiceAccess::forUser($employee) : false,
-            'formOnStepTwo' => $formOnStepTwo,
-            'showFlowModal' => $showFlowModal,
-            'flowType' => $flowType,
-            'flowModalJobId' => $flowModalJobId,
-            'scrollAi' => $request->query('ai') === '1',
-            'customerSearchUrl' => route('customers.search'),
-            'voiceTranscribeUrl' => route('employee.ai.voice-transcribe'),
-            'aiJobDescriptionUrl' => route('employee.ai.job-description'),
-            'newCustomerUrl' => route('employee.customers.create'),
-        ]);
+            'assignVal' => $assignVal,
+            'lockedCustomer' => $lockedCustomer,
+            'initialCustomerId' => $pickedId,
+            'initialCustomerName' => $pickedName,
+            'initialCustomerSub' => $pickedSub,
+            'customerPicked' => $customerPickedInit,
+            'initialPriority' => $pfPriority,
+            'pfService' => $pfService,
+            'pfDesc' => $pfDesc,
+            'pfPurchase' => $pfPurchase,
+            'pfTotal' => $pfTotal,
+            'pfPayment' => $pfPayment,
+            'pfAdvanceStr' => $pfAdvanceStr,
+            'selDiv' => $selDiv,
+            'errors' => $errors,
+        ];
+
+        return Inertia::render('Employee/Jobs/Create', InertiaProps::encode($payload));
     }
 
     /**
@@ -711,13 +801,6 @@ class JobService
 
     /** @var list<string> */
     private const ADMIN_ALLOWED_PRIORITIES = ['urgent', 'high', 'normal', 'low'];
-
-    public function adminJobIndex(Request $request): View
-    {
-        $data = $this->adminJobIndexData($request);
-
-        return view('admin.jobs.index', $data);
-    }
 
     /**
      * Serializable props for Inertia admin jobs index (same filters/data as Blade).

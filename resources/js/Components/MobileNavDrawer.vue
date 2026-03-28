@@ -42,8 +42,12 @@ function iconFor(key) {
     <teleport to="body">
         <div
             v-show="open"
+            id="app-shell-mobile-menu"
             class="fixed inset-0 z-[150] md:hidden"
-            aria-hidden="false"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            :aria-hidden="!open"
         >
             <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="emit('close')" />
             <div

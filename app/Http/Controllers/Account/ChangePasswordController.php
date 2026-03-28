@@ -7,31 +7,33 @@ use App\Models\Employee;
 use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
 use App\Support\EmployeeSidebarNav;
+use App\Support\HrSidebarNav;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ChangePasswordController extends Controller
 {
-    public function edit(Request $request): View
+    public function edit(Request $request): Response
     {
         $role = (string) $request->user()->role;
         $isHr = $role === 'hr';
 
-        $adminNav = match ($role) {
-            'employee' => EmployeeSidebarNav::items('dashboard'),
-            'accountant' => AccountantSidebarNav::items('dashboard'),
-            'hr' => [],
+        $shellNav = match ($role) {
+            'employee' => EmployeeSidebarNav::items(null),
+            'accountant' => AccountantSidebarNav::items(null),
+            'hr' => HrSidebarNav::items('password'),
             default => AdminSidebarNav::items(null),
         };
 
-        return view('account.change-password', [
+        return Inertia::render('Account/ChangePassword', [
             'isHr' => $isHr,
-            'adminNav' => $adminNav,
-            'shellSidebarData' => $isHr ? ['active' => 'password'] : [],
+            'shellNav' => $shellNav,
             'mobileNavActive' => $isHr ? 'password' : 'dashboard',
+            'updateUrl' => route('account.password.update'),
         ]);
     }
 

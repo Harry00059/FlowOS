@@ -1,8 +1,11 @@
 @import 'tailwindcss';
+@import 'primeicons/primeicons.css';
 @import './flowos-themes.css';
 @import './flowos-glass.css';
 @import './flowos-shell-unified.css';
 @import './inertia-shell.css';
+@import './admin-shell-sidebar.css';
+@import './admin-shell-topbar.css';
 @import './flowos-ui-system.css';
 @import './admin-standard-pages.css';
 @import './login-motion.css';

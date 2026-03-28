@@ -11,7 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CctvQuotationController extends Controller
 {
@@ -19,17 +20,21 @@ class CctvQuotationController extends Controller
         private readonly MarginEngine $engine
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         if (! Schema::hasTable('gc_cctv_quotations')) {
-            return view('cctv-quotations.index', [
+            return Inertia::render('Cctv/Index', [
                 'hasTable' => false,
                 'quotations' => null,
                 'stats' => null,
                 'search' => '',
                 'statusFilter' => '',
-                'mobileNavActive' => $this->mobileNavActive(),
+                'hasStatusColumn' => false,
                 'breadcrumbRoot' => $this->breadcrumbRoot(),
+                'routes' => [
+                    'create' => route('cctv-quotations.create'),
+                    'index' => route('cctv-quotations.index'),
+                ],
             ]);
         }
 
@@ -118,19 +123,22 @@ class CctvQuotationController extends Controller
             ['path' => $request->url(), 'query' => $request->query()]
         );
 
-        return view('cctv-quotations.index', [
+        return Inertia::render('Cctv/Index', [
             'hasTable' => true,
             'hasStatusColumn' => $hasStatusCol,
-            'quotations' => $paginator,
+            'quotations' => $paginator->toArray(),
             'stats' => $stats,
             'search' => $search,
             'statusFilter' => $statusFilter,
-            'mobileNavActive' => $this->mobileNavActive(),
             'breadcrumbRoot' => $this->breadcrumbRoot(),
+            'routes' => [
+                'create' => route('cctv-quotations.create'),
+                'index' => route('cctv-quotations.index'),
+            ],
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request): Response
     {
         $preJobId = max(0, (int) $request->query('job_id', 0));
         $preCustomerId = max(0, (int) $request->query('customer_id', 0));
@@ -154,15 +162,22 @@ class CctvQuotationController extends Controller
             ? (string) ($preJob->customer_name ?? '')
             : ($preCustomer ? (string) ($preCustomer->name ?? '') : '');
 
-        return view('cctv-quotations.create', [
+        return Inertia::render('Cctv/Create', [
             'hasTable' => Schema::hasTable('gc_cctv_quotations'),
             'gcDivisionId' => $this->resolveGcDivisionId(),
-            'preJob' => $preJob,
+            'preJob' => $preJob !== null ? json_decode(json_encode($preJob, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR) : null,
             'preJobId' => $preJobId,
             'customerId' => $customerId,
             'customerName' => $customerName,
-            'mobileNavActive' => $this->mobileNavActive(),
             'breadcrumbRoot' => $this->breadcrumbRoot(),
+            'defaultValidUntil' => now()->addDays(14)->format('Y-m-d'),
+            'routes' => [
+                'store' => route('cctv-quotations.store'),
+                'preview' => route('cctv-quotations.preview'),
+                'itemsAutocomplete' => route('cctv-quotations.items-autocomplete'),
+                'customerSearch' => route('customers.search'),
+                'index' => route('cctv-quotations.index'),
+            ],
         ]);
     }
 
@@ -315,7 +330,7 @@ class CctvQuotationController extends Controller
             ->with('status', 'Quotation saved.');
     }
 
-    public function show(Request $request, int $quotation): View
+    public function show(Request $request, int $quotation): Response
     {
         if (! Schema::hasTable('gc_cctv_quotations')) {
             abort(404);
@@ -373,15 +388,18 @@ class CctvQuotationController extends Controller
             'customer_id' => $custId > 0 ? $custId : null,
         ]));
 
-        return view('cctv-quotations.show', [
-            'q' => $row,
-            'items' => $items,
+        return Inertia::render('Cctv/Show', [
+            'q' => json_decode(json_encode($row, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR),
+            'items' => $items->map(fn ($r) => (array) $r)->values()->all(),
             'shareUrl' => CctvQuotationPdfToken::shareUrl((int) $row->id),
             'companyNameForWa' => $companyName,
             'invoiceCreateUrl' => $invoiceCreateUrl,
             'isNew' => $request->boolean('new'),
-            'mobileNavActive' => $this->mobileNavActive(),
             'breadcrumbRoot' => $this->breadcrumbRoot(),
+            'routes' => [
+                'index' => route('cctv-quotations.index'),
+                'crmCustomer' => $custId > 0 ? route('crm.customers.show', $custId) : null,
+            ],
         ]);
     }
 

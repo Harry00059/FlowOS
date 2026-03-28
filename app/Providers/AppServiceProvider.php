@@ -6,11 +6,6 @@ use App\Models\UserUiPreference;
 use App\Policies\InvoiceListRowPolicy;
 use App\Policies\UserUiPreferencePolicy;
 use App\Support\AdminGreeting;
-use App\Support\BrandLogo;
-use App\Support\RoleLayout;
-use App\View\Composers\BreadcrumbComposer;
-use App\View\Composers\FlowosStyledFormComposer;
-use App\View\Composers\ShellLayoutComposer;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
@@ -65,41 +60,6 @@ class AppServiceProvider extends ServiceProvider
                 $conn->statement('SET time_zone = ?', [$tz]);
             } catch (\Throwable) {
                 //
-            }
-        });
-
-        View::composer('layouts.shell', ShellLayoutComposer::class);
-        View::composer('layouts.shell-invoice', ShellLayoutComposer::class);
-        View::composer('admin.partials.breadcrumb', BreadcrumbComposer::class);
-        View::composer('partials.flowos-styled-form', FlowosStyledFormComposer::class);
-
-        View::composer([
-            'admin.partials.sidebar',
-            'employee.partials.sidebar',
-            'accountant.partials.sidebar',
-            'hr.partials.sidebar',
-        ], function (ViewInstance $view): void {
-            $view->with('brandLogoUrl', BrandLogo::publicUrl());
-        });
-
-        $roleShellViews = [
-            'invoices.index',
-            'invoices.show',
-            'invoices.create',
-            'invoices.cp.create',
-            'invoices.quick-bill',
-            'invoices.quick-print',
-            'crm.customers.show',
-            'customers.directory',
-            'cctv-quotations.index',
-            'cctv-quotations.create',
-            'cctv-quotations.show',
-            'account.change-password',
-        ];
-
-        View::composer($roleShellViews, function (ViewInstance $view): void {
-            if (auth()->check()) {
-                $view->with('layout', RoleLayout::SHELL);
             }
         });
 

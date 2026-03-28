@@ -8,11 +8,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ViewErrorBag;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class LoginPageController
 {
-    public function __invoke(Request $request): View|RedirectResponse
+    public function __invoke(Request $request): Response|RedirectResponse
     {
         if (Auth::check()) {
             return redirect()->to(AuthController::dashboardPathForRole(Auth::user()->role));
@@ -23,13 +24,15 @@ class LoginPageController
         $loginIntro = $this->resolveLoginIntroUrls();
         $flowchatSwScope = $this->resolveFlowchatServiceWorkerScope();
 
-        return view('auth.login', [
+        return Inertia::render('Auth/Login', [
             'error' => $error,
             'loginSideLogo' => $loginSideLogo,
             'loginIntro' => $loginIntro,
             'flowchatSwScope' => $flowchatSwScope,
             'healthUrl' => url('/api/health'),
             'officeTimezone' => config('app.timezone'),
+            'passwordRequestUrl' => route('password.request'),
+            'oldUsername' => old('username', ''),
         ]);
     }
 

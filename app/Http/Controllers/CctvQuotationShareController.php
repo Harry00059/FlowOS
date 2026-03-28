@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 /**
  * Public, token-verified CCTV quotation HTML (print / save as PDF). No login.
@@ -27,7 +28,7 @@ class CctvQuotationShareController extends Controller
         'phone' => '+91 99999 99999',
     ];
 
-    public function __invoke(Request $request, int $quotation): Response|View
+    public function __invoke(Request $request, int $quotation): Response|InertiaResponse
     {
         $token = trim((string) $request->query('t', ''));
 
@@ -84,8 +85,8 @@ class CctvQuotationShareController extends Controller
 
         $isPrint = $request->boolean('print');
 
-        return response()->view('cctv-quotations.public-share', [
-            'q' => $q,
+        return Inertia::render('Cctv/PublicShare', [
+            'q' => json_decode(json_encode($q, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR),
             'items' => $items,
             'sc' => $sc,
             'company' => $company,

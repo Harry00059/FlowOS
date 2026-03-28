@@ -542,6 +542,52 @@ Alpine.data('jobCreatePage', (raw) => {
     };
 });
 
+/** Alpine job edit (legacy): mirrors SmartNoteItem.vue + API `note` payload (no Blade). */
+function flowosSmartNoteEmoji(t) {
+    const map = { customer: '👤', parts: '🔧', followup: '🔔', payment: '💰', access: '🚪' };
+
+    return map[String(t || 'customer')] || '📝';
+}
+
+function flowosFormatSmartNoteAt(iso) {
+    if (!iso) {
+        return '';
+    }
+    try {
+        const d = new Date(String(iso).replace(' ', 'T'));
+
+        return d.toLocaleString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+        });
+    } catch {
+        return '';
+    }
+}
+
+function flowosBuildSmartNoteHtml(n) {
+    const id = Number(n.id) || 0;
+    const resolved = Number(n.is_resolved ?? 0);
+    const type = String(n.note_type || 'customer');
+    const esc = (s) =>
+        String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    const note = esc(n.note ?? '');
+    const emp = esc(n.emp_name ?? '—');
+    const at = flowosFormatSmartNoteAt(n.created_at);
+    const resolveBtn = resolved
+        ? '<span class="jn-resolved-badge ml-auto text-[10px] font-bold text-emerald-400">✓ Resolved</span>'
+        : '<button type="button" class="jn-resolve-btn ml-auto rounded-md border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-500">Resolve</button>';
+
+    return `<div class="bg-[var(--surface2)] px-4 py-3 ${resolved ? 'opacity-70' : ''}" data-note-id="${id}" data-resolved="${resolved}"><div class="flex items-start gap-2"><span>${flowosSmartNoteEmoji(type)}</span><span class="text-[10px] font-bold uppercase text-[var(--muted)]">${esc(type)}</span>${resolveBtn}</div><p class="mt-2 whitespace-pre-wrap text-[13px] text-[var(--text)]">${note}</p><p class="mt-2 text-[11px] text-[var(--muted)]">${emp} · ${esc(at)}</p></div>`;
+}
+
 Alpine.data('jobEditSheet', (raw) => {
     const c = raw && typeof raw === 'object' ? raw : {};
 
@@ -621,9 +667,9 @@ Alpine.data('jobEditSheet', (raw) => {
                 const payload = data.success ? (data.data || {}) : {};
                 if (data.success) {
                     const list = this.$refs.notesList;
-                    if (list && typeof payload.note_html === 'string' && payload.note_html) {
+                    if (list && payload.note && typeof payload.note === 'object') {
                         list.querySelector('[data-empty-notes]')?.remove();
-                        list.insertAdjacentHTML('afterbegin', payload.note_html);
+                        list.insertAdjacentHTML('afterbegin', flowosBuildSmartNoteHtml(payload.note));
                     }
                     this.smartNoteText = '';
                 } else {

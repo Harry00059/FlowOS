@@ -12,12 +12,12 @@ use App\Models\Employee;
 use App\Services\EmployeeJobEditService;
 use App\Services\JobCreationService;
 use App\Services\JobService;
-use App\Support\EmployeeSidebarNav;
+use App\Support\InertiaProps;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Illuminate\Support\Facades\Session;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -41,7 +41,7 @@ class JobsController extends Controller
         return redirect()->to($to);
     }
 
-    public function create(Request $request): View|RedirectResponse
+    public function create(Request $request): InertiaResponse|RedirectResponse
     {
         return $this->jobService->employeeCreatePage($request);
     }
@@ -56,10 +56,9 @@ class JobsController extends Controller
         return Inertia::render('Employee/Jobs/Index', $this->jobService->employeeIndexPayload($request));
     }
 
-    public function edit(int $job, EmployeeJobEditService $editor): View
+    public function edit(int $job, EmployeeJobEditService $editor): InertiaResponse
     {
         $empId = (int) auth()->id();
-        $adminNav = EmployeeSidebarNav::items('jobs');
 
         $jobRow = $editor->loadEditableJob($job, $empId);
         if ($jobRow === null) {
@@ -73,18 +72,21 @@ class JobsController extends Controller
             route('employee.jobs.smart-notes.resolve', ['job' => $job, 'note' => $resolveStub])
         );
 
-        return view('employee.jobs.edit', [
-            'adminNav' => $adminNav,
+        return Inertia::render('Employee/Jobs/Edit', InertiaProps::encode([
             'job' => $jobRow,
             'timeline' => $editor->loadTimeline($job),
             'photos' => $editor->loadJobFiles($job),
             'jobNotes' => $editor->loadSmartNotes($job),
             'allowedStatuses' => sst_job_allowed_statuses(),
-            'mobileNavActive' => 'jobs',
             'smartNoteAiUrl' => route('employee.ai.smart-note'),
             'smartNoteStoreUrl' => route('employee.jobs.smart-notes.store', $job),
             'resolveSmartNoteUrlTpl' => $resolveTpl,
-        ]);
+            'jobUpdateUrl' => route('employee.jobs.update', $job),
+            'jobShowUrl' => route('employee.jobs.show', $job),
+            'employeeDashboardUrl' => route('employee.dashboard'),
+            'employeeJobsIndexUrl' => route('employee.jobs.index'),
+            'formOld' => Session::getOldInput(),
+        ]));
     }
 
     public function update(Request $request, int $job, EmployeeJobEditService $editor): RedirectResponse
@@ -135,11 +137,8 @@ class JobsController extends Controller
             return ApiResponse::error('Could not save note.', 422);
         }
 
-        $noteHtml = view('employee.jobs.partials.smart-note-item', ['jn' => $row])->render();
-
         return ApiResponse::success([
             'note_id' => (int) $row->id,
-            'note_html' => $noteHtml,
             'note' => [
                 'id' => (int) $row->id,
                 'note' => (string) ($row->note ?? ''),

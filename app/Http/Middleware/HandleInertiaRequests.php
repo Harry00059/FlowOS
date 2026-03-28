@@ -23,6 +23,10 @@ class HandleInertiaRequests extends Middleware
 
         return array_merge(parent::share($request), [
             'shellNav' => InertiaShellNav::forRequest($request),
+            'shellNavAi' => InertiaShellNav::aiItemsForRequest($request),
+            'mobileNavItems' => $user
+                ? RoleLayout::mobileNavItems($role, InertiaShellNav::mobileNavActiveKey($request))
+                : [],
             'csrf_token' => csrf_token(),
             'auth' => [
                 'user' => $user ? [
@@ -34,6 +38,10 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
+                'status' => $request->session()->get('status'),
+                'forgot_password_success' => $request->session()->get('forgot_password_success'),
+                'crm_flash' => $request->session()->get('crm_flash'),
+                'new_customer_id' => $request->session()->get('new_customer_id'),
             ],
             'flowos' => [
                 'role' => $role,
@@ -43,6 +51,24 @@ class HandleInertiaRequests extends Middleware
                 'logoutUrl' => route('logout'),
                 'homeUrl' => $user ? RoleLayout::homeDashboardUrl($role) : url('/'),
                 'brandTitle' => 'SST Ventures OS',
+                /** Sidebar quick actions (PrimeVue-style dock). */
+                'accountUrl' => $user ? route('account.password.edit') : null,
+                /** Sidebar Chat quick action: jobs for admin/employee, home hub for accountant/HR. */
+                'jobsIndexUrl' => $user ? match ($role) {
+                    'admin' => route('admin.jobs.index'),
+                    'employee' => route('employee.jobs.index'),
+                    'accountant' => route('accountant.dashboard'),
+                    'hr' => route('hr.dashboard'),
+                    default => null,
+                } : null,
+                /** Top bar “Today” / hub jump — not duplicated in sidebar dock. */
+                'topBarTodayUrl' => $user ? match ($role) {
+                    'admin' => route('admin.approve-day'),
+                    'employee' => route('employee.dashboard'),
+                    'accountant' => route('accountant.dashboard'),
+                    'hr' => route('hr.dashboard'),
+                    default => null,
+                } : null,
             ],
         ]);
     }

@@ -58,7 +58,10 @@ Route::get('/', function () {
         return redirect()->to(AuthController::dashboardPathForRole(auth()->user()->role));
     }
 
-    return view('welcome');
+    return Inertia::render('Welcome', [
+        'loginUrl' => route('login'),
+        'forgotPasswordUrl' => route('password.request'),
+    ]);
 })->name('home');
 
 Route::get('/login', LoginPageController::class)->name('login');

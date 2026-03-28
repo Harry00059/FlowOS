@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full font-sans antialiased">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +12,7 @@
     @vite(['resources/css/app.css', 'resources/js/inertia-app.js'])
     @inertiaHead
 </head>
-<body class="app-shell min-h-dvh antialiased text-gray-200" data-sidebar="expanded" data-density="default" data-mobile-sidebar="closed">
+<body class="app-shell flex min-h-dvh flex-col bg-[var(--bg)] font-sans antialiased text-[var(--text)]" data-sidebar="expanded" data-density="default" data-mobile-sidebar="closed">
 @inertia
 </body>
 </html>

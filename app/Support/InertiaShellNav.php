@@ -8,9 +8,26 @@ use Illuminate\Http\Request;
 
 /**
  * Default sidebar rail for Inertia pages (Phase 2). Page-specific props named `shellNav` override this merge.
+ *
+ * `shellNavAi` — FlowOS AI section (below primary nav); empty until features are wired.
  */
 final class InertiaShellNav
 {
+    /**
+     * Future FlowOS AI links (same shape as {@see self::forRequest()} items).
+     *
+     * @return list<array{href: string, label: string, active: bool, icon: string}>
+     */
+    public static function aiItemsForRequest(Request $request): array
+    {
+        $user = $request->user();
+        if ($user === null) {
+            return [];
+        }
+
+        return [];
+    }
+
     /**
      * @return list<array{href: string, label: string, active: bool, icon: string}>
      */
@@ -71,6 +88,9 @@ final class InertiaShellNav
             $routeName === 'employee.customers.index' => 'customers-directory',
             str_starts_with((string) $routeName, 'employee.customers.create')
                 || str_starts_with((string) $routeName, 'employee.customers.edit') => 'customers',
+            str_starts_with((string) $routeName, 'crm.customers.') => 'customers-directory',
+            str_starts_with((string) $routeName, 'cctv-quotations.') => 'dashboard',
+            str_starts_with((string) $routeName, 'account.password') => 'dashboard',
             default => null,
         };
     }
@@ -101,5 +121,50 @@ final class InertiaShellNav
             str_starts_with((string) $routeName, 'account.password') => 'password',
             default => null,
         };
+    }
+
+    /**
+     * Active key for {@see RoleLayout::mobileNavItems()} (must match `roles.*.mobile_nav[].key`).
+     */
+    public static function mobileNavActiveKey(Request $request): string
+    {
+        $user = $request->user();
+        if ($user === null) {
+            return '';
+        }
+
+        $role = isset($user->role) ? (string) $user->role : 'employee';
+        $role = in_array($role, ['admin', 'employee', 'accountant', 'hr'], true) ? $role : 'employee';
+        $routeName = $request->route()?->getName();
+        $sidebar = match ($role) {
+            'admin' => self::adminActive($routeName),
+            'employee' => self::employeeActive($routeName),
+            'accountant' => self::accountantActive($routeName),
+            'hr' => self::hrActive($routeName),
+            default => null,
+        };
+
+        return self::mapSidebarKeyToMobileNavKey($role, $sidebar);
+    }
+
+    /**
+     * Sidebar rail keys do not always match mobile_nav keys (e.g. employee customer forms).
+     *
+     * @param  string|null  $sidebar  Key from {@see adminActive()} / {@see employeeActive()}, etc.
+     */
+    private static function mapSidebarKeyToMobileNavKey(string $role, ?string $sidebar): string
+    {
+        if ($sidebar === null || $sidebar === '') {
+            return '';
+        }
+
+        /** @var array<string, array<string, string>> */
+        $map = [
+            'employee' => [
+                'customers' => 'customers-directory',
+            ],
+        ];
+
+        return $map[$role][$sidebar] ?? $sidebar;
     }
 }

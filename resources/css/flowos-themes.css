@@ -5,6 +5,31 @@
  * Dark:  #D6D6D6, #FFEE32, #FFD100, #202020, #333533
  */
 
+/* Density + geometry (mirrors public/assets/css/theme.css — required for Inertia/Vite; that file is not linked on app.blade) */
+:root {
+  --space-xs: 6px;
+  --space-sm: 10px;
+  --space-md: 14px;
+  --space-lg: 20px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --control-h: 40px;
+  --row-height-comfort: 48px;
+  --row-height-compact: 38px;
+}
+
+body[data-density='compact'] {
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 10px;
+  --space-lg: 14px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --control-h: 34px;
+  --row-height-comfort: 40px;
+  --row-height-compact: 34px;
+}
+
 /* ═══ LIGHT THEME (default) ═══ */
 :root,
 [data-theme='light'] {
@@ -28,7 +53,6 @@
   --green: #059669;
   --amber: #d97706;
   --radius: 16px;
-  /* --radius-sm, --radius-md, shell spacing: public/assets/css/theme.css + data-density */
   --radius-lg: 16px;
   --radius-xl: 20px;
   /* Alias for design-system tokens (sidebar cards, inputs) */

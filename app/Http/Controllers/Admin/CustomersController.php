@@ -3,18 +3,18 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSidebarNav;
+use App\Support\CustomerDirectory;
+use App\Support\InertiaProps;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class CustomersController extends Controller
 {
-    public function show(int $customer): View
+    public function show(int $customer): InertiaResponse
     {
-        $adminNav = AdminSidebarNav::items('customers');
-
         if (! Schema::hasTable('customers')) {
             abort(404);
         }
@@ -36,15 +36,22 @@ class CustomersController extends Controller
         $jobSummary = $this->jobSummaryForCustomer($customer);
         $invoiceSummary = $this->invoiceSummaryForCustomer($customer);
         $divisionCode = $this->divisionShortCodeForCustomer($row);
+        $divPresentation = CustomerDirectory::divisionPresentation();
+        $divisionChipClass = $divisionCode !== '' && isset($divPresentation[$divisionCode])
+            ? $divPresentation[$divisionCode]['chip']
+            : 'border-[var(--border)] bg-[var(--surface2)] text-[var(--muted)]';
 
-        return view('admin.customers.show', [
-            'adminNav' => $adminNav,
+        return Inertia::render('Admin/Customers/Show', InertiaProps::encode([
             'customer' => $row,
             'recentJobs' => $recentJobs,
             'jobSummary' => $jobSummary,
             'invoiceSummary' => $invoiceSummary,
             'divisionCode' => $divisionCode,
-        ]);
+            'divisionChipClass' => $divisionChipClass,
+            'crmUrl' => route('crm.customers.show', $customer),
+            'invoicesUrl' => route('invoices.index', ['customer_id' => $customer]),
+            'jobsFilterUrl' => route('admin.jobs.index', ['q' => $row->name ?? '']),
+        ]));
     }
 
     /**

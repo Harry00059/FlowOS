@@ -2,6 +2,11 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 
+const props = defineProps({
+    /** When false, only ⌘K / sidebar Search opens the palette (no duplicate in top bar). */
+    showTrigger: { type: Boolean, default: true },
+});
+
 const page = usePage();
 const open = ref(false);
 const query = ref('');
@@ -102,15 +107,33 @@ watch(query, () => {
     debounce = setTimeout(fetchSuggestions, 200);
 });
 
+function openFromSidebar() {
+    if (!canUse.value) {
+        return;
+    }
+    open.value = true;
+    query.value = '';
+    fetchSuggestions();
+}
+
+function onOpenCommandPaletteEvent() {
+    openFromSidebar();
+}
+
 onMounted(() => {
     document.addEventListener('keydown', onKeydown);
+    window.addEventListener('flowos:open-command-palette', onOpenCommandPaletteEvent);
 });
-onUnmounted(() => document.removeEventListener('keydown', onKeydown));
+onUnmounted(() => {
+    document.removeEventListener('keydown', onKeydown);
+    window.removeEventListener('flowos:open-command-palette', onOpenCommandPaletteEvent);
+});
 </script>
 
 <template>
     <div v-if="canUse">
         <button
+            v-if="showTrigger"
             type="button"
             class="flowos-lift flowos-press hidden items-center gap-2 rounded-xl border border-[var(--border)] bg-white/[0.04] px-3 py-1.5 text-[11px] text-[var(--muted)] md:inline-flex"
             @click="

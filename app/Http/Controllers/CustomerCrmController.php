@@ -9,8 +9,8 @@ use App\Http\Requests\CustomerCrmContactLogRequest;
 use App\Services\CustomerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\Response;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class CustomerCrmController extends Controller
 {
@@ -18,7 +18,7 @@ class CustomerCrmController extends Controller
         private readonly CustomerService $customerService,
     ) {}
 
-    public function show(Request $request, int $customer): View|RedirectResponse
+    public function show(Request $request, int $customer): Response|RedirectResponse
     {
         return $this->customerService->showCrm($request, $customer);
     }
@@ -28,7 +28,7 @@ class CustomerCrmController extends Controller
         return $this->customerService->handleCrmAction($request, $customer, $request->validated());
     }
 
-    public function contactLog(CustomerCrmContactLogRequest $request, int $customer): Response
+    public function contactLog(CustomerCrmContactLogRequest $request, int $customer): SymfonyResponse
     {
         return $this->customerService->contactLog($request, $customer, $request->validated());
     }

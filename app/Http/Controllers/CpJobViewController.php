@@ -7,22 +7,21 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Services\CpJobViewService;
 use App\Services\FlowchatEmbedService;
-use App\Support\AccountantSidebarNav;
-use App\Support\AdminSidebarNav;
 use App\Support\EmployeeDashboard;
-use App\Support\EmployeeSidebarNav;
 use App\Support\FlowchatEmbedPresentation;
+use App\Support\InertiaProps;
 use App\Support\InvoicePdfToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 /**
  * CP (Cards & Printing) job sheet — legacy view_cp.php.
  */
 class CpJobViewController extends Controller
 {
-    public function show(Request $request, int $job, CpJobViewService $cp): View|RedirectResponse
+    public function show(Request $request, int $job, CpJobViewService $cp): InertiaResponse|RedirectResponse
     {
         /** @var Employee|null $user */
         $user = $request->user();
@@ -101,19 +100,13 @@ class CpJobViewController extends Controller
     /**
      * @param  object  $jobRow
      */
-    private function renderCpView(Request $request, int $jobId, $jobRow, CpJobViewService $cp): View
+    private function renderCpView(Request $request, int $jobId, $jobRow, CpJobViewService $cp): InertiaResponse
     {
         /** @var Employee $user */
         $user = $request->user();
         $role = strtolower(trim((string) ($user->role ?? '')));
         $empId = (int) $user->id;
         $assigned = isset($jobRow->assigned_to) ? (int) $jobRow->assigned_to : null;
-
-        $adminNav = match ($role) {
-            'admin' => AdminSidebarNav::items('jobs'),
-            'accountant' => AccountantSidebarNav::items('invoices'),
-            default => EmployeeSidebarNav::items('jobs'),
-        };
 
         $breadcrumbRoot = match ($role) {
             'admin' => route('admin.dashboard'),
@@ -181,14 +174,15 @@ class CpJobViewController extends Controller
             $fcUnread = app(FlowchatEmbedService::class)->unreadCountForEmployee($fcThreadId, (int) $user->id);
         }
 
-        return view('employee.jobs.cp-show', [
-            'adminNav' => $adminNav,
-            'mobileNavActive' => 'jobs',
+        $crmCustomerUrl = $customerId > 0 ? route('crm.customers.show', $customerId) : '';
+
+        return Inertia::render('Employee/Jobs/CpShow', InertiaProps::encode([
             'breadcrumbRootUrl' => $breadcrumbRoot,
             'breadcrumbRootLabel' => $breadcrumbRootLabel,
             'jobsIndexUrl' => $jobsIndexUrl,
             'job' => $jobRow,
             'jobId' => $jobId,
+            'cpStoreUrl' => route('employee.jobs.cp.store', $jobId),
             'proofRows' => $split['proofs'],
             'timelineRows' => $split['timeline'],
             'printQuot' => $printQuot,
@@ -221,9 +215,9 @@ class CpJobViewController extends Controller
             'role' => $role,
             'cpInvoiceCreateUrl' => route('invoices.cp.create', ['job_id' => $jobId]),
             'employeeEditUrl' => route('employee.jobs.edit', $jobId),
-            'crmCustomerUrl' => $customerId > 0 ? route('crm.customers.show', $customerId) : null,
+            'crmCustomerUrl' => $crmCustomerUrl,
             'newJobUrl' => route('employee.jobs.create'),
             'flowchatEmbedPlaceholder' => FlowchatEmbedPresentation::inputPlaceholder($role),
-        ]);
+        ]));
     }
 }

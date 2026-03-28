@@ -10,6 +10,7 @@ use App\Support\AdminSidebarNav;
 use App\Support\CustomerSearchUrlTemplates;
 use App\Support\CustomerValidation;
 use App\Support\EmployeeSidebarNav;
+use App\Support\InertiaProps;
 use App\Support\WhatsAppNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,8 +18,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 class CustomerService
@@ -149,7 +152,7 @@ class CustomerService
         ];
     }
 
-    public function showCrm(Request $request, int $customer): View|RedirectResponse
+    public function showCrm(Request $request, int $customer): InertiaResponse|RedirectResponse
     {
         if (! Schema::hasTable('customers')) {
             return $this->redirectCustomersHome($request->user()->role);
@@ -162,13 +165,33 @@ class CustomerService
                 ->with('error', 'Customer not found.');
         }
 
-        $shell = $this->shellForRole((string) ($request->user()->role ?? ''));
+        $role = (string) ($request->user()->role ?? '');
+        $shell = $this->shellForRole($role);
+        $shell['shellNav'] = match ($role) {
+            'admin' => AdminSidebarNav::items('customers'),
+            'accountant' => AccountantSidebarNav::items('customers'),
+            default => EmployeeSidebarNav::items('customers-directory'),
+        };
+        unset($shell['adminNav']);
 
-        return view('crm.customers.show', array_merge($shell, [
+        $payload = array_merge($shell, [
             'role' => $request->user()->role,
             'customerId' => $customer,
             'customer' => $row,
-        ], $this->crmAnalyticsAndRelations($customer, $row, (string) ($request->user()->role ?? ''))));
+            'crmActionUrl' => route('crm.customers.action', $customer),
+            'contactLogUrl' => route('crm.customers.contact', $customer),
+        ], $this->crmAnalyticsAndRelations($customer, $row, $role));
+
+        return Inertia::render('Crm/Customers/Show', $this->toInertiaArray($payload));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function toInertiaArray(array $payload): array
+    {
+        return json_decode(json_encode($payload, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -1089,36 +1112,41 @@ class CustomerService
         'AU' => '#D97706',
     ];
 
-    public function employeeDirectoryCreateView(): View
+    public function employeeDirectoryCreateView(): InertiaResponse
     {
-        $adminNav = EmployeeSidebarNav::items('customers');
-
-        $customerSearchCrmUrlTpl = CustomerSearchUrlTemplates::crmCustomerShowTemplate();
-        $customerSearchEditUrlTpl = CustomerSearchUrlTemplates::employeeCustomerEditTemplate();
+        $customerSearchUrl = route('customers.search');
+        $crmUrlTpl = CustomerSearchUrlTemplates::crmCustomerShowTemplate();
+        $editUrlTpl = CustomerSearchUrlTemplates::employeeCustomerEditTemplate();
 
         if (! Schema::hasTable('customers')) {
-            return view('employee.customers.create', [
-                'adminNav' => $adminNav,
-                'divisions' => collect(),
+            return Inertia::render('Employee/Customers/Create', InertiaProps::encode([
                 'hasCustomersTable' => false,
-                'breadcrumbRootUrl' => route('employee.dashboard'),
-                'breadcrumbRootLabel' => 'Workspace',
-                'customerSearchCrmUrlTpl' => $customerSearchCrmUrlTpl,
-                'customerSearchEditUrlTpl' => $customerSearchEditUrlTpl,
-            ]);
+                'divisions' => [],
+                'customerSearchUrl' => $customerSearchUrl,
+                'crmUrlTpl' => $crmUrlTpl,
+                'editUrlTpl' => $editUrlTpl,
+                'employeeDashboardUrl' => route('employee.dashboard'),
+                'employeeCustomersIndexUrl' => route('employee.customers.index'),
+                'employeeCustomersCreateUrl' => route('employee.customers.create'),
+                'storeUrl' => route('employee.customers.store'),
+                'formOld' => Session::getOldInput(),
+            ]));
         }
 
         $divisions = $this->employeeActiveDivisions();
 
-        return view('employee.customers.create', [
-            'adminNav' => $adminNav,
-            'divisions' => $divisions,
+        return Inertia::render('Employee/Customers/Create', InertiaProps::encode([
             'hasCustomersTable' => true,
-            'breadcrumbRootUrl' => route('employee.dashboard'),
-            'breadcrumbRootLabel' => 'Workspace',
-            'customerSearchCrmUrlTpl' => $customerSearchCrmUrlTpl,
-            'customerSearchEditUrlTpl' => $customerSearchEditUrlTpl,
-        ]);
+            'divisions' => $divisions,
+            'customerSearchUrl' => $customerSearchUrl,
+            'crmUrlTpl' => $crmUrlTpl,
+            'editUrlTpl' => $editUrlTpl,
+            'employeeDashboardUrl' => route('employee.dashboard'),
+            'employeeCustomersIndexUrl' => route('employee.customers.index'),
+            'employeeCustomersCreateUrl' => route('employee.customers.create'),
+            'storeUrl' => route('employee.customers.store'),
+            'formOld' => Session::getOldInput(),
+        ]));
     }
 
     /**
@@ -1163,10 +1191,8 @@ class CustomerService
             ->with('new_customer_id', $newId);
     }
 
-    public function employeeDirectoryEditView(int $customer): View|RedirectResponse
+    public function employeeDirectoryEditView(int $customer): InertiaResponse|RedirectResponse
     {
-        $adminNav = EmployeeSidebarNav::items('customers');
-
         if (! Schema::hasTable('customers')) {
             return redirect()
                 ->route('employee.customers.create')
@@ -1184,14 +1210,16 @@ class CustomerService
         $divisions = $this->employeeActiveDivisions();
         $avatarColor = $this->employeeDivisionAccentHex($row, $divisions);
 
-        return view('employee.customers.edit', [
-            'adminNav' => $adminNav,
+        return Inertia::render('Employee/Customers/Edit', InertiaProps::encode([
             'customer' => $row,
             'divisions' => $divisions,
             'avatarColor' => $avatarColor,
-            'breadcrumbRootUrl' => route('employee.dashboard'),
-            'breadcrumbRootLabel' => 'Workspace',
-        ]);
+            'employeeDashboardUrl' => route('employee.dashboard'),
+            'employeeCustomersCreateUrl' => route('employee.customers.create'),
+            'crmUrl' => route('crm.customers.show', $customer),
+            'updateUrl' => route('employee.customers.update', $customer),
+            'formOld' => Session::getOldInput(),
+        ]));
     }
 
     /**

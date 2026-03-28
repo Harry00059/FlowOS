@@ -3,31 +3,37 @@ import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 const props = defineProps({
+    /** Primary shell links (Dashboard, Settings, …). */
     items: { type: Array, default: () => [] },
+    /** Future FlowOS AI links — empty until wired. */
+    aiItems: { type: Array, default: () => [] },
 });
 
+/** PrimeIcons class pairs (same pattern as PrimeVue showcase: `<i class="pi pi-…">`). */
 const iconMap = {
-    dashboard: '◉',
-    jobs: '⚙',
-    invoices: '🧾',
-    expenses: '◇',
-    customers: '👤',
-    employees: '👥',
-    reports: '📊',
-    settings: '⚙',
-    approve: '✓',
-    checklist: '☰',
-    key: '🔑',
-    home: '⌂',
-    grid: '▦',
-    bills: '🧾',
-    spend: '₹',
-    people: '◎',
-    logout: '⎋',
+    dashboard: 'pi pi-th-large',
+    jobs: 'pi pi-briefcase',
+    invoices: 'pi pi-receipt',
+    expenses: 'pi pi-wallet',
+    customers: 'pi pi-users',
+    employees: 'pi pi-id-card',
+    reports: 'pi pi-chart-bar',
+    settings: 'pi pi-cog',
+    approve: 'pi pi-check-circle',
+    checklist: 'pi pi-list-check',
+    key: 'pi pi-key',
+    home: 'pi pi-home',
+    grid: 'pi pi-th-large',
+    bills: 'pi pi-file',
+    spend: 'pi pi-credit-card',
+    people: 'pi pi-users',
+    logout: 'pi pi-sign-out',
 };
 
-function iconFor(key) {
-    return iconMap[key] || '·';
+function iconClass(key) {
+    const k = typeof key === 'string' ? key : '';
+
+    return iconMap[k] || 'pi pi-circle';
 }
 
 function isActive(href) {
@@ -41,25 +47,58 @@ function isActive(href) {
 }
 
 const rows = computed(() => props.items.filter((i) => i.href));
+
+const aiRows = computed(() => props.aiItems.filter((i) => i.href));
 </script>
 
 <template>
-    <nav class="flex flex-col gap-0.5 px-3 py-2" aria-label="Main">
-        <Link
-            v-for="(item, idx) in rows"
-            :key="idx"
-            :href="item.href"
-            class="flowos-press flex items-center gap-3 rounded-[10px] border-l-[3px] border-transparent py-2.5 pl-[10px] pr-3 text-[13px] font-medium leading-snug text-[var(--sidebar-text)] transition-colors duration-200 ease-out hover:bg-[var(--sidebar-hover)]"
-            :class="
-                isActive(item.href) || item.active
-                    ? 'nav-glow-active glass-edge border-l-[var(--accent)] bg-white/[0.08]'
-                    : 'opacity-95'
-            "
+    <!-- PrimeVue showcase pattern: layout-menu + menu-icon + pi pi-* -->
+    <nav class="flowos-layout-menu-nav h-full min-h-0" aria-label="Main">
+        <span class="menu-child-category flowos-menu-child-category">Navigate</span>
+        <ol class="layout-menu">
+            <li v-for="(item, idx) in rows" :key="idx">
+                <Link
+                    :href="item.href"
+                    :title="item.label"
+                    :aria-current="isActive(item.href) || item.active ? 'page' : undefined"
+                    class="nav-rail-link layout-menu-link"
+                    :class="{ 'nav-rail-link--active router-link-active': isActive(item.href) || item.active }"
+                    :style="{ '--nav-stagger': idx }"
+                >
+                    <span class="menu-icon nav-rail-icon" aria-hidden="true">
+                        <i :class="iconClass(item.icon)" />
+                    </span>
+                    <span class="shell-sidebar-label nav-rail-label">{{ item.label }}</span>
+                </Link>
+            </li>
+        </ol>
+
+        <div
+            class="flowos-nav-ai-block"
+            :class="{ 'flowos-nav-ai-block--empty': aiRows.length === 0 }"
         >
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-white/[0.06] text-base">
-                {{ iconFor(item.icon) }}
+            <div class="flowos-nav-section-rule" role="presentation" aria-hidden="true" />
+
+            <span class="menu-child-category flowos-menu-child-category flowos-sidebar-ai-head">
+                <span class="flowos-sidebar-ai-head__brand">FlowOS</span><span class="flowos-sidebar-ai-head__accent"> AI</span>
             </span>
-            <span class="truncate">{{ item.label }}</span>
-        </Link>
+            <ol class="layout-menu layout-menu--flowos-ai" aria-label="FlowOS AI">
+                <li v-for="(item, idx) in aiRows" :key="'ai-' + idx">
+                    <Link
+                        :href="item.href"
+                        :title="item.label"
+                        :aria-current="isActive(item.href) || item.active ? 'page' : undefined"
+                        class="nav-rail-link layout-menu-link"
+                        :class="{ 'nav-rail-link--active router-link-active': isActive(item.href) || item.active }"
+                        :style="{ '--nav-stagger': idx }"
+                    >
+                        <span class="menu-icon nav-rail-icon" aria-hidden="true">
+                            <i :class="iconClass(item.icon)" />
+                        </span>
+                        <span class="shell-sidebar-label nav-rail-label">{{ item.label }}</span>
+                    </Link>
+                </li>
+            </ol>
+        </div>
     </nav>
 </template>

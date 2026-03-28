@@ -7,24 +7,23 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Services\FlowchatEmbedService;
 use App\Services\GeneralJobViewService;
-use App\Support\AccountantSidebarNav;
-use App\Support\AdminSidebarNav;
 use App\Support\EmployeeDashboard;
-use App\Support\EmployeeSidebarNav;
 use App\Support\FlowchatEmbedPresentation;
+use App\Support\InertiaProps;
 use App\Support\InvoicePdfToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 /**
  * Non-CP job sheet (legacy jobs/view.php).
  */
 class JobViewController extends Controller
 {
-    public function show(Request $request, int $job, GeneralJobViewService $svc): View|RedirectResponse
+    public function show(Request $request, int $job, GeneralJobViewService $svc): InertiaResponse|RedirectResponse
     {
         /** @var Employee|null $user */
         $user = $request->user();
@@ -145,19 +144,13 @@ class JobViewController extends Controller
     /**
      * @param  object  $jobRow
      */
-    private function renderGeneralView(Request $request, int $jobId, $jobRow, GeneralJobViewService $svc): View
+    private function renderGeneralView(Request $request, int $jobId, $jobRow, GeneralJobViewService $svc): InertiaResponse
     {
         /** @var Employee $user */
         $user = $request->user();
         $role = strtolower(trim((string) ($user->role ?? '')));
         $empId = (int) $user->id;
         $assigned = isset($jobRow->assigned_to) ? (int) $jobRow->assigned_to : null;
-
-        $adminNav = match ($role) {
-            'admin' => AdminSidebarNav::items('jobs'),
-            'accountant' => AccountantSidebarNav::items('invoices'),
-            default => EmployeeSidebarNav::items('jobs'),
-        };
 
         $breadcrumbRoot = match ($role) {
             'admin' => route('admin.dashboard'),
@@ -306,9 +299,9 @@ class JobViewController extends Controller
         }
         $aiFinalSummaryUrl = route('employee.jobs.ai-final-summary', $jobId);
 
-        return view('employee.jobs.show', [
-            'adminNav' => $adminNav,
-            'mobileNavActive' => 'jobs',
+        $crmCustomerUrl = $customerId > 0 ? route('crm.customers.show', $customerId) : '';
+
+        return Inertia::render('Employee/Jobs/Show', InertiaProps::encode([
             'breadcrumbRootUrl' => $breadcrumbRoot,
             'breadcrumbRootLabel' => $breadcrumbRootLabel,
             'jobsIndexUrl' => $jobsIndexUrl,
@@ -344,7 +337,8 @@ class JobViewController extends Controller
             'isNew' => $request->boolean('new'),
             'role' => $role,
             'employeeEditUrl' => route('employee.jobs.edit', $jobId),
-            'crmCustomerUrl' => $customerId > 0 ? route('crm.customers.show', $customerId) : null,
+            'crmCustomerUrl' => $crmCustomerUrl,
+            'crmCustomerShowUrl' => $crmCustomerUrl,
             'newJobUrl' => route('employee.jobs.create'),
             'viewStoreUrl' => route('employee.jobs.view.store', $jobId),
             'etaOverdue' => $etaOverdue,
@@ -377,6 +371,6 @@ class JobViewController extends Controller
             'pri' => $priLower,
             'canRecordPay' => $canRecordPay,
             'flowchatEmbedPlaceholder' => FlowchatEmbedPresentation::inputPlaceholder($role),
-        ]);
+        ]));
     }
 }

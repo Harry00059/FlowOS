@@ -10,7 +10,7 @@ use App\Http\Requests\UpdateEmployeeCustomerRequest;
 use App\Services\CustomerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Response as InertiaResponse;
 
 class CustomersController extends Controller
 {
@@ -42,7 +42,7 @@ class CustomersController extends Controller
         return $this->customerService->employeeDirectoryStore($request, $request->validated());
     }
 
-    public function edit(int $customer): View|RedirectResponse
+    public function edit(int $customer): InertiaResponse|RedirectResponse
     {
         return $this->customerService->employeeDirectoryEditView($customer);
     }

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Employee;
 
 use App\Http\Controllers\Controller;
-use App\Support\EmployeeSidebarNav;
+use App\Support\InertiaProps;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,8 +11,10 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class ExpensesController extends Controller
 {
@@ -21,9 +23,8 @@ class ExpensesController extends Controller
     /** @var list<string> */
     private const EXPENSE_TYPES = ['Travel/Petrol', 'Food/Tea', 'Purchase/Parts', 'Other'];
 
-    public function index(Request $request): View
+    public function index(Request $request): InertiaResponse
     {
-        $adminNav = EmployeeSidebarNav::items('expenses');
         $empId = (int) auth()->id();
 
         $canCctv = ! empty(session('can_cctv'));
@@ -44,16 +45,22 @@ class ExpensesController extends Controller
         $monthLabel = Carbon::createFromDate((int) $year, (int) $monthNum, 1)->translatedFormat('F Y');
 
         if (! Schema::hasTable('employee_expenses')) {
-            return view('employee.expenses.index', [
-                'adminNav' => $adminNav,
+            return Inertia::render('Employee/Expenses/Index', InertiaProps::encode([
                 'hasTable' => false,
                 'filterMonth' => $filterMonth,
                 'filterType' => $filterType,
                 'monthLabel' => $monthLabel,
                 'stats' => $this->emptyStats(),
-                'paginator' => $this->emptyPaginator($request, $page),
-                'expenses' => collect(),
-                'myJobs' => collect(),
+                'pagination' => [
+                    'current_page' => 1,
+                    'last_page' => 1,
+                    'per_page' => self::PER_PAGE,
+                    'total' => 0,
+                    'prev_url' => null,
+                    'next_url' => null,
+                ],
+                'expenses' => [],
+                'myJobs' => [],
                 'expenseTypeMeta' => $this->typeMeta(),
                 'hasMultipleCreate' => $hasMultipleCreate,
                 'canQuickBill' => $canQuickBill,
@@ -61,8 +68,12 @@ class ExpensesController extends Controller
                 'canWedding' => $canWedding,
                 'canOtherPrinting' => $canOtherPrinting,
                 'canNormalInvoice' => $canNormalInvoice,
-                'mobileNavActive' => 'expenses',
-            ]);
+                'expensesStoreUrl' => route('employee.expenses.store'),
+                'expensesIndexUrl' => route('employee.expenses.index'),
+                'invoicesQuickBillUrl' => route('invoices.quick-bill'),
+                'cctvCreateUrl' => route('cctv-quotations.create'),
+                'formOld' => Session::getOldInput(),
+            ]));
         }
 
         $stats = $this->loadStats($empId, $year, $monthNum);
@@ -106,14 +117,20 @@ class ExpensesController extends Controller
 
         $myJobs = $this->loadMyOpenJobs($empId);
 
-        return view('employee.expenses.index', [
-            'adminNav' => $adminNav,
+        return Inertia::render('Employee/Expenses/Index', InertiaProps::encode([
             'hasTable' => true,
             'filterMonth' => $filterMonth,
             'filterType' => $filterType,
             'monthLabel' => $monthLabel,
             'stats' => $stats,
-            'paginator' => $paginator,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'prev_url' => $paginator->previousPageUrl(),
+                'next_url' => $paginator->nextPageUrl(),
+            ],
             'expenses' => $expenses,
             'myJobs' => $myJobs,
             'expenseTypeMeta' => $this->typeMeta(),
@@ -123,8 +140,12 @@ class ExpensesController extends Controller
             'canWedding' => $canWedding,
             'canOtherPrinting' => $canOtherPrinting,
             'canNormalInvoice' => $canNormalInvoice,
-            'mobileNavActive' => 'expenses',
-        ]);
+            'expensesStoreUrl' => route('employee.expenses.store'),
+            'expensesIndexUrl' => route('employee.expenses.index'),
+            'invoicesQuickBillUrl' => route('invoices.quick-bill'),
+            'cctvCreateUrl' => route('cctv-quotations.create'),
+            'formOld' => Session::getOldInput(),
+        ]));
     }
 
     public function store(Request $request): RedirectResponse
@@ -326,21 +347,6 @@ class ExpensesController extends Controller
                 'amountClass' => 'text-slate-300',
             ],
         ];
-    }
-
-    private function emptyPaginator(Request $request, int $page): LengthAwarePaginator
-    {
-        return new LengthAwarePaginator(
-            collect(),
-            0,
-            self::PER_PAGE,
-            max(1, $page),
-            [
-                'path' => $request->url(),
-                'pageName' => 'page',
-                'query' => $request->query(),
-            ]
-        );
     }
 
     private function logActivity(

@@ -1,9 +1,12 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import AdminShellSidebar from '../Components/AdminShellSidebar.vue';
+import AppShellTopBarActions from '../Components/AppShellTopBarActions.vue';
 import CommandPalette from '../Components/CommandPalette.vue';
+import MobileBottomNav from '../Components/MobileBottomNav.vue';
 import MobileNavDrawer from '../Components/MobileNavDrawer.vue';
-import NavRail from '../Components/NavRail.vue';
+import { useAdminShellSidebar } from '../composables/useAdminShellSidebar';
 import { bindShortcutRoot, shortcutHelpList } from '../lib/shortcuts';
 
 const page = usePage();
@@ -15,8 +18,20 @@ const props = defineProps({
 });
 
 const shellNav = computed(() => page.props.shellNav ?? []);
+const mobileNavItems = computed(() => page.props.mobileNavItems ?? []);
 const flowos = computed(() => page.props.flowos ?? {});
-const user = computed(() => page.props.auth?.user);
+
+const { syncSidebarRefFromBody, applySidebarModeFromServer, initSidebarFromLocalStorage } = useAdminShellSidebar();
+
+const greetingFirstName = computed(() => {
+    const raw = page.props.auth?.user?.name;
+    if (!raw || typeof raw !== 'string') {
+        return 'there';
+    }
+    const first = raw.trim().split(/\s+/)[0];
+
+    return first || 'there';
+});
 
 const mobileOpen = ref(false);
 const shortcutsOpen = ref(false);
@@ -94,26 +109,43 @@ async function hydratePrefs() {
             reduceGlass.value = true;
             document.documentElement.setAttribute('data-chrome', 'solid');
         }
-        if (data.sidebar_mode === 'rail') {
-            document.body.setAttribute('data-sidebar', 'rail');
+        if (data.sidebar_mode === 'rail' || data.sidebar_mode === 'expanded') {
+            applySidebarModeFromServer(data.sidebar_mode);
         }
     } catch {
         //
     }
 }
 
+function syncMobileNavBodyClass() {
+    if (mobileNavItems.value.length > 0) {
+        document.body.classList.add('has-mobile-nav');
+    } else {
+        document.body.classList.remove('has-mobile-nav');
+    }
+}
+
 onMounted(() => {
     initThemeFromLocalStorage();
+    initSidebarFromLocalStorage();
+    syncSidebarRefFromBody();
     bindShortcutRoot();
     hydratePrefs();
+    syncMobileNavBodyClass();
     window.addEventListener('flowos:toggle-shortcuts-help', () => {
         shortcutsOpen.value = !shortcutsOpen.value;
     });
 });
+
+watch(mobileNavItems, () => syncMobileNavBodyClass(), { deep: true });
+
+onUnmounted(() => {
+    document.body.classList.remove('has-mobile-nav');
+});
 </script>
 
 <template>
-    <div class="relative min-h-dvh bg-[var(--bg)] text-[var(--text)]" :data-chrome="reduceGlass ? 'solid' : undefined">
+    <div class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg)] text-[var(--text)]" :data-chrome="reduceGlass ? 'solid' : undefined">
         <a
             href="#flowos-main-content"
             class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[200] focus:rounded-xl focus:border focus:border-[var(--border)] focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-sm focus:text-[var(--text)]"
@@ -126,74 +158,44 @@ onMounted(() => {
         </div>
 
         <div class="flowos-inertia-shell">
-            <aside class="inertia-app-sidebar admin-sidebar flex min-h-dvh min-w-0 flex-col border-r border-[var(--sidebar-border)]">
-                <div
-                    class="flowos-inertia-sidebar-surface glass-panel glass-edge flex min-h-0 flex-1 flex-col rounded-none border-0 shadow-none"
-                >
-                    <div class="border-b border-[var(--sidebar-border)] px-5 pb-4 pt-6">
-                        <Link
-                            :href="flowos.homeUrl || '/'"
-                            class="text-sm font-bold tracking-tight text-[var(--sidebar-text)]"
-                        >
-                            {{ flowos.brandTitle || 'FlowOS' }}
-                        </Link>
-                        <p v-if="user" class="mt-1 text-[11px] text-[var(--sidebar-muted)]">{{ user.name }} · {{ user.role }}</p>
-                    </div>
-                    <div class="min-h-0 flex-1 overflow-y-auto">
-                        <NavRail :items="shellNav" />
-                    </div>
-                    <form
-                        v-if="flowos.logoutUrl"
-                        :action="flowos.logoutUrl"
-                        method="post"
-                        class="border-t border-[var(--sidebar-border)] p-4"
-                    >
-                        <input type="hidden" name="_token" :value="page.props.csrf_token" />
-                        <button
-                            type="submit"
-                            class="w-full rounded-[10px] border border-white/10 bg-white/[0.04] py-2.5 text-[12px] text-[var(--sidebar-text)] flowos-press"
-                        >
-                            Sign out
-                        </button>
-                    </form>
-                </div>
-            </aside>
+            <AdminShellSidebar />
 
-            <div class="admin-main relative z-10 flex min-h-dvh min-w-0 flex-col">
+            <div class="admin-main relative z-10 flex h-full min-h-0 min-w-0 flex-col">
                 <header
-                    class="admin-topbar glass-panel glass-edge sticky top-0 z-30 flex min-h-[52px] items-center gap-3 border-b border-[var(--border)] px-4 py-2.5"
+                    class="admin-topbar app-shell-topbar glass-panel glass-edge sticky top-0 z-30 flex items-center gap-2 border-b border-transparent pt-[max(0px,env(safe-area-inset-top,0px))] sm:gap-3"
+                    role="banner"
                 >
-                <button
-                    type="button"
-                    class="rounded-lg border border-[var(--border)] p-2 min-[901px]:hidden"
-                    aria-label="Open menu"
-                    @click="mobileOpen = true"
-                >
-                    ☰
-                </button>
-                <h1 class="flex-1 truncate text-sm font-semibold text-[var(--text)]">{{ title }}</h1>
-                <CommandPalette />
-                <button
-                    type="button"
-                    class="rounded-lg border border-[var(--border)] px-2 py-1 text-[11px] text-[var(--muted)]"
-                    title="Density"
-                    @click="toggleDensity"
-                >
-                    ⇕
-                </button>
-                <button
-                    type="button"
-                    class="rounded-lg border border-[var(--border)] px-2 py-1 text-[11px] text-[var(--muted)]"
-                    @click="toggleTheme"
-                >
-                    ◐
-                </button>
-                <label class="hidden items-center gap-1 text-[10px] text-[var(--muted)] sm:flex" title="Accent">
-                    <input type="range" min="0" max="360" value="210" class="w-20" @input="setAccentHue($event.target.valueAsNumber)" />
-                </label>
+                    <div class="admin-topbar__cluster flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+                        <h1
+                            id="app-shell-page-title"
+                            class="admin-topbar__title-wrap min-w-0 truncate text-sm tracking-tight sm:text-base"
+                        >
+                            <span v-if="props.title" class="sr-only">{{ props.title }}. </span>
+                            <span class="font-medium text-[var(--muted)]">Hello,</span>
+                            <span class="font-semibold text-[var(--text)]"> {{ greetingFirstName }}!</span>
+                        </h1>
+                    </div>
+                    <div class="admin-topbar__cluster admin-topbar__cluster--end min-w-0 shrink-0">
+                        <!-- ⌘K only — Search trigger lives on sidebar dock (no duplicate). -->
+                        <CommandPalette :show-trigger="false" />
+                        <AppShellTopBarActions
+                            :show-mobile-nav-button="mobileNavItems.length > 0"
+                            :mobile-nav-open="mobileOpen"
+                            :toggle-density="toggleDensity"
+                            :toggle-theme="toggleTheme"
+                            :set-accent-hue="setAccentHue"
+                            @open-shortcuts="shortcutsOpen = true"
+                            @open-mobile-nav="mobileOpen = true"
+                        />
+                    </div>
                 </header>
 
-                <main id="flowos-main-content" class="admin-page flowos-page min-h-0 flex-1" tabindex="-1">
+                <main
+                    id="flowos-main-content"
+                    class="admin-page flowos-page min-h-0 flex-1"
+                    tabindex="-1"
+                    aria-labelledby="app-shell-page-title"
+                >
                     <nav
                         v-if="props.breadcrumbs?.length"
                         class="mb-4 flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted)]"
@@ -235,6 +237,8 @@ onMounted(() => {
             :logout-url="flowos.logoutUrl"
             @close="mobileOpen = false"
         />
+
+        <MobileBottomNav :items="mobileNavItems" />
 
         <div
             v-show="shortcutsOpen"

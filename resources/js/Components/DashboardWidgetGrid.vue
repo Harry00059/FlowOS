@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import Sortable from 'sortablejs';
+import { adminWidgetTitles } from '../lib/adminDashboardCopy';
 
 const props = defineProps({
     role: { type: String, default: 'employee' },
@@ -155,6 +156,10 @@ function applyPreset(id) {
 }
 
 function titleFor(type) {
+    if (props.role === 'admin') {
+        return adminWidgetTitles[type] || type;
+    }
+
     return (
         {
             revenue: 'Revenue pulse',
@@ -185,7 +190,7 @@ function titleFor(type) {
 
     <div
         ref="gridEl"
-        class="grid grid-cols-1 gap-4 md:grid-cols-3"
+        class="grid grid-cols-1 gap-4 md:auto-rows-fr md:grid-cols-3"
         data-density-aware
     >
         <div
@@ -196,29 +201,29 @@ function titleFor(type) {
             :class="[colSpan(w.w), { 'nav-glow-active': false }]"
             :style="{ animationDelay: `${Math.min(i, 8) * 40}ms` }"
         >
-            <div class="mb-2 flex items-center justify-between gap-2">
+            <div class="mb-3 flex min-h-[2rem] items-center gap-2 border-b border-[var(--border)]/60 pb-2">
                 <button
                     type="button"
                     data-drag-handle
-                    class="cursor-grab text-[var(--muted)] active:cursor-grabbing"
+                    class="-ml-0.5 shrink-0 cursor-grab rounded p-1 text-[var(--muted)] hover:bg-white/[0.06] hover:text-[var(--text)] active:cursor-grabbing"
                     title="Drag to reorder"
                 >
                     ⠿
                 </button>
-                <span class="text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">{{
-                    titleFor(w.type)
-                }}</span>
-                <div class="flex gap-1">
+                <h3 class="min-w-0 flex-1 text-left text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    {{ titleFor(w.type) }}
+                </h3>
+                <div class="flex shrink-0 gap-1">
                     <button
                         type="button"
-                        class="rounded border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--muted)]"
+                        class="rounded border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--muted)] hover:border-[var(--accent-border)] hover:text-[var(--text)]"
                         @click="cycleSize(w)"
                     >
                         S/M/L
                     </button>
                     <button
                         type="button"
-                        class="rounded border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--muted)]"
+                        class="rounded border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--muted)] hover:border-[var(--accent-border)] hover:text-[var(--text)]"
                         @click="toggleVis(w)"
                     >
                         Hide

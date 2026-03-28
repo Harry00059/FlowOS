@@ -1,0 +1,726 @@
+/**
+ * FlowOS admin sidebar — balanced “editorial glass”: not loud glow, not empty minimal.
+ * Fifteen intentional traits (unique to this shell, tunable here only):
+ *
+ *  1) Matte frost — moderate blur + saturation (~1.12), readable not glossy-neon
+ *  2) Structural column — right edge + faint inset hairline, no bloom shadow
+ *  3) Architectural top rule — single 1px line (tooling / drafting cue), no accent wash
+ *  4) Chamfered brand mark — clipped corner geometry, not a soft gradient orb
+ *  5) Paper-depth brand card — inset highlight + border shift on hover (no float shadow)
+ *  6) User initials — hairline ring + tabular figures (calm, precise)
+ *  7) Section masthead — vertical rule + “Navigate” (editorial, not a bare caption)
+ *  8) Active route — crisp 3px accent bar + flat tint only (zero outer glow)
+ *  9) Hover drift — 2px nudge toward content, editorial motion (no icon pop)
+ * 10) Matte icon tiles — neutral fill + border; active gets tint, not halo
+ * 11) Focus — one offset ring; high contrast, no double-glow stack
+ * 12) Footer dock — flat top border only (no gradient underline)
+ * 13) Sign-out — neutral ghost; hover warms slightly (not a red glass card)
+ * 14) Graphite scrollbar — muted thumb, not accent candy-stripe
+ * 15) Staggered nav reveal — short fade/slide on load; disabled when reduced-motion
+ */
+
+/* Tokens — compact, single-viewport fit */
+body.app-shell .flowos-admin-sidebar {
+  --admin-sidebar-matte-sat: 1.04;
+  --admin-sidebar-blur-extra: 10px;
+  --admin-sidebar-pad-x: 0.85rem;
+  --admin-sidebar-section-gap: 0.65rem;
+  --admin-nav-font: 0.75rem;
+  --admin-nav-line: 1.25;
+  --admin-nav-icon-box: 1.5rem;
+}
+
+/* Structural shell — very light tint; effects live on ::before/::after */
+body.app-shell .flowos-admin-sidebar {
+  position: relative;
+  isolation: isolate;
+  padding-left: max(0px, env(safe-area-inset-left, 0px));
+  background: color-mix(in srgb, var(--surface) 8%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
+  box-shadow: inset -1px 0 0 color-mix(in srgb, #fff 6%, transparent);
+}
+
+/* Soft accent wash + grain (premium glass, no heavy opacity) */
+body.app-shell .flowos-admin-sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(100% 70% at 0% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 58%),
+    radial-gradient(90% 55% at 100% 85%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 52%);
+  opacity: 0.55;
+}
+
+body.app-shell .flowos-admin-sidebar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.app-shell .flowos-admin-sidebar::before {
+    opacity: 0.4;
+  }
+}
+
+/* Matte frost — lighter glass so page shows through */
+body.app-shell .flowos-admin-sidebar-surface.glass-panel,
+body.app-shell .flowos-inertia-sidebar-surface.glass-panel {
+  position: relative;
+  z-index: 1;
+  border-radius: 0;
+  border: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 6%, transparent);
+  min-height: 0;
+  height: 100%;
+  background: color-mix(in srgb, var(--surface) 12%, transparent);
+  backdrop-filter: blur(calc(var(--glass-blur-rail, 14px) + var(--admin-sidebar-blur-extra)))
+    saturate(var(--admin-sidebar-matte-sat));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur-rail, 14px) + var(--admin-sidebar-blur-extra)))
+    saturate(var(--admin-sidebar-matte-sat));
+}
+
+/* Inner sheen (replaces default .glass-panel::before noise on this surface) */
+body.app-shell .flowos-admin-sidebar-surface.glass-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, #fff 7%, transparent) 0%,
+    transparent 42%,
+    color-mix(in srgb, var(--accent) 6%, transparent) 100%
+  );
+  opacity: 0.35;
+}
+
+/* Fine grain (matches flowos-glass .glass-panel noise; sits above sheen, below content) */
+body.app-shell .flowos-admin-sidebar-surface.glass-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+/* ③ Top rule */
+body.app-shell .admin-sidebar-top-rule {
+  position: absolute;
+  top: 0;
+  left: 1rem;
+  right: 1rem;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--border) 90%, transparent) 20%,
+    color-mix(in srgb, var(--border) 90%, transparent) 80%,
+    transparent
+  );
+  opacity: 0.9;
+  z-index: 1;
+}
+
+/* Header — compact (single-viewport fit) */
+body.app-shell .admin-sidebar-header {
+  padding: 0.7rem var(--admin-sidebar-pad-x) 0.55rem;
+  flex-shrink: 0;
+}
+
+/* Brand card — lighter glass */
+body.app-shell .admin-sidebar-brand-card {
+  position: relative;
+  background: color-mix(in srgb, var(--surface) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  transition:
+    border-color var(--motion-fast, 200ms) var(--motion-ease, ease),
+    background-color var(--motion-fast, 200ms) var(--motion-ease, ease);
+}
+
+body.app-shell .admin-sidebar-brand-card:hover {
+  border-color: color-mix(in srgb, var(--accent-border, var(--accent)) 38%, transparent);
+  background: color-mix(in srgb, var(--surface) 24%, transparent);
+}
+
+/* Product title — small, crisp */
+body.app-shell .admin-sidebar-brand-title {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  background: linear-gradient(
+    115deg,
+    var(--sidebar-text) 0%,
+    color-mix(in srgb, var(--accent) 82%, var(--sidebar-text)) 42%,
+    var(--accent) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 20%, transparent));
+}
+
+body.app-shell .admin-sidebar-brand-mark {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent);
+}
+
+/* ⑥ User card + role chip */
+body.app-shell .admin-sidebar-user-avatar {
+  background: color-mix(in srgb, var(--surface2, var(--surface)) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+}
+
+body.app-shell .admin-sidebar-role-badge {
+  color: var(--sidebar-muted);
+  background: color-mix(in srgb, var(--surface2, var(--surface)) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
+}
+
+body.app-shell .admin-sidebar-role-badge--admin {
+  color: color-mix(in srgb, var(--accent) 95%, #fff);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 32%, transparent),
+    color-mix(in srgb, var(--accent) 14%, transparent)
+  );
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* Bottom dock — tight rhythm, airy glass */
+body.app-shell .admin-sidebar-dock {
+  flex-shrink: 0;
+  padding: 0.65rem var(--admin-sidebar-pad-x) 0.85rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 48%, transparent);
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--bg) 10%, transparent) 100%
+  );
+  box-shadow: 0 -8px 24px color-mix(in srgb, var(--bg) 14%, transparent);
+}
+
+body.app-shell .admin-sidebar-quick {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.65rem;
+}
+
+body.app-shell .admin-sidebar-quick-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.38rem 0.2rem;
+  border-radius: 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--border) 48%, transparent);
+  background: color-mix(in srgb, var(--surface) 22%, transparent);
+  color: var(--sidebar-text);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+}
+
+body.app-shell .admin-sidebar-quick-btn:hover {
+  background: var(--pv-card-bg);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--accent);
+}
+
+body.app-shell .admin-sidebar-quick-btn .pi {
+  font-size: 0.95rem;
+  line-height: 1;
+  opacity: 0.92;
+}
+
+body.app-shell .admin-sidebar-quick-label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.app-shell .admin-sidebar-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+  background: color-mix(in srgb, var(--surface) 18%, transparent);
+  text-decoration: none;
+  color: inherit;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+}
+
+body.app-shell a.admin-sidebar-profile-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+body.app-shell .admin-sidebar-profile-card--static {
+  cursor: default;
+}
+
+body.app-shell .admin-sidebar-profile-avatar {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 22%, transparent),
+    color-mix(in srgb, var(--surface2, var(--surface)) 50%, transparent)
+  );
+  border: 2px solid color-mix(in srgb, var(--border) 45%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 15%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent);
+  color: var(--sidebar-text);
+}
+
+body.app-shell .admin-sidebar-profile-name {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--sidebar-text);
+}
+
+body.app-shell .admin-sidebar-profile-chevron {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  opacity: 0.45;
+}
+
+body.app-shell .admin-sidebar-dock .admin-sidebar-footer {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/*
+ * PrimeVue showcase nav (apps/showcase/assets/styles/layout/_sidebar.scss)
+ * — layout-menu, menu-icon, menu-child-category; tokens mapped to FlowOS theme.
+ */
+body.app-shell .flowos-admin-sidebar {
+  --pv-text: var(--sidebar-text);
+  --pv-text-secondary: var(--sidebar-muted);
+  --pv-primary: var(--accent);
+  --pv-border: var(--border);
+  --pv-card-bg: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+body.app-shell .flowos-layout-menu-nav {
+  padding: 0.35rem 0 0.5rem;
+  padding-inline: var(--admin-sidebar-pad-x) 0;
+  margin: 0;
+}
+
+/* PrimeVue .menu-child-category */
+body.app-shell .menu-child-category.flowos-menu-child-category {
+  display: flex;
+  padding: 0.2rem 0 0.2rem;
+  padding-inline-start: 0;
+  margin-bottom: 0.35rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--pv-text-secondary);
+  transition:
+    opacity 0.2s ease,
+    max-height 0.25s ease;
+  overflow: hidden;
+}
+
+/* “FlowOS AI” masthead — slightly larger, accent on “AI” */
+body.app-shell .menu-child-category.flowos-menu-child-category.flowos-sidebar-ai-head {
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-top: 0.15rem;
+  margin-bottom: 0.55rem;
+}
+
+body.app-shell .flowos-sidebar-ai-head__brand {
+  color: var(--pv-text);
+  font-weight: 700;
+}
+
+body.app-shell .flowos-sidebar-ai-head__accent {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Rule below primary nav (above FlowOS AI block) */
+body.app-shell .flowos-nav-section-rule {
+  flex-shrink: 0;
+  height: 1px;
+  margin: 0.45rem var(--admin-sidebar-pad-x) 0.4rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--border) 85%, transparent) 15%,
+    color-mix(in srgb, var(--border) 85%, transparent) 85%,
+    transparent
+  );
+  opacity: 0.95;
+}
+
+body.app-shell .flowos-nav-ai-block {
+  flex-shrink: 0;
+}
+
+/* Collapsed rail: hide FlowOS AI block until links exist */
+body.app-shell[data-sidebar='rail'] .flowos-nav-ai-block--empty {
+  display: none;
+}
+
+body.app-shell .layout-menu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+body.app-shell .layout-menu > li {
+  margin-bottom: 0.42rem;
+}
+
+body.app-shell .layout-menu > li:last-child {
+  margin-bottom: 0;
+}
+
+/* Row link — PrimeVue top-level menu item */
+body.app-shell .layout-menu .nav-rail-link.layout-menu-link {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  padding-block: 0.48rem;
+  padding-inline: 1px;
+  margin: 0;
+  border: 0 none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pv-text);
+  font-weight: 500;
+  font-size: var(--admin-nav-font);
+  line-height: var(--admin-nav-line);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  outline-color: transparent;
+  transition: color 0.2s ease, outline-color 0.2s ease;
+  animation: nav-rail-enter 0.35s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  animation-delay: calc(var(--nav-stagger, 0) * 32ms);
+}
+
+@keyframes nav-rail-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.app-shell .layout-menu .nav-rail-link {
+    animation: none;
+  }
+}
+
+/* PrimeVue .menu-icon */
+body.app-shell .layout-menu .menu-icon.nav-rail-icon {
+  width: var(--admin-nav-icon-box);
+  height: var(--admin-nav-icon-box);
+  border-radius: 6px;
+  margin-inline-end: 0.55rem;
+  border: 1px solid var(--pv-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  font-size: 0.8125rem;
+  line-height: 1;
+  flex-shrink: 0;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+  box-shadow: none;
+  filter: none;
+}
+
+/* PrimeIcons inside menu-icon (PrimeVue `<i class="pi pi-*">`) */
+body.app-shell .layout-menu .menu-icon .pi {
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: inherit;
+}
+
+body.app-shell .layout-menu .nav-rail-link:hover {
+  background: transparent;
+  transform: none;
+  color: var(--pv-text);
+}
+
+body.app-shell .layout-menu .nav-rail-link:hover .menu-icon {
+  background-color: var(--pv-card-bg);
+  border-color: var(--pv-border);
+}
+
+body.app-shell .layout-menu .nav-rail-link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--pv-primary) 45%, transparent);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+
+body.app-shell .layout-menu .nav-rail-link--active,
+body.app-shell .layout-menu .nav-rail-link.router-link-active {
+  color: var(--pv-primary);
+  background: transparent;
+  box-shadow: none;
+}
+
+body.app-shell .layout-menu .nav-rail-link--active .menu-icon,
+body.app-shell .layout-menu .router-link-active .menu-icon {
+  border-color: color-mix(in srgb, var(--pv-primary) 45%, transparent);
+  background-color: color-mix(in srgb, var(--pv-primary) 10%, transparent);
+  color: var(--pv-primary);
+}
+
+/* Sign-out */
+body.app-shell .admin-sidebar-signout {
+  color: var(--sidebar-text);
+  background: color-mix(in srgb, var(--surface) 22%, transparent);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+body.app-shell .admin-sidebar-signout:hover {
+  background: var(--pv-card-bg);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+body.app-shell .admin-sidebar-signout-text {
+  opacity: 1;
+  max-width: none;
+  overflow: visible;
+}
+
+body.app-shell .admin-sidebar-signout-icon {
+  filter: none;
+  opacity: 0.9;
+}
+
+/* Nav: one screen by default; short viewports may scroll (hidden bar) */
+body.app-shell .admin-sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+body.app-shell .admin-sidebar-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@media (max-height: 700px) {
+  body.app-shell .admin-sidebar-scroll {
+    overflow-y: auto !important;
+  }
+}
+
+/* Sidebar width — rail */
+body.app-shell[data-sidebar='rail'] {
+  --shell-sidebar-w: 72px;
+}
+
+body.app-shell[data-sidebar='expanded'] {
+  --shell-sidebar-w: 260px;
+}
+
+body.app-shell .shell-sidebar-label {
+  transition:
+    opacity 0.15s ease,
+    max-width 0.25s ease;
+  min-width: 0;
+  overflow: hidden;
+  max-width: 14rem;
+}
+
+body.app-shell .shell-sidebar-label--brand {
+  max-width: 11rem;
+}
+
+body.app-shell .shell-sidebar-label--user {
+  max-width: 10rem;
+}
+
+body.app-shell[data-sidebar='rail'] .shell-sidebar-label {
+  opacity: 0;
+  pointer-events: none;
+  max-width: 0;
+}
+
+body.app-shell[data-sidebar='rail'] .menu-child-category.flowos-menu-child-category {
+  opacity: 0;
+  max-height: 0;
+  margin-bottom: 0;
+  padding: 0;
+}
+
+body.app-shell[data-sidebar='rail'] .admin-sidebar-header {
+  padding-left: 0.65rem;
+  padding-right: 0.65rem;
+}
+
+body.app-shell[data-sidebar='rail'] .admin-sidebar-dock {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+body.app-shell[data-sidebar='rail'] .admin-sidebar-quick-label {
+  display: none;
+}
+
+body.app-shell[data-sidebar='rail'] .admin-sidebar-quick-btn {
+  padding: 0.55rem 0.2rem;
+}
+
+body.app-shell[data-sidebar='rail'] .admin-sidebar-profile-card {
+  justify-content: center;
+  margin-bottom: 0.65rem;
+  padding: 0.5rem;
+}
+
+body.app-shell[data-sidebar='rail'] .admin-sidebar-profile-chevron {
+  display: none;
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link {
+  justify-content: center;
+  gap: 0;
+  padding-inline: 0.25rem;
+  background: transparent !important;
+  animation: none;
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link:hover {
+  background: transparent !important;
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link:hover .menu-icon {
+  background-color: var(--pv-card-bg);
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link--active {
+  background: transparent !important;
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link .menu-icon {
+  width: var(--admin-nav-icon-box);
+  height: var(--admin-nav-icon-box);
+  margin-inline-end: 0;
+  font-size: 0.8125rem;
+  opacity: 0.92;
+  color: var(--sidebar-text);
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link:hover .menu-icon,
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link--active .menu-icon {
+  color: var(--accent);
+  opacity: 1;
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link--active .menu-icon {
+  position: relative;
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link--active .menu-icon::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+body.app-shell[data-sidebar='rail'] .nav-rail-signout {
+  justify-content: center;
+  gap: 0;
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+}
+
+/* Rail: hide “Sign out” copy — icon-only wide tap target (label was tied to collapsed rail labels before) */
+body.app-shell[data-sidebar='rail'] .admin-sidebar-signout-text {
+  display: none;
+}
+
+body.app-shell[data-sidebar='rail'] .admin-sidebar-footer {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Mobile: inertia-shell.css */

@@ -6,17 +6,10 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Route;
 
 /**
- * Single shell layout + role config resolution (no per-role Blade layouts).
+ * Role config for Inertia shared props (mobile nav, feature flags, home URL).
  */
 final class RoleLayout
 {
-    public const SHELL = 'layouts.shell';
-
-    public static function blade(?string $role): string
-    {
-        return self::SHELL;
-    }
-
     public static function resolveRole(?Authenticatable $user): string
     {
         $role = $user && isset($user->role) ? (string) $user->role : '';

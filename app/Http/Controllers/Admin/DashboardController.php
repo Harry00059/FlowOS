@@ -3,15 +3,19 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSidebarNav;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Admin dashboard: data-only payload. No user-facing copy, badges, or formatted dates — Vue owns all UI.
+ */
 class DashboardController extends Controller
 {
+    private const URL_STUB = 999_999_999;
+
     public function index(): Response
     {
         $user = auth()->user();
@@ -28,16 +32,15 @@ class DashboardController extends Controller
         $upcomingFollowups = $this->loadUpcomingFollowups();
         $briefing = $this->loadBriefingMetrics($today, $cutoff, $weekStart);
         $divisionPulse = $this->loadDivisionPulse($cutoff);
-        $divisionAlert = $this->divisionAlertMessage($cutoff);
+        $divisionAlert = $this->divisionAlertData($cutoff);
         $attentionCount = $unapprovedToday + $pendingResetCount;
-        $pulseMessage = $attentionCount === 0
-            ? 'All clear'
-            : $attentionCount.' item'.($attentionCount !== 1 ? 's' : '').' need your attention';
-        $pulseStatus = $attentionCount === 0 ? 'clear' : 'attention';
         $divisionCards = $this->loadDivisionCards();
         $recentByDivision = $this->loadRecentJobsByDivision();
-        $greetingPeriod = $this->greetingPeriod();
-        $adminNav = AdminSidebarNav::items('dashboard');
+
+        $urls = [
+            'job_show' => str_replace((string) self::URL_STUB, '__ID__', route('employee.jobs.show', ['job' => self::URL_STUB])),
+            'customer_show' => str_replace((string) self::URL_STUB, '__ID__', route('admin.customers.show', ['customer' => self::URL_STUB])),
+        ];
 
         $payload = array_merge(
             $totals,
@@ -51,17 +54,12 @@ class DashboardController extends Controller
                 'divisionPulse',
                 'divisionAlert',
                 'attentionCount',
-                'pulseMessage',
-                'pulseStatus',
                 'divisionCards',
                 'recentByDivision',
-                'greetingPeriod',
-                'adminNav',
+                'urls',
             ),
             $briefing
         );
-        $payload['shellNav'] = $payload['adminNav'];
-        unset($payload['adminNav']);
         $payload['dashboardLayout'] = $dashboardLayout;
 
         return Inertia::render('Admin/Dashboard', json_decode(json_encode($payload, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
@@ -135,7 +133,7 @@ class DashboardController extends Controller
                 'c.name as customer_name',
             ])
             ->get()
-            ->map(fn ($r) => (array) $r)
+            ->map(fn ($r) => json_decode(json_encode($r), true, 512, JSON_THROW_ON_ERROR))
             ->all();
     }
 
@@ -207,7 +205,12 @@ class DashboardController extends Controller
         ])->all();
     }
 
-    private function divisionAlertMessage(string $cutoff): ?string
+    /**
+     * Division with highest pending count (raw facts for UI).
+     *
+     * @return array{short_code: string, pending_count: int}|null
+     */
+    private function divisionAlertData(string $cutoff): ?array
     {
         if (! Schema::hasTable('divisions') || ! Schema::hasTable('jobs')) {
             return null;
@@ -226,7 +229,10 @@ class DashboardController extends Controller
             return null;
         }
 
-        return $row->short_code.' ('.$row->cnt.' pending)';
+        return [
+            'short_code' => (string) $row->short_code,
+            'pending_count' => (int) $row->cnt,
+        ];
     }
 
     /**
@@ -261,7 +267,6 @@ class DashboardController extends Controller
                 'job_count' => $jobCount,
                 'pending_count' => $pendingCount,
                 'code_key' => $codeKey,
-                'badge_class' => in_array($codeKey, ['gc', 'cp', 'dc', 'au'], true) ? $codeKey : 'default',
             ];
         }
 
@@ -303,63 +308,12 @@ class DashboardController extends Controller
 
             $recentByDivision[$code] = [
                 'name' => (string) $div->name,
-                'jobs' => $jobs->map(fn ($j) => $this->formatRecentJobRow((array) $j))->all(),
-                'accent' => $this->panelAccent($code),
+                'jobs' => $jobs
+                    ->map(fn ($j) => json_decode(json_encode($j), true, 512, JSON_THROW_ON_ERROR))
+                    ->all(),
             ];
         }
 
         return $recentByDivision;
-    }
-
-    /**
-     * @return array{border: string, bg: string, head: string}
-     */
-    private function panelAccent(string $code): array
-    {
-        $map = [
-            'gc' => ['border' => 'var(--accent)', 'bg' => 'rgba(99,173,242,.06)', 'head' => 'var(--accent)'],
-            'cp' => ['border' => '#A78BFA', 'bg' => 'rgba(124,58,237,.06)', 'head' => '#A78BFA'],
-            'dc' => ['border' => '#34D399', 'bg' => 'rgba(5,150,105,.06)', 'head' => '#34D399'],
-            'au' => ['border' => '#FBBF24', 'bg' => 'rgba(217,119,6,.06)', 'head' => '#FBBF24'],
-        ];
-
-        return $map[$code] ?? $map['gc'];
-    }
-
-    /**
-     * @param  array<string, mixed>  $job
-     * @return array<string, mixed>
-     */
-    private function formatRecentJobRow(array $job): array
-    {
-        $statusKey = strtolower((string) ($job['status'] ?? ''));
-        $statusClass = match (true) {
-            $statusKey === 'pending' => 'badge-pending',
-            $statusKey === 'in progress' => 'badge-progress',
-            $statusKey === 'on hold' => 'badge-onhold',
-            $statusKey === 'completed', $statusKey === 'delivered' => 'badge-done',
-            default => 'badge-default',
-        };
-        $jobDateSrc = ! empty($job['start_time']) ? $job['start_time'] : ($job['created_at'] ?? null);
-        $dateLabel = $jobDateSrc ? Carbon::parse($jobDateSrc)->format('d M') : '—';
-
-        return array_merge($job, [
-            '_status_class' => $statusClass,
-            '_date_label' => $dateLabel,
-        ]);
-    }
-
-    private function greetingPeriod(): string
-    {
-        $h = (int) now()->format('H');
-
-        if ($h < 12) {
-            return 'morning';
-        }
-        if ($h < 17) {
-            return 'afternoon';
-        }
-
-        return 'evening';
     }
 }

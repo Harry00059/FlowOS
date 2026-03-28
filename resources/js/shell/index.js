@@ -1,5 +1,5 @@
 /**
- * Unified shell scripts (Vite bundle). Feature flags: window.__FLOWOS_SHELL__ (set in layouts.shell).
+ * Unified shell scripts (Vite bundle). Inertia pages: features come from shared `flowos` props (HandleInertiaRequests).
  */
 import '../ui/density';
 import './transitions';

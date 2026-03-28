@@ -1,1 +1,0 @@
-{{-- Palette / command UI mount (Step 6: ⌘K). Empty on employee/HR until wired. body[data-sidebar] is read-only from here. --}}<div class="shell-topbar__command admin-topbar-center" data-shell-command-root></div>
