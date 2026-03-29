@@ -59,7 +59,7 @@ function submit() {
 </script>
 
 <template>
-    <AppShell title="CP rate card" :breadcrumbs="[{ label: 'Settings', href: page.props.settingsHubUrl }, { label: 'CP rates' }]">
+    <AppShell title="CP rate card">
         <div class="mb-6">
             <h2 class="text-2xl font-bold tracking-tight text-[var(--text)]">CP rate card</h2>
             <p class="mt-1 text-sm text-[var(--muted)]">Admin only · Future quotations only</p>

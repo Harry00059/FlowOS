@@ -6,11 +6,6 @@ import AppShell from '../../../Layouts/AppShell.vue';
 const page = usePage();
 const p = computed(() => page.props);
 
-const breadcrumbs = computed(() => [
-    { label: 'Dashboard', href: p.value.flowos?.homeUrl || '/admin' },
-    { label: 'Employees' },
-]);
-
 const searchQ = ref('');
 const filteredCards = computed(() => {
     const cards = p.value.employeeCards;
@@ -183,7 +178,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <AppShell title="Employees" :breadcrumbs="breadcrumbs">
+    <AppShell title="Employees">
         <div class="admin-page-standard admin-page-stack emp-employees-page">
             <div class="mb-6">
                 <h2 class="text-2xl font-bold tracking-tight text-[var(--text)]">Employees</h2>

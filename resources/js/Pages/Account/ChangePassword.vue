@@ -12,17 +12,6 @@ const props = defineProps({
 
 const flowos = computed(() => page.props.flowos ?? {});
 
-const breadcrumbs = computed(() => {
-    if (props.isHr) {
-        return [];
-    }
-
-    return [
-        { label: 'Account', href: null },
-        { label: 'Change password', href: null },
-    ];
-});
-
 const form = useForm({
     current_password: '',
     password: '',
@@ -39,7 +28,7 @@ function submit() {
 <template>
     <Head title="Change password" />
 
-    <AppShell title="Change password" :breadcrumbs="breadcrumbs">
+    <AppShell title="Change password">
         <div class="mx-auto w-full max-w-[420px] space-y-5">
             <p class="text-sm text-[var(--muted)]">
                 {{

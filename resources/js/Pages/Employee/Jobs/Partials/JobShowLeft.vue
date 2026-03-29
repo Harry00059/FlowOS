@@ -1,6 +1,7 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import JobExportMenu from '../../../../Components/jobs/JobExportMenu.vue';
 import { divisionBadgeClasses, statusBadgeClasses } from '../../../../lib/employeeJobBadges';
 import FlowchatEmbed from './FlowchatEmbed.vue';
 
@@ -48,6 +49,11 @@ const props = defineProps({
 const emit = defineEmits(['update:tlFilter', 'update:newStatus', 'tl-file-change']);
 
 const tlFileInput = ref(null);
+const qcDetailsRef = ref(null);
+const tlDetailsRef = ref(null);
+
+const wfPctNum = computed(() => Math.min(100, Math.max(0, Number(props.wfPct) || 0)));
+const payPctNum = computed(() => Math.min(100, Math.max(0, Number(props.payPct) || 0)));
 
 const priLabel = computed(() => {
     const p = String(props.pri || 'normal');
@@ -126,11 +132,62 @@ function showTlRow(tl) {
     const t = String(tl.flowos_tl_filter ?? '');
     return props.tlFilter === 'all' || props.tlFilter === t;
 }
+
+const tlFilteredCount = computed(() => props.timelineRows.filter((tl) => showTlRow(tl)).length);
+
+function storageKeyQc() {
+    return `flowos-job-${props.job.id}-qc-open`;
+}
+
+function storageKeyTl() {
+    return `flowos-job-${props.job.id}-tl-list-open`;
+}
+
+function persistQc(e) {
+    try {
+        localStorage.setItem(storageKeyQc(), e.target.open ? '1' : '0');
+    } catch {
+        //
+    }
+}
+
+function persistTl(e) {
+    try {
+        localStorage.setItem(storageKeyTl(), e.target.open ? '1' : '0');
+    } catch {
+        //
+    }
+}
+
+function applyStoredSectionFolds() {
+    try {
+        if (localStorage.getItem(storageKeyQc()) === '0' && qcDetailsRef.value) {
+            qcDetailsRef.value.open = false;
+        }
+    } catch {
+        //
+    }
+    try {
+        if (localStorage.getItem(storageKeyTl()) === '0' && tlDetailsRef.value) {
+            tlDetailsRef.value.open = false;
+        }
+    } catch {
+        //
+    }
+}
+
+onMounted(() => {
+    if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(applyStoredSectionFolds, { timeout: 400 });
+    } else {
+        setTimeout(applyStoredSectionFolds, 0);
+    }
+});
 </script>
 
 <template>
     <div class="space-y-6">
-        <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div id="job-sec-overview" class="scroll-mt-24 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <div class="flex flex-wrap items-center gap-2">
                 <span
                     class="inline-flex rounded-md px-2.5 py-0.5 text-[11px] font-bold ring-1"
@@ -144,7 +201,14 @@ function showTlRow(tl) {
                 >
                 <span class="text-[12px] text-[var(--muted)]">Priority: {{ priLabel }}</span>
             </div>
-            <div class="mt-4 h-2 overflow-hidden rounded-full bg-[var(--surface2)]">
+            <div
+                class="mt-4 h-2 overflow-hidden rounded-full bg-[var(--surface2)]"
+                role="progressbar"
+                :aria-valuenow="wfPctNum"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                :aria-label="`Workflow progress ${wfPctNum} percent`"
+            >
                 <svg class="h-full w-full rounded-full" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
                     <defs>
                         <linearGradient id="wfBarGrad" x1="0" y1="0" x2="1" y2="0">
@@ -153,10 +217,10 @@ function showTlRow(tl) {
                             <stop offset="100%" stop-color="#10b981" />
                         </linearGradient>
                     </defs>
-                    <rect x="0" y="0" :width="Math.min(100, Number(wfPct) || 0)" height="8" rx="4" fill="url(#wfBarGrad)" />
+                    <rect x="0" y="0" :width="wfPctNum" height="8" rx="4" fill="url(#wfBarGrad)" />
                 </svg>
             </div>
-            <p class="mt-2 text-[11px] text-[var(--muted)]">Workflow · {{ Number(wfPct) || 0 }}%</p>
+            <p class="mt-2 text-[11px] text-[var(--muted)]">Workflow · {{ wfPctNum }}%</p>
 
             <div
                 v-if="job.eta_datetime"
@@ -172,7 +236,7 @@ function showTlRow(tl) {
                 {{ fmtEta(job.eta_datetime) }}
             </div>
 
-            <div v-if="Number(totalAmount) > 0" class="mt-5 border-t border-[var(--border)] pt-4">
+            <div v-if="Number(totalAmount) > 0" id="job-sec-money" class="scroll-mt-24 mt-5 border-t border-[var(--border)] pt-4">
                 <div class="flex justify-between text-[12px] font-bold">
                     <span class="text-emerald-200">₹{{ Number(amountPaid).toLocaleString('en-IN', { maximumFractionDigits: 0 }) }} paid</span>
                     <span v-if="Number(balance) > 0" class="text-red-300"
@@ -180,7 +244,14 @@ function showTlRow(tl) {
                     >
                     <span v-else class="text-emerald-200">Fully paid</span>
                 </div>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface2)]">
+                <div
+                    class="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface2)]"
+                    role="progressbar"
+                    :aria-valuenow="payPctNum"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    :aria-label="`Payment progress ${payPctNum} percent`"
+                >
                     <svg class="h-full w-full" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
                         <defs>
                             <linearGradient id="payBarGrad" x1="0" y1="0" x2="1" y2="0">
@@ -188,10 +259,10 @@ function showTlRow(tl) {
                                 <stop offset="100%" stop-color="#fcd34d" />
                             </linearGradient>
                         </defs>
-                        <rect x="0" y="0" :width="Math.min(100, Number(payPct) || 0)" height="8" rx="4" fill="url(#payBarGrad)" />
+                        <rect x="0" y="0" :width="payPctNum" height="8" rx="4" fill="url(#payBarGrad)" />
                     </svg>
                 </div>
-                <p class="mt-1 text-[11px] text-[var(--muted)]">{{ Number(payPct) || 0 }}% · Total ₹{{ Number(totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 0 }) }}</p>
+                <p class="mt-1 text-[11px] text-[var(--muted)]">{{ payPctNum }}% · Total ₹{{ Number(totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 0 }) }}</p>
                 <p v-if="taxBreakdown" class="mt-2 text-[11px] text-[var(--muted)]">
                     Tax: {{ taxBreakdown.label ?? '' }} · Base ₹{{ Number(taxBreakdown.base).toLocaleString('en-IN', { minimumFractionDigits: 2 }) }} · GST ₹{{
                         Number(taxBreakdown.gst).toLocaleString('en-IN', { minimumFractionDigits: 2 })
@@ -252,33 +323,14 @@ function showTlRow(tl) {
                             <button type="submit" class="w-full rounded-lg bg-emerald-600 py-2 text-[12px] font-bold text-white">Save payment</button>
                         </form>
                     </details>
-                    <a
-                        v-if="pdfUrl"
-                        :href="pdfUrl"
-                        target="_blank"
-                        rel="noopener"
-                        class="rounded-lg border border-[var(--border)] px-3 py-2 text-[12px] font-semibold text-[var(--text)] no-underline hover:border-amber-500/35"
-                        >PDF</a
-                    >
-                    <a
-                        v-if="printUrl"
-                        :href="printUrl"
-                        target="_blank"
-                        rel="noopener"
-                        class="rounded-lg border border-[var(--border)] px-3 py-2 text-[12px] font-semibold text-[var(--text)] no-underline hover:border-amber-500/35"
-                        >Open invoice</a
-                    >
-                    <a
-                        v-if="shareUrl && waNumber"
-                        :href="`https://wa.me/${waNumber}?text=${encodeURIComponent('Invoice ' + (primaryInvoice?.invoice_number ?? '') + ' — ' + shareUrl)}`"
-                        target="_blank"
-                        rel="noopener"
-                        class="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-[12px] font-semibold text-emerald-200 no-underline"
-                        >WA invoice</a
-                    >
-                    <Link :href="invoiceListUrl" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[12px] font-semibold text-[var(--text)] no-underline hover:border-amber-500/35"
-                        >Invoice list</Link
-                    >
+                    <JobExportMenu
+                        :pdf-url="pdfUrl"
+                        :print-url="printUrl"
+                        :share-url="shareUrl"
+                        :wa-number="waNumber"
+                        :primary-invoice="primaryInvoice"
+                        :invoice-list-url="invoiceListUrl"
+                    />
                 </div>
                 <details v-if="paymentHistory.length" class="mt-3">
                     <summary class="cursor-pointer text-[11px] font-semibold text-[var(--muted)]">Payment history ({{ paymentHistory.length }})</summary>
@@ -291,33 +343,37 @@ function showTlRow(tl) {
             </div>
         </div>
 
-        <div v-if="Number(qcTotal) > 0" class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-            <div class="flex items-center justify-between gap-2">
-                <h2 class="text-[13px] font-bold text-[var(--text)]">Quality control</h2>
-                <span class="text-[11px] font-bold text-emerald-300">{{ Number(qcPct) || 0 }}%</span>
-            </div>
-            <ul class="mt-3 divide-y divide-[var(--border)]">
-                <li v-for="qrow in checklistRows" :key="qrow.id" class="flex items-start gap-2 py-2">
-                    <form v-if="canEdit" class="flex w-full items-center gap-2" @submit.prevent="postForm($event.target)">
-                        <input type="hidden" name="_token" :value="csrfToken" />
-                        <input type="hidden" name="action" value="checklist_toggle" />
-                        <input type="hidden" name="checklist_id" :value="Number(qrow.id)" />
-                        <input
-                            type="checkbox"
-                            name="checklist_done"
-                            value="1"
-                            class="mt-0.5 h-4 w-4 accent-emerald-500"
-                            :checked="!!qrow.is_done"
-                            @change="postForm($event.target.form)"
-                        />
-                        <span class="text-[13px] text-[var(--text)]">{{ qrow.task_label ?? qrow.title ?? qrow.label ?? 'Item' }}</span>
-                    </form>
-                    <template v-else>
-                        <span>{{ qrow.is_done ? '☑' : '☐' }}</span>
-                        <span class="text-[13px]">{{ qrow.task_label ?? qrow.title ?? qrow.label ?? 'Item' }}</span>
-                    </template>
-                </li>
-            </ul>
+        <div v-if="Number(qcTotal) > 0" id="job-sec-qc" class="scroll-mt-24 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <details ref="qcDetailsRef" class="group" @toggle="persistQc">
+                <summary
+                    class="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden"
+                >
+                    <h2 class="text-[13px] font-bold text-[var(--text)]">Quality control</h2>
+                    <span class="text-[11px] font-bold text-emerald-300">{{ Number(qcPct) || 0 }}%</span>
+                </summary>
+                <ul class="mt-3 divide-y divide-[var(--border)]">
+                    <li v-for="qrow in checklistRows" :key="qrow.id" class="flex items-start gap-2 py-2">
+                        <form v-if="canEdit" class="flex w-full items-center gap-2" @submit.prevent="postForm($event.target)">
+                            <input type="hidden" name="_token" :value="csrfToken" />
+                            <input type="hidden" name="action" value="checklist_toggle" />
+                            <input type="hidden" name="checklist_id" :value="Number(qrow.id)" />
+                            <input
+                                type="checkbox"
+                                name="checklist_done"
+                                value="1"
+                                class="mt-0.5 h-4 w-4 accent-emerald-500"
+                                :checked="!!qrow.is_done"
+                                @change="postForm($event.target.form)"
+                            />
+                            <span class="text-[13px] text-[var(--text)]">{{ qrow.task_label ?? qrow.title ?? qrow.label ?? 'Item' }}</span>
+                        </form>
+                        <template v-else>
+                            <span>{{ qrow.is_done ? '☑' : '☐' }}</span>
+                            <span class="text-[13px]">{{ qrow.task_label ?? qrow.title ?? qrow.label ?? 'Item' }}</span>
+                        </template>
+                    </li>
+                </ul>
+            </details>
         </div>
         <div v-else-if="canEdit" class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p class="text-[13px] text-[var(--muted)]">No QC checklist yet.</p>
@@ -328,10 +384,10 @@ function showTlRow(tl) {
             </form>
         </div>
 
-        <div class="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+        <div id="job-sec-timeline" class="scroll-mt-24 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
             <div class="border-b border-[var(--border)] px-5 py-4">
                 <h2 class="text-[13px] font-bold text-[var(--text)]">Job timeline</h2>
-                <p class="text-[11px] text-[var(--muted)]">Latest first</p>
+                <p class="text-[11px] text-[var(--muted)]">Latest first · {{ tlFilteredCount }} of {{ timelineRows.length }} shown</p>
             </div>
             <div class="flex flex-wrap gap-2 border-b border-[var(--border)] px-5 py-3">
                 <button
@@ -367,7 +423,14 @@ function showTlRow(tl) {
                     Notes
                 </button>
             </div>
-            <div id="timelineList" class="flowos-timeline-list flowos-timeline-list--loose p-5">
+            <details ref="tlDetailsRef" class="group border-b border-[var(--border)]" @toggle="persistTl">
+                <summary
+                    class="cursor-pointer list-none px-5 py-2 text-[11px] font-semibold text-[var(--muted)] transition hover:text-[var(--text)] [&::-webkit-details-marker]:hidden"
+                >
+                    Timeline entries <span class="tabular-nums text-[var(--text)]">({{ tlFilteredCount }}/{{ timelineRows.length }})</span>
+                    <span class="ml-1 text-[10px] opacity-70">— tap to show or hide</span>
+                </summary>
+                <div id="timelineList" class="flowos-timeline-list flowos-timeline-list--loose p-5">
                 <template v-if="timelineRows.length">
                     <div
                         v-for="(tl, idx) in timelineRows"
@@ -415,7 +478,8 @@ function showTlRow(tl) {
                         <button type="submit" class="mt-2 rounded-lg bg-amber-500/90 px-4 py-2 text-[12px] font-bold text-zinc-900">Add note</button>
                     </form>
                 </div>
-            </div>
+                </div>
+            </details>
 
             <div v-if="canEdit" class="border-t border-[var(--border)] p-5">
                 <form id="timelineForm" enctype="multipart/form-data" class="space-y-3" @submit.prevent="postForm($event.target)">

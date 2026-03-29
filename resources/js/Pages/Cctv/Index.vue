@@ -13,7 +13,6 @@ const props = defineProps({
     stats: { type: Object, default: null },
     search: { type: String, default: '' },
     statusFilter: { type: String, default: '' },
-    breadcrumbRoot: { type: String, default: '/' },
     routes: { type: Object, default: () => ({}) },
 });
 
@@ -50,17 +49,13 @@ function goPage(url) {
     router.visit(url, { preserveState: true, preserveScroll: true });
 }
 
-const breadcrumbs = computed(() => [
-    { label: 'Home', href: props.breadcrumbRoot },
-    { label: 'CCTV quotations' },
-]);
 </script>
 
 <template>
     <div>
         <Head title="CCTV quotations — SST Ventures OS" />
 
-        <AppShell title="CCTV quotations" :breadcrumbs="breadcrumbs">
+        <AppShell title="CCTV quotations">
             <div class="space-y-6">
                 <div class="flex flex-col gap-3 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-start sm:justify-between">
                     <div>

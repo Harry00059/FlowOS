@@ -31,8 +31,6 @@ const sort = computed(() => p.value.sort || 'newest');
 const perPage = computed(() => Number(p.value.perPage ?? 25));
 const exportCsvUrl = computed(() => p.value.exportCsvUrl || '');
 const exportExcelUrl = computed(() => p.value.exportExcelUrl || '');
-const breadcrumbRootUrl = computed(() => p.value.breadcrumbRootUrl || '/');
-const breadcrumbRootLabel = computed(() => p.value.breadcrumbRootLabel || 'Dashboard');
 const csrf = computed(() => page.props.csrf_token || '');
 const flashSuccess = computed(() => page.props.flash?.success || '');
 const flashError = computed(() => page.props.flash?.error || '');
@@ -572,9 +570,6 @@ onUnmounted(() => {
             class="inv-list-page inv-shell-body"
         >
             <header class="inv-shell-topbar inv-reveal" aria-label="Invoices">
-                <Link :href="breadcrumbRootUrl" class="inv-topbar-back" :title="`Back to ${breadcrumbRootLabel}`"
-                    >←</Link
-                >
                 <div class="inv-shell-topbar-text">
                     <div class="inv-shell-topbar-title">Invoices</div>
                     <div class="inv-shell-topbar-sub">

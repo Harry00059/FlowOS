@@ -122,12 +122,6 @@ watch(siteType, (v) => {
 
 const errors = computed(() => page.props.errors || {});
 
-const breadcrumbs = computed(() => [
-    { label: 'Customers', href: props.employeeCustomersCreateUrl },
-    { label: displayName.value },
-    { label: 'Edit' },
-]);
-
 function submit() {
     form.put(props.updateUrl);
 }
@@ -137,7 +131,7 @@ function submit() {
     <div>
         <Head :title="`${displayName} — Edit Customer`" />
 
-        <AppShell title="Edit Customer" :breadcrumbs="breadcrumbs">
+        <AppShell title="Edit Customer">
             <div class="space-y-5">
                 <div class="mb-5 flex flex-wrap gap-2">
                     <Link

@@ -2,7 +2,13 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { adminDashboardCopy as C, formatDivisionAlertMessage } from '../lib/adminDashboardCopy';
-import { divisionBadgeKey, expandUrlTpl, formatJobDateShort, panelAccentForDivisionCode } from '../lib/adminDashboardUi';
+import {
+    DIVISION_SECTION_ORDER,
+    divisionBadgeKey,
+    expandUrlTpl,
+    formatJobDateShort,
+    panelAccentForDivisionCode,
+} from '../lib/adminDashboardUi';
 import StatusBadge from './StatusBadge.vue';
 
 const page = usePage();
@@ -14,7 +20,17 @@ const customerShow = (id) => expandUrlTpl(urls.value.customer_show, id);
 
 const alertLine = computed(() => formatDivisionAlertMessage(p.value.divisionAlert));
 
-const divisionCodesOrdered = computed(() => Object.keys(p.value.recentByDivision || {}).sort());
+const divisionCodesOrdered = computed(() => {
+    const raw = p.value.recentByDivision || {};
+    const keys = Object.keys(raw);
+    const rank = (k) => {
+        const i = DIVISION_SECTION_ORDER.indexOf(String(k).toLowerCase());
+
+        return i === -1 ? 100 : i;
+    };
+
+    return [...keys].sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b)));
+});
 
 function accent(code) {
     return panelAccentForDivisionCode(code);
@@ -22,22 +38,22 @@ function accent(code) {
 </script>
 
 <template>
-    <div class="space-y-8">
+    <div class="flowos-dashboard-panels">
         <!-- Briefing -->
-        <section v-if="p.jobsToday != null" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div class="data-surface rounded-xl border border-[var(--border)]/60 p-3">
+        <section v-if="p.jobsToday != null" class="flowos-dash-briefing flowos-dash-briefing-grid">
+            <div class="flowos-dash-tile data-surface rounded-xl border border-[var(--border)]/60 p-3">
                 <p class="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{{ C.briefingJobsToday }}</p>
                 <p class="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">{{ p.jobsToday }}</p>
             </div>
-            <div class="data-surface rounded-xl border border-[var(--border)]/60 p-3">
+            <div class="flowos-dash-tile data-surface rounded-xl border border-[var(--border)]/60 p-3">
                 <p class="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{{ C.briefingCompletedWeek }}</p>
                 <p class="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">{{ p.jobsCompletedWeek }}</p>
             </div>
-            <div class="data-surface rounded-xl border border-[var(--border)]/60 p-3">
+            <div class="flowos-dash-tile data-surface rounded-xl border border-[var(--border)]/60 p-3">
                 <p class="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{{ C.briefingCustomersWeek }}</p>
                 <p class="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">{{ p.customersWeek }}</p>
             </div>
-            <div class="data-surface rounded-xl border border-[var(--border)]/60 p-3">
+            <div class="flowos-dash-tile data-surface rounded-xl border border-[var(--border)]/60 p-3">
                 <p class="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{{ C.briefingActiveEmployees }}</p>
                 <p class="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">{{ p.activeEmployeesToday }}</p>
             </div>
@@ -46,32 +62,71 @@ function accent(code) {
         <!-- Division alert -->
         <div
             v-if="alertLine"
-            class="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+            class="flowos-dash-alert rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
             role="status"
         >
             {{ alertLine }}
         </div>
 
-        <!-- Division pulse -->
-        <section v-if="(p.divisionPulse || []).length">
-            <h3 class="mb-3 text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">{{ C.sectionDivisionPulse }}</h3>
-            <div class="flex flex-wrap gap-2">
-                <div
-                    v-for="row in p.divisionPulse"
-                    :key="row.code"
-                    class="rounded-lg border border-[var(--border)] bg-white/[0.04] px-3 py-2 text-[12px]"
-                >
-                    <span class="font-semibold text-[var(--text)]">{{ row.code }}</span>
-                    <span class="text-[var(--muted)]"> · {{ row.name }}</span>
-                    <span class="ml-2 tabular-nums text-amber-200">{{ row.pending }}</span>
+        <!-- Division pulse + division cards — full main-column width with shared backdrop -->
+        <div
+            v-if="(p.divisionPulse || []).length || (p.divisionCards || []).length"
+            class="flowos-dash-bleed"
+        >
+            <section v-if="(p.divisionPulse || []).length" class="flowos-dash-bleed__section">
+                <h3 class="flowos-dash-bleed__title">{{ C.sectionDivisionPulse }}</h3>
+                <div class="flowos-dash-pulse-grid">
+                    <div
+                        v-for="row in p.divisionPulse"
+                        :key="row.code"
+                        class="flowos-dash-pulse-chip border border-[var(--border)] bg-white/[0.04] text-[12px]"
+                    >
+                        <div class="flowos-dash-pulse-chip__main min-w-0">
+                            <span class="font-semibold tracking-tight text-[var(--text)]">{{ row.code }}</span>
+                            <span class="line-clamp-2 text-[11px] leading-snug text-[var(--muted)]">{{ row.name }}</span>
+                        </div>
+                        <span class="flowos-dash-pulse-chip__pending tabular-nums text-amber-200">{{ row.pending }}</span>
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
+
+            <section v-if="(p.divisionCards || []).length" class="flowos-dash-bleed__section flowos-dash-bleed__section--divisions">
+                <h3 class="flowos-dash-bleed__title">{{ C.sectionDivisions }}</h3>
+                <div class="flowos-dash-division-grid--dense">
+                    <div
+                        v-for="d in p.divisionCards"
+                        :key="d.id"
+                        class="flowos-dash-division-card data-surface flex h-full min-h-0 flex-col border border-[var(--border)]/60 p-3"
+                    >
+                        <div class="flex items-start justify-between gap-2">
+                            <span
+                                class="rounded-md px-2 py-0.5 text-[10px] font-bold uppercase"
+                                :class="{
+                                    'bg-[var(--accent)]/15 text-[var(--accent)]': divisionBadgeKey(d.code_key) === 'gc',
+                                    'bg-violet-500/15 text-violet-300': divisionBadgeKey(d.code_key) === 'cp',
+                                    'bg-emerald-500/15 text-emerald-300': divisionBadgeKey(d.code_key) === 'dc',
+                                    'bg-amber-500/15 text-amber-200': divisionBadgeKey(d.code_key) === 'au',
+                                    'bg-white/10 text-[var(--muted)]': divisionBadgeKey(d.code_key) === 'default',
+                                }"
+                            >
+                                {{ d.short_code }}
+                            </span>
+                        </div>
+                        <p class="mt-1.5 text-[13px] font-semibold leading-snug text-[var(--text)]">{{ d.name }}</p>
+                        <p v-if="d.description" class="mt-1 line-clamp-2 text-[11px] leading-snug text-[var(--muted)]">{{ d.description }}</p>
+                        <div class="mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-2 text-[11px] text-[var(--muted)]">
+                            <span>{{ C.divisionJobs }} <strong class="text-[var(--text)]">{{ d.job_count }}</strong></span>
+                            <span>{{ C.divisionPending }} <strong class="text-amber-200">{{ d.pending_count }}</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
 
         <!-- Upcoming follow-ups -->
-        <section v-if="(p.upcomingFollowups || []).length">
+        <section v-if="(p.upcomingFollowups || []).length" id="flowos-dash-followups">
             <h3 class="mb-3 text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">{{ C.sectionFollowups }}</h3>
-            <ul class="divide-y divide-[var(--border)]/50 rounded-xl border border-[var(--border)]/60">
+            <ul class="flowos-dash-list-panel divide-y divide-[var(--border)]/50 rounded-xl border border-[var(--border)]/60 bg-[var(--surface)]">
                 <li
                     v-for="(fu, idx) in p.upcomingFollowups"
                     :key="idx"
@@ -93,53 +148,20 @@ function accent(code) {
             </ul>
         </section>
 
-        <!-- Division cards -->
-        <section v-if="(p.divisionCards || []).length">
-            <h3 class="mb-3 text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">{{ C.sectionDivisions }}</h3>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div
-                    v-for="d in p.divisionCards"
-                    :key="d.id"
-                    class="data-surface rounded-xl border border-[var(--border)]/60 p-4"
-                >
-                    <div class="flex items-start justify-between gap-2">
-                        <span
-                            class="rounded-md px-2 py-0.5 text-[10px] font-bold uppercase"
-                            :class="{
-                                'bg-[var(--accent)]/15 text-[var(--accent)]': divisionBadgeKey(d.code_key) === 'gc',
-                                'bg-violet-500/15 text-violet-300': divisionBadgeKey(d.code_key) === 'cp',
-                                'bg-emerald-500/15 text-emerald-300': divisionBadgeKey(d.code_key) === 'dc',
-                                'bg-amber-500/15 text-amber-200': divisionBadgeKey(d.code_key) === 'au',
-                                'bg-white/10 text-[var(--muted)]': divisionBadgeKey(d.code_key) === 'default',
-                            }"
-                        >
-                            {{ d.short_code }}
-                        </span>
-                    </div>
-                    <p class="mt-2 text-sm font-semibold text-[var(--text)]">{{ d.name }}</p>
-                    <p v-if="d.description" class="mt-1 text-[12px] text-[var(--muted)] line-clamp-2">{{ d.description }}</p>
-                    <div class="mt-3 flex gap-4 text-[12px] text-[var(--muted)]">
-                        <span>{{ C.divisionJobs }} <strong class="text-[var(--text)]">{{ d.job_count }}</strong></span>
-                        <span>{{ C.divisionPending }} <strong class="text-amber-200">{{ d.pending_count }}</strong></span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
         <!-- Recent jobs by division -->
         <section v-if="divisionCodesOrdered.length">
             <h3 class="mb-3 text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">{{ C.sectionRecentByDivision }}</h3>
-            <div class="space-y-6">
-                <div v-for="code in divisionCodesOrdered" :key="code">
+            <div class="flowos-dash-recent-stack space-y-6">
+                <div v-for="code in divisionCodesOrdered" :key="code" class="flowos-dash-recent-block">
                     <div
-                        class="mb-2 flex items-center gap-2 border-b pb-2"
+                        class="flowos-dash-recent-head mb-2 flex min-h-[2.25rem] items-center gap-2 border-b border-solid pb-2"
                         :style="{ borderColor: accent(code).border }"
                     >
-                        <span class="text-sm font-bold" :style="{ color: accent(code).head }">
+                        <span class="text-sm font-bold leading-none" :style="{ color: accent(code).head }">
                             {{ p.recentByDivision[code]?.name || code.toUpperCase() }}
                         </span>
                     </div>
-                    <div class="overflow-x-auto rounded-xl border border-[var(--border)]/40">
+                    <div class="flowos-dash-table-panel overflow-x-auto rounded-xl border border-[var(--border)]/40 bg-[var(--surface)]">
                         <table class="w-full min-w-[640px] border-collapse text-[13px]">
                             <thead class="bg-[var(--surface2)] text-[11px] uppercase text-[var(--muted)]">
                                 <tr>

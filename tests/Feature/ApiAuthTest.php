@@ -26,4 +26,15 @@ class ApiAuthTest extends TestCase
 
         $response->assertStatus(401);
     }
+
+    public function test_api_health_returns_ok_when_database_reachable(): void
+    {
+        $response = $this->getJson('/api/health');
+
+        $response->assertOk();
+        $response->assertJson([
+            'status' => 'ok',
+            'database' => true,
+        ]);
+    }
 }

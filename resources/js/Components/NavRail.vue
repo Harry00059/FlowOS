@@ -1,6 +1,18 @@
 <script setup>
-import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { shellSidebarMode } from '../composables/useAdminShellSidebar';
+import {
+    MAX_PINS,
+    PINS_STORAGE_KEY,
+    SECTIONS_OPEN_STORAGE_KEY,
+    SHELL_NAV_SECTION_ORDER,
+    isNavLinkActive,
+    longestActiveNavPath,
+    normalizeHrefKey,
+    sectionForNavItem,
+    shellNavIconClass,
+} from '../lib/shellNavShared';
 
 const props = defineProps({
     /** Primary shell links (Dashboard, Settings, …). */
@@ -9,69 +21,364 @@ const props = defineProps({
     aiItems: { type: Array, default: () => [] },
 });
 
-/** PrimeIcons class pairs (same pattern as PrimeVue showcase: `<i class="pi pi-…">`). */
-const iconMap = {
-    dashboard: 'pi pi-th-large',
-    jobs: 'pi pi-briefcase',
-    invoices: 'pi pi-receipt',
-    expenses: 'pi pi-wallet',
-    customers: 'pi pi-users',
-    employees: 'pi pi-id-card',
-    reports: 'pi pi-chart-bar',
-    settings: 'pi pi-cog',
-    approve: 'pi pi-check-circle',
-    checklist: 'pi pi-list-check',
-    key: 'pi pi-key',
-    home: 'pi pi-home',
-    grid: 'pi pi-th-large',
-    bills: 'pi pi-file',
-    spend: 'pi pi-credit-card',
-    people: 'pi pi-users',
-    logout: 'pi pi-sign-out',
-};
+const page = usePage();
 
-function iconClass(key) {
-    const k = typeof key === 'string' ? key : '';
+const navRootEl = ref(null);
+const pins = ref(/** @type {string[]} */ ([]));
+const sectionOpen = ref(/** @type {Record<string, boolean>} */ ({}));
+const pendingPath = ref('');
 
-    return iconMap[k] || 'pi pi-circle';
+let offStart = () => {};
+let offFinish = () => {};
+
+const rows = computed(() => (props.items || []).filter((i) => i.href));
+
+const aiRows = computed(() => (props.aiItems || []).filter((i) => i.href));
+
+const navPathname = computed(() => {
+    const u = page.url || '';
+    if (u.startsWith('/')) {
+        return u.split('?')[0] || '';
+    }
+    try {
+        return new URL(u, window.location.origin).pathname;
+    } catch {
+        return typeof window !== 'undefined' ? window.location.pathname : '';
+    }
+});
+
+const longestPath = computed(() => longestActiveNavPath(rows.value, navPathname.value));
+
+const isRail = computed(() => shellSidebarMode.value === 'rail');
+
+function loadPins() {
+    try {
+        const raw = localStorage.getItem(PINS_STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        pins.value = Array.isArray(arr) ? arr.slice(0, MAX_PINS).map(String) : [];
+    } catch {
+        pins.value = [];
+    }
 }
 
-function isActive(href) {
+function savePins() {
     try {
-        const u = new URL(href, window.location.origin);
+        localStorage.setItem(PINS_STORAGE_KEY, JSON.stringify(pins.value));
+    } catch {
+        //
+    }
+}
 
-        return u.pathname === window.location.pathname;
+function loadSectionOpen() {
+    try {
+        const raw = localStorage.getItem(SECTIONS_OPEN_STORAGE_KEY);
+        sectionOpen.value = raw && typeof raw === 'string' ? JSON.parse(raw) : {};
+    } catch {
+        sectionOpen.value = {};
+    }
+}
+
+function saveSectionOpen() {
+    try {
+        localStorage.setItem(SECTIONS_OPEN_STORAGE_KEY, JSON.stringify(sectionOpen.value));
+    } catch {
+        //
+    }
+}
+
+function isPinned(href) {
+    return pins.value.includes(normalizeHrefKey(href));
+}
+
+function togglePin(href, e) {
+    e?.preventDefault();
+    e?.stopPropagation();
+    const key = normalizeHrefKey(href);
+    const idx = pins.value.indexOf(key);
+    if (idx >= 0) {
+        pins.value = pins.value.filter((_, i) => i !== idx);
+    } else if (pins.value.length < MAX_PINS) {
+        pins.value = [...pins.value, key];
+    } else {
+        pins.value = [...pins.value.slice(1), key];
+    }
+    savePins();
+}
+
+function sectionIsOpen(name) {
+    if (sectionOpen.value[name] === undefined) {
+        return true;
+    }
+
+    return Boolean(sectionOpen.value[name]);
+}
+
+function toggleSection(name) {
+    const next = !sectionIsOpen(name);
+    sectionOpen.value = { ...sectionOpen.value, [name]: next };
+    saveSectionOpen();
+}
+
+const pinnedItems = computed(() => {
+    const set = new Set(pins.value);
+
+    return rows.value.filter((item) => set.has(normalizeHrefKey(item.href)));
+});
+
+const unpinnedItems = computed(() => {
+    const set = new Set(pins.value);
+
+    return rows.value.filter((item) => !set.has(normalizeHrefKey(item.href)));
+});
+
+const sectionsGrouped = computed(() => {
+    const map = new Map();
+    for (const item of unpinnedItems.value) {
+        const s = sectionForNavItem(item);
+        if (!map.has(s)) {
+            map.set(s, []);
+        }
+        map.get(s).push(item);
+    }
+    const out = [];
+    for (const name of SHELL_NAV_SECTION_ORDER) {
+        const items = map.get(name);
+        if (items?.length) {
+            out.push({ name, items });
+        }
+    }
+    for (const [name, items] of map) {
+        if (!SHELL_NAV_SECTION_ORDER.includes(name) && items.length) {
+            out.push({ name, items });
+        }
+    }
+
+    return out;
+});
+
+const railOrderedItems = computed(() => {
+    const seen = new Set();
+    const out = [];
+    for (const item of pinnedItems.value) {
+        const k = normalizeHrefKey(item.href);
+        if (!seen.has(k)) {
+            seen.add(k);
+            out.push(item);
+        }
+    }
+    for (const sec of sectionsGrouped.value) {
+        for (const item of sec.items) {
+            const k = normalizeHrefKey(item.href);
+            if (!seen.has(k)) {
+                seen.add(k);
+                out.push(item);
+            }
+        }
+    }
+
+    return out;
+});
+
+function linkActive(item) {
+    return isNavLinkActive(item, longestPath.value);
+}
+
+function linkPending(href) {
+    if (!pendingPath.value || !href) {
+        return false;
+    }
+    try {
+        return new URL(href, window.location.origin).pathname === pendingPath.value;
     } catch {
         return false;
     }
 }
 
-const rows = computed(() => props.items.filter((i) => i.href));
+function focusableNavLinks() {
+    const root = navRootEl.value;
+    if (!root) {
+        return [];
+    }
 
-const aiRows = computed(() => props.aiItems.filter((i) => i.href));
+    return [...root.querySelectorAll('a.nav-rail-link[href]')];
+}
+
+function onNavKeydown(e) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') {
+        return;
+    }
+    const links = focusableNavLinks();
+    if (!links.length) {
+        return;
+    }
+    const docActive = document.activeElement;
+    const i = links.indexOf(docActive);
+    if (i < 0) {
+        return;
+    }
+    e.preventDefault();
+    const delta = e.key === 'ArrowDown' ? 1 : -1;
+    const next = links[i + delta];
+    if (next) {
+        next.focus();
+    }
+}
+
+onMounted(() => {
+    loadPins();
+    loadSectionOpen();
+    const r1 = router.on('start', (event) => {
+        const url = event.detail?.visit?.url || '';
+        try {
+            pendingPath.value = new URL(url, window.location.origin).pathname;
+        } catch {
+            pendingPath.value = String(url).split('?')[0] || '';
+        }
+    });
+    const r2 = router.on('finish', () => {
+        pendingPath.value = '';
+    });
+    offStart = typeof r1 === 'function' ? r1 : () => {};
+    offFinish = typeof r2 === 'function' ? r2 : () => {};
+});
+
+onUnmounted(() => {
+    if (typeof offStart === 'function') {
+        offStart();
+    }
+    if (typeof offFinish === 'function') {
+        offFinish();
+    }
+});
+
+const longestAiPath = computed(() => longestActiveNavPath(aiRows.value, navPathname.value));
 </script>
 
 <template>
-    <!-- PrimeVue showcase pattern: layout-menu + menu-icon + pi pi-* -->
-    <nav class="flowos-layout-menu-nav h-full min-h-0" aria-label="Main">
-        <span class="menu-child-category flowos-menu-child-category">Navigate</span>
-        <ol class="layout-menu">
-            <li v-for="(item, idx) in rows" :key="idx">
-                <Link
-                    :href="item.href"
-                    :title="item.label"
-                    :aria-current="isActive(item.href) || item.active ? 'page' : undefined"
-                    class="nav-rail-link layout-menu-link"
-                    :class="{ 'nav-rail-link--active router-link-active': isActive(item.href) || item.active }"
-                    :style="{ '--nav-stagger': idx }"
+    <nav
+        ref="navRootEl"
+        class="flowos-layout-menu-nav flowos-nav-rail-root h-full min-h-0"
+        aria-label="Main"
+        @keydown="onNavKeydown"
+    >
+        <!-- Rail: single stack, icon tooltips via data-nav-tip -->
+        <template v-if="isRail">
+            <ol class="layout-menu layout-menu--rail-flat">
+                <li v-for="(item, idx) in railOrderedItems" :key="'r-' + normalizeHrefKey(item.href)">
+                    <Link
+                        :href="item.href"
+                        :title="item.label"
+                        :aria-current="linkActive(item) || item.active ? 'page' : undefined"
+                        :data-nav-tip="item.label"
+                        class="nav-rail-link layout-menu-link"
+                        :class="{
+                            'nav-rail-link--active router-link-active': linkActive(item) || item.active,
+                            'nav-rail-link--pending': linkPending(item.href),
+                        }"
+                        :style="{ '--nav-stagger': idx }"
+                    >
+                        <span class="menu-icon nav-rail-icon" aria-hidden="true">
+                            <i :class="shellNavIconClass(item.icon)" />
+                        </span>
+                        <span class="shell-sidebar-label nav-rail-label">{{ item.label }}</span>
+                    </Link>
+                </li>
+            </ol>
+        </template>
+
+        <!-- Expanded: pinned + grouped sections -->
+        <template v-else>
+            <div
+                v-if="pinnedItems.length"
+                class="flowos-nav-section flowos-nav-section--pinned"
+            >
+                <div class="flowos-nav-section__masthead" role="presentation">
+                    <span class="flowos-nav-section__title">Pinned</span>
+                </div>
+                <ol class="layout-menu">
+                    <li v-for="(item, idx) in pinnedItems" :key="'p-' + normalizeHrefKey(item.href)">
+                        <div class="nav-rail-row">
+                            <Link
+                                :href="item.href"
+                                :title="item.label"
+                                :aria-current="linkActive(item) || item.active ? 'page' : undefined"
+                                class="nav-rail-link layout-menu-link nav-rail-link--main"
+                                :class="{
+                                    'nav-rail-link--active router-link-active': linkActive(item) || item.active,
+                                    'nav-rail-link--pending': linkPending(item.href),
+                                }"
+                                :style="{ '--nav-stagger': idx }"
+                            >
+                                <span class="menu-icon nav-rail-icon" aria-hidden="true">
+                                    <i :class="shellNavIconClass(item.icon)" />
+                                </span>
+                                <span class="shell-sidebar-label nav-rail-label">{{ item.label }}</span>
+                            </Link>
+                            <button
+                                type="button"
+                                class="nav-rail-pin-btn"
+                                title="Remove from pinned"
+                                :aria-label="'Unpin ' + item.label"
+                                :aria-pressed="true"
+                                @click="togglePin(item.href, $event)"
+                            >
+                                <i class="pi pi-star-fill" aria-hidden="true" />
+                            </button>
+                        </div>
+                    </li>
+                </ol>
+            </div>
+
+            <details
+                v-for="(section, sIdx) in sectionsGrouped"
+                :key="section.name"
+                class="flowos-nav-section"
+                :open="sectionIsOpen(section.name)"
+            >
+                <summary
+                    class="flowos-nav-section__summary"
+                    @click.prevent="toggleSection(section.name)"
                 >
-                    <span class="menu-icon nav-rail-icon" aria-hidden="true">
-                        <i :class="iconClass(item.icon)" />
-                    </span>
-                    <span class="shell-sidebar-label nav-rail-label">{{ item.label }}</span>
-                </Link>
-            </li>
-        </ol>
+                    <span class="flowos-nav-section__title">{{ section.name }}</span>
+                    <i class="flowos-nav-section__chev pi pi-angle-down" aria-hidden="true" />
+                </summary>
+                <ol class="layout-menu">
+                    <li v-for="(item, idx) in section.items" :key="section.name + '-' + normalizeHrefKey(item.href)">
+                        <div class="nav-rail-row">
+                            <Link
+                                :href="item.href"
+                                :title="item.label"
+                                :aria-current="linkActive(item) || item.active ? 'page' : undefined"
+                                class="nav-rail-link layout-menu-link nav-rail-link--main"
+                                :class="{
+                                    'nav-rail-link--active router-link-active': linkActive(item) || item.active,
+                                    'nav-rail-link--pending': linkPending(item.href),
+                                }"
+                                :style="{ '--nav-stagger': sIdx * 4 + idx }"
+                            >
+                                <span class="menu-icon nav-rail-icon" aria-hidden="true">
+                                    <i :class="shellNavIconClass(item.icon)" />
+                                </span>
+                                <span class="shell-sidebar-label nav-rail-label">{{ item.label }}</span>
+                            </Link>
+                            <button
+                                type="button"
+                                class="nav-rail-pin-btn"
+                                :title="isPinned(item.href) ? 'Unpin' : 'Pin to top'"
+                                :aria-label="(isPinned(item.href) ? 'Unpin ' : 'Pin ') + item.label"
+                                :aria-pressed="isPinned(item.href)"
+                                @click="togglePin(item.href, $event)"
+                            >
+                                <i
+                                    :class="isPinned(item.href) ? 'pi pi-star-fill' : 'pi pi-star'"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </div>
+                    </li>
+                </ol>
+            </details>
+        </template>
 
         <div
             class="flowos-nav-ai-block"
@@ -82,18 +389,34 @@ const aiRows = computed(() => props.aiItems.filter((i) => i.href));
             <span class="menu-child-category flowos-menu-child-category flowos-sidebar-ai-head">
                 <span class="flowos-sidebar-ai-head__brand">FlowOS</span><span class="flowos-sidebar-ai-head__accent"> AI</span>
             </span>
-            <ol class="layout-menu layout-menu--flowos-ai" aria-label="FlowOS AI">
+
+            <p
+                v-if="aiRows.length === 0 && !isRail"
+                class="flowos-nav-ai-empty"
+            >
+                Shortcuts for AI-assisted workflows will show here when enabled for your workspace.
+            </p>
+
+            <ol
+                v-if="aiRows.length"
+                class="layout-menu layout-menu--flowos-ai"
+                aria-label="FlowOS AI"
+            >
                 <li v-for="(item, idx) in aiRows" :key="'ai-' + idx">
                     <Link
                         :href="item.href"
                         :title="item.label"
-                        :aria-current="isActive(item.href) || item.active ? 'page' : undefined"
+                        :aria-current="isNavLinkActive(item, longestAiPath) || item.active ? 'page' : undefined"
+                        :data-nav-tip="isRail ? item.label : undefined"
                         class="nav-rail-link layout-menu-link"
-                        :class="{ 'nav-rail-link--active router-link-active': isActive(item.href) || item.active }"
+                        :class="{
+                            'nav-rail-link--active router-link-active': isNavLinkActive(item, longestAiPath) || item.active,
+                            'nav-rail-link--pending': linkPending(item.href),
+                        }"
                         :style="{ '--nav-stagger': idx }"
                     >
                         <span class="menu-icon nav-rail-icon" aria-hidden="true">
-                            <i :class="iconClass(item.icon)" />
+                            <i :class="shellNavIconClass(item.icon)" />
                         </span>
                         <span class="shell-sidebar-label nav-rail-label">{{ item.label }}</span>
                     </Link>

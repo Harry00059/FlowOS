@@ -38,20 +38,6 @@ class CustomersDirectoryController extends Controller
             default => EmployeeSidebarNav::items('customers-directory'),
         };
 
-        $breadcrumbRootUrl = match ($role) {
-            'admin' => route('admin.dashboard'),
-            'employee' => route('employee.dashboard'),
-            'accountant' => route('accountant.dashboard'),
-            default => route('employee.dashboard'),
-        };
-
-        $breadcrumbRootLabel = match ($role) {
-            'admin' => 'Dashboard',
-            'employee' => 'Home',
-            'accountant' => 'Home',
-            default => 'Home',
-        };
-
         $emptyStats = ['all_total' => 0, 'active_cust' => 0, 'new_this_month' => 0];
         $emptyPayload = array_merge([
             'shellNav' => $adminNav,
@@ -60,8 +46,6 @@ class CustomersDirectoryController extends Controller
                 'accountant' => 'customers',
                 default => 'dashboard',
             },
-            'breadcrumbRootUrl' => $breadcrumbRootUrl,
-            'breadcrumbRootLabel' => $breadcrumbRootLabel,
             'routeName' => $routeName,
             'role' => $role,
             'hasTable' => false,
@@ -245,8 +229,6 @@ class CustomersDirectoryController extends Controller
                 'accountant' => 'customers',
                 default => 'dashboard',
             },
-            'breadcrumbRootUrl' => $breadcrumbRootUrl,
-            'breadcrumbRootLabel' => $breadcrumbRootLabel,
             'routeName' => $routeName,
             'role' => $role,
             'hasTable' => true,

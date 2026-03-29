@@ -25,15 +25,11 @@ body.app-shell .admin-page.flowos-page .admin-page-standard.admin-page-standard-
     isolation: isolate;
 }
 
-/* Single chrome block in vertical stack (breadcrumb + H1) */
+/* Single chrome block in vertical stack */
 .admin-page-intro {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-}
-
-.admin-page-intro .admin-breadcrumb {
-    margin-bottom: 0;
 }
 
 .admin-page-intro .admin-page-header {

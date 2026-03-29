@@ -155,6 +155,7 @@ final class FlowchatEmbedService
         Cache::forget("flowchat:thread:{$threadId}:messages:50");
         DispatchFlowchatLegacyPushJob::dispatch($threadId, $text, (int) $user->id);
 
+
         return null;
     }
 

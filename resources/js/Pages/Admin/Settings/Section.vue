@@ -6,11 +6,6 @@ import AppShell from '../../../Layouts/AppShell.vue';
 const page = usePage();
 const p = computed(() => page.props);
 
-const breadcrumbs = computed(() => [
-    { label: 'Settings', href: p.value.settingsHubUrl },
-    { label: p.value.sectionMeta?.title || 'Section' },
-]);
-
 function sectionFormFields() {
     const s = page.props.section;
     const st = page.props.settings || {};
@@ -106,7 +101,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <AppShell :title="p.sectionMeta?.title || 'Settings'" :breadcrumbs="breadcrumbs">
+    <AppShell :title="p.sectionMeta?.title || 'Settings'">
         <div class="settings-lab settings-lab--section [&_input]:font-[inherit] [&_select]:font-[inherit]">
             <div class="settings-lab__bg" aria-hidden="true" />
 

@@ -139,7 +139,7 @@ final class EmployeeDashboard
     }
 
     /**
-     * Alpine `employeeDashboardAi()` bootstrap payload (URLs + POST bodies).
+     * Employee dashboard AI quick-actions payload (URLs + POST bodies) for Inertia/Vue.
      *
      * @param  array<string, mixed>  $agg
      * @param  Collection<int, object{area: string, count: int, job_numbers: list<string>}>  $jobsByArea

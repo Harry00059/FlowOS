@@ -17,7 +17,11 @@
   .admin-main .admin-topbar,
   .main .emp-topbar,
   .sst-kpi-enter,
-  .sst-row-animate {
+  .sst-row-animate,
+  .flowos-drawer-fade-enter-active,
+  .flowos-drawer-fade-leave-active,
+  .flowos-drawer-fade-enter-active .flowos-mobile-drawer-sheet,
+  .flowos-drawer-fade-leave-active .flowos-mobile-drawer-sheet {
     animation: none !important;
     transition: none !important;
   }
@@ -25,6 +29,29 @@
   .sst-reveal-left,
   .sst-reveal-scale {
     opacity: 1 !important;
+    transform: none !important;
+  }
+  .flowos-drawer-fade-enter-from,
+  .flowos-drawer-fade-leave-to {
+    opacity: 1 !important;
+  }
+  .flowos-drawer-fade-enter-from .flowos-mobile-drawer-sheet,
+  .flowos-drawer-fade-leave-to .flowos-mobile-drawer-sheet {
+    transform: none !important;
+  }
+  .flowos-shell-dialog,
+  .flowos-flash-enter,
+  .flowos-flash-enter-active,
+  .flowos-flash-leave-active,
+  .flowos-welcome-card {
+    animation: none !important;
+    transition: none !important;
+  }
+  .flowos-widget-gravity,
+  .flowos-div-spark__line {
+    animation: none !important;
+  }
+  .flowos-widget-gravity {
     transform: none !important;
   }
 }
@@ -494,6 +521,61 @@ textarea:focus {
 .sst-pay-progress {
   transition: width 0.9s var(--ease-spring) 0.2s !important;
   will-change: width;
+}
+
+/* Shell: keyboard shortcuts dialog (Inertia AppShell) */
+.flowos-shell-dialog {
+  animation: sst-modal-in var(--anim-fast) var(--ease-spring);
+  will-change: transform, opacity;
+}
+
+/* Flash messages — main column (legacy class + Vue <Transition name="flowos-flash">) */
+.flowos-flash-enter {
+  animation: flowos-flash-in var(--motion-normal, 280ms) var(--motion-ease, cubic-bezier(0.4, 0, 0.2, 1)) both;
+}
+@keyframes flowos-flash-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.flowos-flash-enter-active,
+.flowos-flash-leave-active {
+  transition:
+    opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.flowos-flash-enter-from,
+.flowos-flash-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.flowos-welcome-card {
+  animation: sst-modal-in var(--anim-fast) var(--ease-spring) both;
+}
+
+/* Mobile nav drawer — enter/leave (AppShell) */
+.flowos-drawer-fade-enter-active,
+.flowos-drawer-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.flowos-drawer-fade-enter-from,
+.flowos-drawer-fade-leave-to {
+  opacity: 0;
+}
+.flowos-drawer-fade-enter-active .flowos-mobile-drawer-sheet,
+.flowos-drawer-fade-leave-active .flowos-mobile-drawer-sheet {
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.flowos-drawer-fade-enter-from .flowos-mobile-drawer-sheet,
+.flowos-drawer-fade-leave-to .flowos-mobile-drawer-sheet {
+  transform: translateY(100%);
 }
 
 /* Narrow: no [class*="modal"] — avoids FlowChat fc-modal-* */

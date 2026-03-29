@@ -6,11 +6,6 @@ import AppShell from '../../../Layouts/AppShell.vue';
 const page = usePage();
 const p = computed(() => page.props);
 
-const breadcrumbs = computed(() => [
-    { label: 'Dashboard', href: p.value.flowos?.homeUrl || '/admin' },
-    { label: 'Expenses' },
-]);
-
 function formatInr(n) {
     const v = Number(n) || 0;
 
@@ -112,7 +107,7 @@ function onMonthInput(e) {
 </script>
 
 <template>
-    <AppShell title="Expenses" :breadcrumbs="breadcrumbs">
+    <AppShell title="Expenses">
         <div class="admin-page-standard admin-page-stack admin-expenses-page [&_input]:font-[inherit] [&_select]:font-[inherit]">
             <div class="mb-6">
                 <h2 class="text-2xl font-bold tracking-tight text-[var(--text)]">Expenses</h2>

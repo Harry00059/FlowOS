@@ -1,3 +1,4 @@
+/** Login page preloader API (`SSTPreloader`); loaded by `Auth/Login.vue`. */
 (function (global) {
     var shown = false;
 

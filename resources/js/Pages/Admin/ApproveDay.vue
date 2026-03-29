@@ -6,11 +6,6 @@ import AppShell from '../../Layouts/AppShell.vue';
 const page = usePage();
 const p = computed(() => page.props);
 
-const breadcrumbs = computed(() => [
-    { label: 'Dashboard', href: p.value.flowos?.homeUrl || '/admin' },
-    { label: 'Daily job approval' },
-]);
-
 const divBadgeTw = {
     GC: 'bg-yellow-500 text-gray-900',
     CP: 'bg-violet-600 text-white',
@@ -82,7 +77,7 @@ function submitApproveAll() {
 </script>
 
 <template>
-    <AppShell title="Daily job approval" :breadcrumbs="breadcrumbs">
+    <AppShell title="Daily job approval">
         <div class="mb-6">
             <div class="flex flex-wrap items-center gap-3">
                 <span

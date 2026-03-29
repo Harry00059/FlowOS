@@ -3,6 +3,7 @@ import { smartNoteTypeEmoji } from '../../../../lib/smartNoteEmoji';
 
 const props = defineProps({
     jn: { type: Object, required: true },
+    resolvingId: { type: Number, default: 0 },
 });
 
 const emit = defineEmits(['resolve']);
@@ -45,10 +46,11 @@ function onResolve() {
             <button
                 v-else
                 type="button"
-                class="jn-resolve-btn ml-auto rounded-md border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-500"
+                class="jn-resolve-btn ml-auto rounded-md border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-500 disabled:opacity-45"
+                :disabled="resolvingId !== 0 && resolvingId === Number(jn.id)"
                 @click="onResolve"
             >
-                Resolve
+                {{ resolvingId === Number(jn.id) ? '…' : 'Resolve' }}
             </button>
         </div>
         <p class="mt-2 whitespace-pre-wrap text-[13px] text-[var(--text)]">{{ jn.note }}</p>

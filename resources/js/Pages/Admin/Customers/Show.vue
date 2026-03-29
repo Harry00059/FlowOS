@@ -17,11 +17,6 @@ const props = defineProps({
 
 const copied = ref(false);
 
-const breadcrumbs = computed(() => [
-    { label: 'Customers', href: '/admin/customers' },
-    { label: 'Profile' },
-]);
-
 function fmtDate(iso) {
     if (!iso) {
         return '—';
@@ -70,7 +65,7 @@ function goJob(jobId) {
     <div>
         <Head :title="`${customer.name || 'Customer'} — SST Ventures OS`" />
 
-        <AppShell :title="customer.name || 'Customer'" :breadcrumbs="breadcrumbs">
+        <AppShell :title="customer.name || 'Customer'">
             <div class="admin-cust-profile space-y-6">
                 <div class="flex flex-wrap items-start justify-between gap-4">
                     <div>

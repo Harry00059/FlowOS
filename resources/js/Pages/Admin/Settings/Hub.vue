@@ -6,8 +6,6 @@ import AppShell from '../../../Layouts/AppShell.vue';
 const page = usePage();
 const p = computed(() => page.props);
 
-const breadcrumbs = computed(() => [{ label: 'Settings' }]);
-
 onMounted(() => {
     document.body.classList.add('settings-lab-body');
 });
@@ -17,7 +15,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <AppShell title="Settings" :breadcrumbs="breadcrumbs">
+    <AppShell title="Settings">
         <div class="settings-lab settings-lab--hub [&_input]:font-[inherit] [&_select]:font-[inherit]">
             <div class="settings-lab__bg settings-lab__bg--hub" aria-hidden="true" />
 

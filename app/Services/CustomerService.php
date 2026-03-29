@@ -33,9 +33,9 @@ class CustomerService
 
     /** @var array<int, array{code: string, label: string, color: string, bg: string}> */
     private const DIV_META = [
-        1 => ['code' => 'GC', 'label' => 'Greenchip Solutions', 'color' => '#FFEE32', 'bg' => 'rgba(255,238,50,.15)'],
-        2 => ['code' => 'CP', 'label' => 'Cards & Printers', 'color' => '#7C3AED', 'bg' => 'rgba(124,58,237,.15)'],
-        3 => ['code' => 'DC', 'label' => 'Digital Copier', 'color' => '#059669', 'bg' => 'rgba(5,150,105,.15)'],
+        1 => ['code' => 'GC', 'label' => 'SST Greenchip Solutions', 'color' => '#FFEE32', 'bg' => 'rgba(255,238,50,.15)'],
+        2 => ['code' => 'CP', 'label' => 'SST Cards & Printers', 'color' => '#7C3AED', 'bg' => 'rgba(124,58,237,.15)'],
+        3 => ['code' => 'DC', 'label' => 'Digital Copier Centre', 'color' => '#059669', 'bg' => 'rgba(5,150,105,.15)'],
         4 => ['code' => 'AU', 'label' => 'Automation', 'color' => '#D97706', 'bg' => 'rgba(217,119,6,.15)'],
     ];
 
@@ -89,7 +89,6 @@ class CustomerService
 
     /**
      * @return array{
-     *     showAdminCustomersBreadcrumb: bool,
      *     showEmployeeAddCustomerButton: bool,
      *     showAdminCustomerTableActions: bool,
      *     showEmployeeEmptyStateAddCustomer: bool
@@ -98,7 +97,6 @@ class CustomerService
     public static function customersDirectoryUiFlags(string $role): array
     {
         return [
-            'showAdminCustomersBreadcrumb' => $role === 'admin',
             'showEmployeeAddCustomerButton' => $role === 'employee',
             'showAdminCustomerTableActions' => $role === 'admin',
             'showEmployeeEmptyStateAddCustomer' => $role === 'employee',
@@ -174,24 +172,23 @@ class CustomerService
         };
         unset($shell['adminNav']);
 
+        $analytics = $this->crmAnalyticsAndRelations($customer, $row, $role);
+        $invTotal = (float) ($analytics['invTotal'] ?? 0);
+        $totalJobAmount = (float) ($analytics['totalJobAmount'] ?? 0);
+
+        $analytics['crmHeavy'] = Inertia::defer(function () use ($customer, $row, $role, $invTotal, $totalJobAmount) {
+            return $this->crmHeavyPayload($customer, $row, $role, $invTotal, $totalJobAmount);
+        }, 'crm');
+
         $payload = array_merge($shell, [
             'role' => $request->user()->role,
             'customerId' => $customer,
             'customer' => $row,
             'crmActionUrl' => route('crm.customers.action', $customer),
             'contactLogUrl' => route('crm.customers.contact', $customer),
-        ], $this->crmAnalyticsAndRelations($customer, $row, $role));
+        ], $analytics);
 
-        return Inertia::render('Crm/Customers/Show', $this->toInertiaArray($payload));
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     * @return array<string, mixed>
-     */
-    private function toInertiaArray(array $payload): array
-    {
-        return json_decode(json_encode($payload, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+        return Inertia::render('Crm/Customers/Show', $payload);
     }
 
     /**
@@ -398,20 +395,14 @@ class CustomerService
             'admin' => [
                 'adminNav' => AdminSidebarNav::items('customers'),
                 'mobileNavActive' => 'customers',
-                'breadcrumbRootUrl' => route('admin.dashboard'),
-                'breadcrumbRootLabel' => 'Dashboard',
             ],
             'accountant' => [
                 'adminNav' => AccountantSidebarNav::items('customers'),
                 'mobileNavActive' => 'customers',
-                'breadcrumbRootUrl' => route('accountant.dashboard'),
-                'breadcrumbRootLabel' => 'Dashboard',
             ],
             default => [
                 'adminNav' => EmployeeSidebarNav::items('customers'),
                 'mobileNavActive' => 'customers-directory',
-                'breadcrumbRootUrl' => route('employee.dashboard'),
-                'breadcrumbRootLabel' => 'Workspace',
             ],
         };
     }
@@ -433,20 +424,20 @@ class CustomerService
         $divId = (int) ($customer->division_id ?? 0);
         $div = self::DIV_META[$divId] ?? null;
 
-        $jobs = $this->loadJobs($customerId);
-        $totalJobs = $jobs->count();
-        $activeJobs = $jobs->where('status', 'In Progress')->count();
-        $doneJobs = $jobs->whereIn('status', ['Completed', 'Delivered'])->count();
-        $totalJobAmount = $jobs->sum(fn ($j) => (float) ($j->total_amount ?? 0));
+        $jobRows = $this->crmJobRowsForKpis($customerId);
+        $totalJobs = $jobRows->count();
+        $activeJobs = $jobRows->where('status', 'In Progress')->count();
+        $doneJobs = $jobRows->whereIn('status', ['Completed', 'Delivered'])->count();
+        $totalJobAmount = $jobRows->sum(fn ($j) => (float) ($j->total_amount ?? 0));
 
         $ym = now()->format('Y-m');
         $prevYm = now()->subMonth()->format('Y-m');
-        $jobsThisMonth = $jobs->filter(function ($j) use ($ym) {
+        $jobsThisMonth = $jobRows->filter(function ($j) use ($ym) {
             $t = $j->start_time ?? $j->created_at ?? null;
 
             return $t && str_starts_with((string) $t, $ym);
         })->count();
-        $jobsPrevMonth = $jobs->filter(function ($j) use ($prevYm) {
+        $jobsPrevMonth = $jobRows->filter(function ($j) use ($prevYm) {
             $t = $j->start_time ?? $j->created_at ?? null;
 
             return $t && str_starts_with((string) $t, $prevYm);
@@ -454,7 +445,7 @@ class CustomerService
         $jobTrend = $jobsThisMonth - $jobsPrevMonth;
 
         $lastJobTs = null;
-        foreach ($jobs as $j) {
+        foreach ($jobRows as $j) {
             $t = strtotime((string) ($j->start_time ?? $j->created_at ?? '')) ?: null;
             if ($t && ($lastJobTs === null || $t > $lastJobTs)) {
                 $lastJobTs = $t;
@@ -471,16 +462,9 @@ class CustomerService
         $aov = $invoiceCount > 0 ? ($invTotal / $invoiceCount) : ($totalJobs > 0 ? ($totalJobAmount / $totalJobs) : 0.0);
         $paySpeed = $this->paySpeedDays($customerId);
 
-        [$isTop10, $maxRev] = $this->topTierRevenueMeta($customerId, $invTotal);
+        [$isTop10, $maxRev] = $this->topTierRevenueMeta($invTotal);
 
-        $maxJobsAll = (int) (DB::table('jobs')
-            ->select('customer_id', DB::raw('COUNT(*) as c'))
-            ->groupBy('customer_id')
-            ->pluck('c')
-            ->max() ?? 1);
-        if ($maxJobsAll < 1) {
-            $maxJobsAll = 1;
-        }
+        $maxJobsAll = $this->crmMaxJobCountPerCustomer();
 
         $revScore = min(35, (int) round(($invTotal / max($maxRev, 1)) * 35));
         $freqScore = min(35, (int) round(($totalJobs / $maxJobsAll) * 35));
@@ -523,13 +507,6 @@ class CustomerService
         $activityTs = $actCandidates !== [] ? max($actCandidates) : null;
         $daysSinceActivity = $activityTs !== null ? (int) floor((time() - $activityTs) / 86400) : null;
 
-        $invoicesByJob = $this->invoicesByJob($customerId);
-        $itemsByJob = $this->invoiceItemsByJob($customerId);
-        $attachments = $this->loadAttachments($customerId);
-        $contactLog = $this->loadContactLog($customerId);
-
-        $adminProfit = $role === 'admin' ? $this->adminProfit($customerId, $jobs, $totalJobAmount, $invTotal) : null;
-
         $mapsQuery = trim((string) (($customer->area ?? '').' '.($customer->address ?? '')));
         $mapsUrl = $mapsQuery !== ''
             ? 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($mapsQuery)
@@ -553,8 +530,6 @@ class CustomerService
         $customerWhatsappHref = ! empty($customer->mobile)
             ? 'https://wa.me/'.WhatsAppNumber::forUrl((string) $customer->mobile)
             : null;
-        $statusMap = $this->jobStatusMap();
-        $jobTimelineItems = $this->buildJobTimelineItems($jobs, $role, $customerId, $name, $invoicesByJob, $itemsByJob, $statusMap);
 
         return [
             'div' => $div,
@@ -563,8 +538,6 @@ class CustomerService
             'avatarColor' => $avatarColor,
             'statusChipClass' => $statusChipClass,
             'customerWhatsappHref' => $customerWhatsappHref,
-            'jobTimelineItems' => $jobTimelineItems,
-            'jobs' => $jobs,
             'totalJobs' => $totalJobs,
             'activeJobs' => $activeJobs,
             'doneJobs' => $doneJobs,
@@ -587,15 +560,54 @@ class CustomerService
             'loyaltyBadge' => $loyaltyBadge,
             'typeBadge' => $typeBadge,
             'daysSinceActivity' => $daysSinceActivity,
-            'invoicesByJob' => $invoicesByJob,
-            'itemsByJob' => $itemsByJob,
-            'attachments' => $attachments,
-            'contactLog' => $contactLog,
-            'adminProfit' => $adminProfit,
             'mapsUrl' => $mapsUrl,
-            'statusMap' => $statusMap,
             'crmUrls' => $urls,
         ];
+    }
+
+    /**
+     * Deferred CRM payload (second Inertia request, group "crm"): full job timeline + files + log + admin profit.
+     *
+     * @return array{jobTimelineItems: list<array<string, mixed>>, attachments: list<object>, contactLog: list<object>, adminProfit: array<string, mixed>|null}
+     */
+    private function crmHeavyPayload(int $customerId, object $customer, string $role, float $invTotal, float $totalJobAmount): array
+    {
+        $jobs = $this->loadJobs($customerId);
+        $name = (string) ($customer->name ?? '');
+        $invoicesByJob = $this->invoicesByJob($customerId);
+        $jobIdList = $jobs->pluck('id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $itemsByJob = $this->invoiceItemsByJobForJobs($customerId, $jobIdList);
+        $statusMap = $this->jobStatusMap();
+        $jobTimelineItems = $this->buildJobTimelineItems($jobs, $role, $customerId, $name, $invoicesByJob, $itemsByJob, $statusMap);
+
+        return [
+            'jobTimelineItems' => $jobTimelineItems,
+            'attachments' => $this->loadAttachments($customerId),
+            'contactLog' => $this->loadContactLog($customerId),
+            'adminProfit' => $role === 'admin' ? $this->adminProfit($customerId, $totalJobAmount, $invTotal) : null,
+        ];
+    }
+
+    /**
+     * Minimal job rows for CRM KPIs (no employee join) — faster initial paint than {@see loadJobs()}.
+     *
+     * @return Collection<int, object>
+     */
+    private function crmJobRowsForKpis(int $customerId): Collection
+    {
+        if (! Schema::hasTable('jobs')) {
+            return collect();
+        }
+
+        $q = DB::table('jobs')->where('customer_id', $customerId)
+            ->select(['id', 'status', 'total_amount', 'start_time', 'created_at']);
+
+        if (Schema::hasColumn('jobs', 'start_time')) {
+            $q->orderByDesc('start_time');
+        }
+        $q->orderByDesc('id');
+
+        return $q->get();
     }
 
     /**
@@ -770,9 +782,32 @@ class CustomerService
     }
 
     /**
+     * Max job count for any single customer (for CRM value score). One aggregate query — no full table into PHP.
+     */
+    private function crmMaxJobCountPerCustomer(): int
+    {
+        if (! Schema::hasTable('jobs')) {
+            return 1;
+        }
+
+        try {
+            $row = DB::selectOne(
+                'SELECT MAX(cnt) AS m FROM (SELECT COUNT(*) AS cnt FROM jobs GROUP BY customer_id) x'
+            );
+            $m = (int) ($row->m ?? 0);
+
+            return max(1, $m);
+        } catch (\Throwable) {
+            return 1;
+        }
+    }
+
+    /**
+     * Top-decile revenue flag + max customer revenue for scoring — fixed small number of SQL round-trips, no pluck-all.
+     *
      * @return array{0: bool, 1: float}
      */
-    private function topTierRevenueMeta(int $customerId, float $invTotal): array
+    private function topTierRevenueMeta(float $invTotal): array
     {
         $maxRev = 1.0;
         $isTop10 = false;
@@ -782,22 +817,29 @@ class CustomerService
         }
 
         try {
-            $allRevs = DB::table('invoices')
-                ->selectRaw('customer_id, SUM(final_total) AS rev')
-                ->groupBy('customer_id')
-                ->havingRaw('SUM(final_total) > 0')
-                ->pluck('rev')
-                ->map(fn ($v) => (float) $v)
-                ->sortDesc()
-                ->values()
-                ->all();
+            $maxRow = DB::selectOne(
+                'SELECT MAX(rev) AS m FROM (
+                    SELECT SUM(final_total) AS rev FROM invoices GROUP BY customer_id HAVING SUM(final_total) > 0
+                ) t'
+            );
+            $maxRev = max(1.0, (float) ($maxRow->m ?? 1.0));
 
-            rsort($allRevs, SORT_NUMERIC);
-            $maxRev = (float) ($allRevs[0] ?? 1);
-            $n = count($allRevs);
+            $countRow = DB::selectOne(
+                'SELECT COUNT(*) AS n FROM (
+                    SELECT customer_id FROM invoices GROUP BY customer_id HAVING SUM(final_total) > 0
+                ) c'
+            );
+            $n = (int) ($countRow->n ?? 0);
+
             if ($n >= 5 && $invTotal > 0) {
-                $idx = max(0, (int) ceil($n * 0.1) - 1);
-                $threshold = (float) ($allRevs[$idx] ?? 0);
+                $offset = max(0, (int) ceil($n * 0.1) - 1);
+                $threshRow = DB::selectOne(
+                    'SELECT rev FROM (
+                        SELECT SUM(final_total) AS rev FROM invoices GROUP BY customer_id HAVING SUM(final_total) > 0
+                    ) x ORDER BY rev DESC LIMIT 1 OFFSET ?',
+                    [$offset]
+                );
+                $threshold = (float) ($threshRow->rev ?? 0);
                 $isTop10 = $invTotal >= $threshold;
             }
         } catch (\Throwable) {
@@ -917,10 +959,17 @@ class CustomerService
     }
 
     /**
+     * Line items only for given job IDs (same jobs as the CRM timeline) — avoids scanning every historical line for the customer.
+     *
+     * @param  list<int>  $jobIds
      * @return array<int, list<object>>
      */
-    private function invoiceItemsByJob(int $customerId): array
+    private function invoiceItemsByJobForJobs(int $customerId, array $jobIds): array
     {
+        if ($jobIds === []) {
+            return [];
+        }
+
         if (! Schema::hasTable('invoice_items') || ! Schema::hasTable('invoices')) {
             return [];
         }
@@ -933,7 +982,7 @@ class CustomerService
             $rows = DB::table('invoice_items as ii')
                 ->join('invoices as i', 'i.id', '=', 'ii.invoice_id')
                 ->where('i.customer_id', $customerId)
-                ->whereNotNull('i.job_id')
+                ->whereIn('i.job_id', $jobIds)
                 ->select('i.job_id', 'ii.item_name', 'ii.qty', 'ii.total')
                 ->get();
         } catch (\Throwable) {
@@ -1014,10 +1063,9 @@ class CustomerService
     }
 
     /**
-     * @param  Collection<int, object>  $jobs
      * @return array{revenue: float, cost: float, profit: float, from_jobs: bool}|null
      */
-    private function adminProfit(int $customerId, Collection $jobs, float $totalJobAmount, float $invTotal): ?array
+    private function adminProfit(int $customerId, float $totalJobAmount, float $invTotal): ?array
     {
         if (! Schema::hasTable('invoices')) {
             return null;
@@ -1038,7 +1086,9 @@ class CustomerService
             $fromJobs = false;
             if ($rev == 0.0 && $totalJobAmount > 0) {
                 $rev = $totalJobAmount;
-                $cost = $jobs->sum(fn ($j) => (float) ($j->purchase_cost ?? 0));
+                $cost = Schema::hasColumn('jobs', 'purchase_cost')
+                    ? (float) DB::table('jobs')->where('customer_id', $customerId)->sum('purchase_cost')
+                    : 0.0;
                 $fromJobs = true;
             }
 

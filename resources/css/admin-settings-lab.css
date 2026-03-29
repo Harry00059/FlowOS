@@ -19,7 +19,7 @@
     width: 100%;
 }
 
-/* Tight vertical rhythm: page content sits close under breadcrumbs */
+/* Tight vertical rhythm at top of settings shell */
 .settings-lab__shell.admin-page-stack {
     gap: 0.75rem;
 }
@@ -28,11 +28,6 @@
     .settings-lab__shell.admin-page-stack {
         gap: 0.875rem;
     }
-}
-
-.settings-lab__shell > nav.admin-breadcrumb {
-    margin-bottom: 0;
-    padding-bottom: 0;
 }
 
 .settings-lab__shell > .settings-lab__hubhead,

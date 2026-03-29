@@ -42,8 +42,6 @@ const props = defineProps({
     flowchatEmbedApiUrl: { type: String, default: '' },
     flowchatSseUrl: { type: String, default: '' },
     flowchatEmbedPlaceholder: { type: String, default: '' },
-    breadcrumbRootUrl: { type: String, default: '' },
-    breadcrumbRootLabel: { type: String, default: 'Home' },
     jobsIndexUrl: { type: String, required: true },
 });
 
@@ -102,12 +100,6 @@ const curIdx = computed(() => props.workflow.indexOf(String(props.job?.status ??
 
 const shellTitle = computed(() => String(props.job?.job_number ?? 'CP Job'));
 const headTitle = computed(() => `${shellTitle.value} — CP — SST Ventures OS`);
-
-const breadcrumbs = computed(() => [
-    { label: props.breadcrumbRootLabel || 'Home', href: props.breadcrumbRootUrl || undefined },
-    { label: props.role === 'employee' ? 'My jobs' : 'Jobs', href: props.jobsIndexUrl },
-    { label: shellTitle.value },
-]);
 
 const csrfToken = computed(() => String(page.props.csrf_token || ''));
 const sessionSuccess = computed(() => page.props.flash?.success || '');
@@ -220,7 +212,7 @@ function fileExt(path) {
 
 <template>
     <Head :title="headTitle" />
-    <AppShell :title="shellTitle" :breadcrumbs="breadcrumbs">
+    <AppShell :title="shellTitle">
         <div class="mx-auto max-w-6xl space-y-6 pb-24">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="flex flex-wrap items-center gap-3">
@@ -271,6 +263,14 @@ function fileExt(path) {
 
             <div v-if="sessionSuccess" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100" role="status">{{ sessionSuccess }}</div>
             <div v-if="sessionError" class="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-100" role="alert">{{ sessionError }}</div>
+
+            <nav class="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--muted)]" aria-label="Breadcrumb">
+                <Link :href="jobsIndexUrl" class="font-medium text-[var(--muted)] transition hover:text-violet-300">My jobs</Link>
+                <span class="opacity-40" aria-hidden="true">/</span>
+                <span class="font-mono font-semibold text-[var(--text)]">{{ job.job_number }}</span>
+                <span class="opacity-40" aria-hidden="true">/</span>
+                <span class="text-[11px] font-semibold text-violet-300">CP</span>
+            </nav>
 
             <div v-if="isNew" class="rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3 text-[13px] text-violet-100">🎉 Print job created successfully!</div>
 

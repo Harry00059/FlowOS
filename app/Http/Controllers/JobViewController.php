@@ -152,16 +152,6 @@ class JobViewController extends Controller
         $empId = (int) $user->id;
         $assigned = isset($jobRow->assigned_to) ? (int) $jobRow->assigned_to : null;
 
-        $breadcrumbRoot = match ($role) {
-            'admin' => route('admin.dashboard'),
-            'accountant' => route('accountant.dashboard'),
-            default => route('employee.dashboard'),
-        };
-        $breadcrumbRootLabel = match ($role) {
-            'admin' => 'Admin',
-            'accountant' => 'Accountant',
-            default => 'Home',
-        };
         $jobsIndexUrl = match ($role) {
             'admin' => route('admin.jobs.index'),
             'accountant' => route('invoices.index'),
@@ -302,8 +292,6 @@ class JobViewController extends Controller
         $crmCustomerUrl = $customerId > 0 ? route('crm.customers.show', $customerId) : '';
 
         return Inertia::render('Employee/Jobs/Show', InertiaProps::encode([
-            'breadcrumbRootUrl' => $breadcrumbRoot,
-            'breadcrumbRootLabel' => $breadcrumbRootLabel,
             'jobsIndexUrl' => $jobsIndexUrl,
             'job' => $jobRow,
             'jobId' => $jobId,

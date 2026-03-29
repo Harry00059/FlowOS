@@ -31,6 +31,21 @@ export const adminWidgetTitles = {
     pending: 'Pending work',
     orders: 'Throughput',
     invoices: 'Recent invoices',
+    followups: 'Follow-ups (7 days)',
+    briefing: 'Briefing KPIs',
+    attention: 'Attention summary',
+    'next-steps': 'Next steps',
+    'divisions-spark': 'Divisions trend',
+};
+
+/** Employee dashboard widget titles (extended catalog). */
+export const employeeWidgetTitles = {
+    revenue: 'Revenue pulse',
+    pending: 'Pending work',
+    orders: 'Throughput',
+    invoices: 'Recent invoices',
+    attention: 'Workload & flags',
+    'next-steps': 'Next steps',
 };
 
 export const adminDashboardCopy = {

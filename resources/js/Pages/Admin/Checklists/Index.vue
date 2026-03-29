@@ -6,11 +6,6 @@ import AppShell from '../../../Layouts/AppShell.vue';
 const page = usePage();
 const p = computed(() => page.props);
 
-const breadcrumbs = computed(() => [
-    { label: 'Dashboard', href: p.value.flowos?.homeUrl || '/admin' },
-    { label: 'Job checklists' },
-]);
-
 function buildTemplateForm() {
     const e = p.value.edit;
     const divs = p.value.divisions || [];
@@ -174,7 +169,7 @@ function duplicateTemplate(t) {
 </script>
 
 <template>
-    <AppShell title="Job checklists" :breadcrumbs="breadcrumbs">
+    <AppShell title="Job checklists">
         <div class="cl-admin-page inv-list-page inv-shell-body">
             <div class="mb-6">
                 <h2 class="text-2xl font-bold tracking-tight text-[var(--text)]">Job checklist templates</h2>

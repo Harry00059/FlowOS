@@ -6,11 +6,6 @@ import AppShell from '../../../Layouts/AppShell.vue';
 const page = usePage();
 const p = computed(() => page.props);
 
-const breadcrumbs = computed(() => [
-    { label: 'Dashboard', href: p.value.flowos?.homeUrl || '/admin' },
-    { label: 'Password reset requests' },
-]);
-
 const list = computed(() => (Array.isArray(p.value.requests) ? p.value.requests : []));
 
 function resolveRequest(url) {
@@ -22,7 +17,7 @@ function resolveRequest(url) {
 </script>
 
 <template>
-    <AppShell title="Password reset requests" :breadcrumbs="breadcrumbs">
+    <AppShell title="Password reset requests">
         <div class="mb-6">
             <h2 class="text-2xl font-bold tracking-tight text-[var(--text)]">Password reset requests</h2>
             <p class="mt-1 text-sm text-[var(--muted)]">

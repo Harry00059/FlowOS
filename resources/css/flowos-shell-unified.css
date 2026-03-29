@@ -9,10 +9,18 @@
 /* Dashboard-style rhythm (reference: common Tailwind admin kits): width + gutters + content cap — colors stay theme tokens */
 body.app-shell {
   --shell-sidebar-w: 270px;
-  --shell-pad-x: 28px;
-  --shell-pad-y: 26px;
+  --shell-pad-x: 32px;
+  --shell-pad-y: 30px;
   /* Topbar height — must live on body so calc() picks density overrides from body[data-density] */
-  --shell-topbar-h: calc(var(--control-h) + var(--space-md) + var(--space-xs));
+  --shell-topbar-h: calc(var(--control-h) + var(--space-lg) + var(--space-sm));
+  --shell-gap-section: 1.5rem;
+  --shell-gap-block: 1.125rem;
+  --flowos-main-anchor-offset: calc(var(--shell-topbar-h, 64px) + 12px);
+}
+
+body.app-shell[data-density='compact'] {
+  --shell-pad-x: 22px;
+  --shell-pad-y: 22px;
   --shell-gap-section: var(--space-lg);
   --shell-gap-block: var(--space-md);
 }
@@ -33,6 +41,9 @@ body.app-shell .admin-page.flowos-page {
   margin-right: auto;
   flex: 1 1 auto;
   min-width: 0;
+  position: relative;
+  isolation: isolate;
+  scroll-padding-top: var(--flowos-main-anchor-offset, 80px);
 }
 
 body.app-shell .admin-topbar {
@@ -163,5 +174,198 @@ body.app-shell aside.admin-sidebar {
   body.app-shell aside.admin-sidebar.shell-sidebar,
   .shell-mobile-sidebar-overlay {
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Main column content shell (Inertia #flowos-main-content) ── */
+body.app-shell #flowos-main-content {
+  scroll-margin-top: var(--flowos-main-anchor-offset, 80px);
+}
+
+/* Subtle top fade so content separates from the sticky bar without harsh overlap */
+body.app-shell .flowos-main-progress {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 3px;
+  margin: calc(-1 * var(--shell-pad-y, 30px)) calc(-1 * var(--shell-pad-x, 32px)) 0;
+  width: calc(100% + 2 * var(--shell-pad-x, 32px));
+  max-width: none;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--border) 35%, transparent);
+  border-radius: 0 0 3px 3px;
+  overflow: hidden;
+}
+
+body.app-shell .flowos-main-progress__bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    color-mix(in srgb, var(--accent-secondary, var(--accent)) 45%, transparent)
+  );
+  transition: width 0.12s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.app-shell .flowos-main-progress__bar {
+    transition: none;
+  }
+}
+
+body.app-shell .flowos-main-slot {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  /* Comfortable default rhythm; pages with tight Tailwind still win via specificity */
+  line-height: 1.5;
+}
+
+body.app-shell .flowos-main-slot > *:first-child {
+  margin-top: 0;
+}
+
+/* In-page anchor targets: clear sticky header, readable highlight */
+body.app-shell .flowos-main-slot :where([id]):target {
+  scroll-margin-top: var(--flowos-main-anchor-offset, 80px);
+  animation: flowos-target-pulse 1.1s ease-out 1;
+}
+
+@keyframes flowos-target-pulse {
+  0% {
+    background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.app-shell .flowos-main-slot :where([id]):target {
+    animation: none;
+    outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: 4px;
+  }
+}
+
+html[data-flowos-reduced-motion='on'] body.app-shell .flowos-main-slot :where([id]):target {
+  animation: none;
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 4px;
+}
+
+/* Comfortable reading: larger type + air; optional via html[data-flowos-reading-mode='on'] */
+html[data-flowos-reading-mode='on'] body.app-shell .flowos-main-slot {
+  font-size: 1.0625rem;
+  line-height: 1.58;
+}
+
+html[data-flowos-reading-mode='on'] body.app-shell .flowos-main-slot :where(p):not([class*='text-']):not([class]) {
+  line-height: 1.65;
+  margin-bottom: 1.1em;
+}
+
+html[data-flowos-reading-mode='on'] body.app-shell .admin-page.flowos-page {
+  max-width: min(100%, 72rem);
+}
+
+html[data-flowos-reading-mode='on'] body.app-shell[data-density='compact'] .admin-page.flowos-page {
+  max-width: min(100%, 96rem);
+}
+
+/* Floating actions: clear footer + mobile nav + safe areas */
+body.app-shell .flowos-main-floating-tools {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: calc(var(--app-shell-footer-height, 3rem) + 1rem + env(safe-area-inset-bottom, 0px));
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+body.app-shell .flowos-main-floating-tools > * {
+  pointer-events: auto;
+}
+
+body.app-shell.has-mobile-nav .flowos-main-floating-tools {
+  bottom: calc(
+    var(--app-mobile-nav-height, 56px) + var(--app-shell-footer-height, 3rem) + 14px + env(safe-area-inset-bottom, 0px)
+  );
+}
+
+body.app-shell .flowos-main-scroll-top,
+body.app-shell .flowos-main-reading-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--text);
+  box-shadow: var(--shadow-2, 0 4px 16px rgba(15, 23, 42, 0.12));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background 0.2s ease,
+    transform 0.18s ease;
+}
+
+body.app-shell .flowos-main-scroll-top:hover,
+body.app-shell .flowos-main-reading-toggle:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  box-shadow: var(--shadow-1, 0 1px 3px rgba(15, 23, 42, 0.08));
+}
+
+body.app-shell .flowos-main-scroll-top:focus-visible,
+body.app-shell .flowos-main-reading-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+body.app-shell .flowos-main-reading-toggle[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+body.app-shell .flowos-main-scroll-top .pi,
+body.app-shell .flowos-main-reading-toggle .pi {
+  font-size: 1.1rem;
+}
+
+@media (max-width: 900px) {
+  body.app-shell .flowos-main-progress {
+    margin-left: calc(-1 * max(var(--shell-pad-x, 32px), env(safe-area-inset-left, 0px)));
+    margin-right: calc(-1 * max(var(--shell-pad-x, 32px), env(safe-area-inset-right, 0px)));
+    width: calc(
+      100% + max(var(--shell-pad-x, 32px), env(safe-area-inset-left, 0px)) +
+        max(var(--shell-pad-x, 32px), env(safe-area-inset-right, 0px))
+    );
+  }
+}
+
+@media print {
+  body.app-shell .flowos-main-floating-tools,
+  body.app-shell .flowos-main-progress {
+    display: none !important;
   }
 }

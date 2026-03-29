@@ -18,7 +18,7 @@ html {
     --control-h: 40px;
 
     --shell-sidebar-w: 256px;
-    --shell-topbar-h: calc(var(--control-h) + var(--space-md) + var(--space-xs));
+    --shell-topbar-h: calc(var(--control-h) + var(--space-lg) + var(--space-sm));
     --shell-pad-x: calc(var(--space-md) + var(--space-sm));
     --shell-pad-y: calc(var(--space-md) + var(--space-sm));
     --shell-gap-section: var(--space-lg);

@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import { useUnsavedGuard } from '../../../composables/useUnsavedGuard';
 import { divisionBadgeClasses, statusBadgeClasses } from '../../../lib/employeeJobBadges';
 import AppShell from '../../../Layouts/AppShell.vue';
 import FlowosJobIcon from './Partials/FlowosJobIcon.vue';
@@ -59,6 +60,10 @@ const smartNoteType = ref('customer');
 const smartNoteText = ref('');
 const smartNoteBusy = ref(false);
 const aiBusy = ref(false);
+const smartNoteErr = ref('');
+const aiSuggestErr = ref('');
+const resolvingNoteId = ref(0);
+const formDirty = ref(false);
 const statusFormEl = ref(null);
 const uploadZoneDrag = ref(false);
 const photoInputRef = ref(null);
@@ -86,6 +91,14 @@ watch(
     },
     { deep: true },
 );
+
+watch(sessionSuccess, (v) => {
+    if (v) {
+        formDirty.value = false;
+    }
+});
+
+useUnsavedGuard(() => formDirty.value);
 
 watch(selectedStatus, (v) => {
     if (v !== 'Completed') {
@@ -205,6 +218,7 @@ async function saveSmartNote() {
     if (!note || !props.smartNoteStoreUrl) {
         return;
     }
+    smartNoteErr.value = '';
     smartNoteBusy.value = true;
     try {
         const r = await fetch(props.smartNoteStoreUrl, {
@@ -223,10 +237,10 @@ async function saveSmartNote() {
             smartNoteText.value = '';
             router.reload({ preserveScroll: true });
         } else {
-            alert(data.message || 'Failed to save note');
+            smartNoteErr.value = data.message || 'Failed to save note';
         }
     } catch {
-        alert('Request failed');
+        smartNoteErr.value = 'Request failed';
     } finally {
         smartNoteBusy.value = false;
     }
@@ -238,6 +252,8 @@ async function resolveNote(id) {
     if (!url) {
         return;
     }
+    smartNoteErr.value = '';
+    resolvingNoteId.value = Number(id);
     try {
         const r = await fetch(url, {
             method: 'POST',
@@ -254,10 +270,12 @@ async function resolveNote(id) {
                 Number(n.id) === Number(id) ? { ...n, is_resolved: 1 } : n,
             );
         } else {
-            alert(data.message || 'Failed');
+            smartNoteErr.value = data.message || 'Could not resolve note';
         }
     } catch {
-        alert('Request failed');
+        smartNoteErr.value = 'Request failed';
+    } finally {
+        resolvingNoteId.value = 0;
     }
 }
 
@@ -265,6 +283,7 @@ async function aiSuggest() {
     if (!props.smartNoteAiUrl) {
         return;
     }
+    aiSuggestErr.value = '';
     aiBusy.value = true;
     try {
         const r = await fetch(props.smartNoteAiUrl, {
@@ -289,10 +308,10 @@ async function aiSuggest() {
         if (inner.note) {
             smartNoteText.value = inner.note;
         } else {
-            alert(data.message || inner.error || 'AI failed');
+            aiSuggestErr.value = data.message || inner.error || 'AI failed';
         }
     } catch {
-        alert('Request failed');
+        aiSuggestErr.value = 'Request failed';
     } finally {
         aiBusy.value = false;
     }
@@ -322,18 +341,12 @@ function onIntakeChange(e) {
 const shellTitle = computed(() => `${j.value.job_number ?? 'Job'} — Edit`);
 const headTitle = computed(() => `${j.value.job_number ?? 'Job'} — Edit — SST Ventures OS`);
 
-const breadcrumbs = computed(() => [
-    { label: 'Home', href: props.employeeDashboardUrl || undefined },
-    { label: 'My jobs', href: props.employeeJobsIndexUrl },
-    { label: String(j.value.job_number ?? 'Job'), href: props.jobShowUrl },
-    { label: 'Edit' },
-]);
 </script>
 
 <template>
     <Head :title="headTitle" />
-    <AppShell :title="shellTitle" :breadcrumbs="breadcrumbs">
-        <div class="space-y-6 pb-24">
+    <AppShell :title="shellTitle">
+        <div class="space-y-6 pb-24" @input.capture="formDirty = true" @change.capture="formDirty = true">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
                     <h1 class="text-lg font-bold text-[var(--text)]">{{ j.job_number }} — Edit job</h1>
@@ -718,8 +731,20 @@ const breadcrumbs = computed(() => [
                                     <FlowosJobIcon name="sparkles" icon-class="h-4 w-4 text-[var(--muted)]" /> AI suggest
                                 </button>
                             </div>
+                            <div v-show="smartNoteErr" class="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-100" role="alert">
+                                {{ smartNoteErr }}
+                            </div>
+                            <div v-show="aiSuggestErr" class="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-100" role="status">
+                                {{ aiSuggestErr }}
+                            </div>
                             <div class="flowos-timeline-list flowos-timeline-list--scroll flowos-timeline-list--inset mt-4 max-h-72">
-                                <SmartNoteItem v-for="jn in notesLocal" :key="jn.id" :jn="jn" @resolve="resolveNote" />
+                                <SmartNoteItem
+                                    v-for="jn in notesLocal"
+                                    :key="jn.id"
+                                    :jn="jn"
+                                    :resolving-id="resolvingNoteId"
+                                    @resolve="resolveNote"
+                                />
                                 <div v-if="!notesLocal.length" class="px-4 py-8 text-center text-[13px] text-[var(--muted)]" data-empty-notes>No smart notes yet.</div>
                             </div>
                         </div>

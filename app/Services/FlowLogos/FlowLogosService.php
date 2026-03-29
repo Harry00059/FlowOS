@@ -6,118 +6,57 @@ namespace App\Services\FlowLogos;
 
 final class FlowLogosService
 {
-    /** @var array<string, array{keywords:list<string>,status_words?:array<string,string>}> */
-    private const RULES = [
-        'UPDATE_STATUS' => [
-            'keywords' => ['mark', 'update', 'change', 'set'],
-            'status_words' => [
-                'done' => 'Completed',
-                'complete' => 'Completed',
-                'completed' => 'Completed',
-                'pending' => 'Pending',
-                'printing' => 'Printing',
-                'in progress' => 'In Progress',
-                'on hold' => 'On Hold',
-            ],
-        ],
-        'GET_ORDERS' => [
-            'keywords' => ['show', 'list', 'get', 'order', 'orders', 'job', 'jobs'],
-        ],
-        'GET_PENDING' => [
-            'keywords' => ['pending', 'remaining'],
-        ],
-    ];
-
     /**
-     * @return array{intent:string,entity:string,entity_id:int|null,payload:array<string,mixed>,confidence:float}
+     * @return array{intent:string|null, score:int, unknown_words:list<string>}
      */
     public function parse(string $message): array
     {
-        $text = trim(mb_strtolower($message));
+        $normalized = mb_strtolower(trim($message));
+        $intentKeywords = (array) config('flowlogos.intent_keywords', []);
 
-        if ($text === '') {
-            return $this->unknown();
+        $bestIntent = null;
+        $bestScore = 0;
+
+        foreach ($intentKeywords as $intent => $phrases) {
+            foreach ((array) $phrases as $phrase) {
+                $phraseNorm = mb_strtolower(trim((string) $phrase));
+                if ($phraseNorm === '') {
+                    continue;
+                }
+                if (str_contains($normalized, $phraseNorm)) {
+                    $score = min(100, max(35, mb_strlen($phraseNorm) * 4));
+                    if ($score > $bestScore) {
+                        $bestScore = $score;
+                        $bestIntent = (string) $intent;
+                    }
+                }
+            }
         }
 
-        if ($this->matchesKeywords($text, self::RULES['GET_PENDING']['keywords'])) {
-            return [
-                'intent' => 'GET_PENDING',
-                'entity' => 'order',
-                'entity_id' => null,
-                'payload' => [
-                    'status' => 'Pending',
-                ],
-                'confidence' => 0.9,
-            ];
+        $words = preg_split('/\s+/u', preg_replace('/[^\p{L}\p{N}\s\-]/u', ' ', $normalized) ?? '') ?: [];
+        $knownWords = [];
+        foreach ($intentKeywords as $phrases) {
+            foreach ((array) $phrases as $phrase) {
+                $knownWords = array_merge($knownWords, preg_split('/\s+/u', mb_strtolower((string) $phrase)) ?: []);
+            }
+        }
+        $knownWords = array_values(array_unique(array_filter($knownWords, static fn (string $w): bool => $w !== '')));
+
+        $unknownWords = [];
+        foreach ($words as $word) {
+            $w = trim((string) $word);
+            if ($w === '' || mb_strlen($w) < 3) {
+                continue;
+            }
+            if (! in_array($w, $knownWords, true)) {
+                $unknownWords[] = $w;
+            }
         }
 
-        if ($this->matchesKeywords($text, self::RULES['GET_ORDERS']['keywords'])) {
-            return [
-                'intent' => 'GET_ORDERS',
-                'entity' => 'order',
-                'entity_id' => null,
-                'payload' => [],
-                'confidence' => 0.88,
-            ];
-        }
-
-        $status = $this->extractStatus($text);
-        if ($status !== null && $this->matchesKeywords($text, self::RULES['UPDATE_STATUS']['keywords'])) {
-            preg_match('/\b(?:order|job)\s*#?\s*(\d+)\b/', $text, $idMatch);
-            $entityId = isset($idMatch[1]) ? (int) $idMatch[1] : null;
-
-            return [
-                'intent' => 'UPDATE_STATUS',
-                'entity' => 'order',
-                'entity_id' => $entityId,
-                'payload' => [
-                    'status' => $status,
-                ],
-                'confidence' => $entityId !== null ? 0.93 : 0.75,
-            ];
-        }
-
-        return $this->unknown();
-    }
-
-    /**
-     * @return array{intent:string,entity:string,entity_id:int|null,payload:array<string,mixed>,confidence:float}
-     */
-    private function unknown(): array
-    {
         return [
-            'intent' => 'UNKNOWN',
-            'entity' => 'order',
-            'entity_id' => null,
-            'payload' => [],
-            'confidence' => 0.0,
+            'intent' => $bestIntent,
+            'score' => $bestScore,
+            'unknown_words' => array_values(array_unique($unknownWords)),
         ];
-    }
-
-    private function extractStatus(string $text): ?string
-    {
-        /** @var array<string, string> $map */
-        $map = self::RULES['UPDATE_STATUS']['status_words'] ?? [];
-        foreach ($map as $word => $status) {
-            if (str_contains($text, $word)) {
-                return $status;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @param  list<string>  $keywords
-     */
-    private function matchesKeywords(string $text, array $keywords): bool
-    {
-        foreach ($keywords as $word) {
-            if (str_contains($text, $word)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

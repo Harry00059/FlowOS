@@ -179,11 +179,6 @@
     body.sidebar-collapsed .admin-sidebar-user { justify-content: center; }
     body.sidebar-collapsed .admin-sidebar-avatar { margin: 0 auto !important; }
 
-    .breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 20px; flex-wrap: wrap; }
-    .breadcrumb a { color: var(--muted); text-decoration: none; transition: color .15s; }
-    .breadcrumb a:hover { color: var(--accent); }
-    .breadcrumb span { color: var(--muted); }
-    .breadcrumb .bc-sep { color: var(--muted); user-select: none; }
     .sb-item-txt { display: inline-block; transition: opacity .2s ease, max-width .25s ease; }
     body.sidebar-collapsed .sb-item .sb-item-txt,
     body.sidebar-collapsed .sb-item .sb-badge { position: absolute; left: 0; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; width: 0; overflow: hidden; transition: opacity .25s ease; }

@@ -5,7 +5,7 @@ export function formatInvoiceMoney(amount) {
     return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** Integer-style ₹ for line summaries (Alpine fmtInr). */
+/** Integer-style ₹ for line summaries. */
 export function formatInrWhole(amount) {
     const x = Number(amount) || 0;
 
