@@ -53,23 +53,17 @@ class ForgotPasswordController extends Controller
             })
             ->first();
 
-        if ($employee === null) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'identifier' => 'No active account found with that information. Please check and try again.',
-                ]);
+        if ($employee !== null) {
+            PasswordResetRequest::query()->create([
+                'employee_id' => $employee->id,
+                'identifier_used' => mb_substr($identifier, 0, 100),
+                'ip_address' => $request->ip(),
+                'status' => 'pending',
+            ]);
         }
-
-        PasswordResetRequest::query()->create([
-            'employee_id' => $employee->id,
-            'identifier_used' => mb_substr($identifier, 0, 100),
-            'ip_address' => $request->ip(),
-            'status' => 'pending',
-        ]);
 
         return redirect()
             ->route('password.request')
-            ->with('forgot_password_success', $employee->name);
+            ->with('forgot_password_success', 'If an active account matches the details provided, your reset request has been submitted.');
     }
 }

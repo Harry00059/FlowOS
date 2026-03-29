@@ -49,7 +49,7 @@ const {
 } = login;
 
 onMounted(() => {
-    ['/assets/js/preloader.js', '/assets/js/animations.js'].forEach((path) => {
+    ['/assets/js/preloader.js', '/assets/js/motion.js', '/assets/js/animations.js'].forEach((path) => {
         const el = document.createElement('script');
         el.src = new URL(path, window.location.origin).href;
         el.async = true;

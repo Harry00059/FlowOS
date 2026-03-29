@@ -7,7 +7,6 @@ use App\Policies\InvoiceListRowPolicy;
 use App\Policies\UserUiPreferencePolicy;
 use App\Support\AdminGreeting;
 use Illuminate\Auth\SessionGuard;
-use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -35,9 +34,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('invoice-list-edit-row', [InvoiceListRowPolicy::class, 'editRow']);
         Gate::define('invoice-list-delete-row', [InvoiceListRowPolicy::class, 'deleteRow']);
         Gate::define('invoice-list-pay-row', [InvoiceListRowPolicy::class, 'payRow']);
-
-        Paginator::defaultView('vendor.pagination.flowos');
-        Paginator::defaultSimpleView('vendor.pagination.simple-flowos');
 
         $this->registerLegacyValidatorConstants();
 

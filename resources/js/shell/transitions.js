@@ -7,6 +7,13 @@
 (function () {
     'use strict';
 
+    if (typeof window !== 'undefined' && window.__FLOWOS_TRANSITIONS_INIT__) {
+        return;
+    }
+    if (typeof window !== 'undefined') {
+        window.__FLOWOS_TRANSITIONS_INIT__ = true;
+    }
+
     var NAV_PENDING_KEY = 'sst-nav-pending';
 
     // ── View Transitions API: skipped transitions reject with AbortError (normal) ──
@@ -53,142 +60,7 @@
         navLink: '.sb-item, .nav-item, .mob-nav-item, .admin-nav-link',
     };
 
-    // ── Inject transition styles ──────────────────────────────────
-    var style = document.createElement('style');
-    style.textContent = `
-    @media (prefers-reduced-motion: no-preference) {
-      .main.sst-page-enter,
-      .admin-page.sst-page-enter {
-        animation: sst-page-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
-        will-change: opacity, transform, filter;
-      }
-      @keyframes sst-page-rise {
-        from { opacity: 0; transform: translateY(14px); filter: blur(7px); }
-        to   { opacity: 1; transform: translateY(0); filter: blur(0); }
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .main.sst-page-enter, .admin-page.sst-page-enter { animation: none !important; }
-    }
-
-    body.sst-leaving {
-      opacity: 0;
-      transition: opacity .18s cubic-bezier(0.22, 1, 0.36, 1);
-      pointer-events: none;
-    }
-
-    .sb-item.nav-loading::after,
-    .admin-nav-link.nav-loading::after,
-    .mob-nav-item.nav-loading::after {
-      content: '';
-      position: absolute;
-      right: 10px; top: 50%;
-      transform: translateY(-50%);
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: var(--accent);
-      animation: sst-pulse .7s infinite;
-    }
-    .admin-nav-link { position: relative; }
-    @keyframes sst-pulse {
-      0%,100% { opacity:1; transform:translateY(-50%) scale(1); }
-      50%      { opacity:.4; transform:translateY(-50%) scale(.6); }
-    }
-
-    #sst-progress {
-      position: fixed;
-      top: 0; left: 0;
-      height: 2px;
-      width: 0%;
-      background: linear-gradient(90deg, var(--accent), var(--accent-secondary), #10B981);
-      z-index: 99999;
-      transition: width .3s ease;
-      border-radius: 0 2px 2px 0;
-      box-shadow: 0 0 8px rgba(255,238,50,.6);
-    }
-    #sst-progress.done {
-      width: 100% !important;
-      opacity: 0;
-      transition: width .2s ease, opacity .3s ease .1s;
-    }
-
-    .sidebar { transition: width .35s cubic-bezier(0.4, 0, 0.2, 1), min-width .35s cubic-bezier(0.4, 0, 0.2, 1); }
-    .main { transition: margin-left .35s cubic-bezier(0.4, 0, 0.2, 1); }
-    .admin-sidebar { transition: width .35s cubic-bezier(0.4, 0, 0.2, 1), min-width .35s cubic-bezier(0.4, 0, 0.2, 1); }
-    .admin-main { transition: margin-left .35s cubic-bezier(0.4, 0, 0.2, 1); }
-
-    .sidebar { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; }
-    .sidebar::-webkit-scrollbar { display: none; }
-    .sb-section { scrollbar-width: none; -ms-overflow-style: none; min-height: 0; padding: 8px 10px 8px !important; flex: 0 0 auto !important; overflow-y: visible !important; }
-    .sb-section::-webkit-scrollbar { display: none; }
-    .sb-label { margin-bottom: 8px !important; }
-    body.sidebar-collapsed .sidebar { width: 72px !important; min-width: 72px !important; }
-    body.sidebar-collapsed .main { margin-left: 72px !important; }
-    body.sidebar-collapsed .sb-logo > div,
-    body.sidebar-collapsed .sb-label,
-    body.sidebar-collapsed .sb-item .sb-badge,
-    body.sidebar-collapsed .sb-user > div:not(.sb-avatar),
-    body.sidebar-collapsed .sb-user-name,
-    body.sidebar-collapsed .sb-user-role,
-    body.sidebar-collapsed .sb-logout { opacity: 0; visibility: hidden; max-width: 0; min-width: 0; overflow: hidden; transition: opacity .2s ease, max-width .25s ease, visibility .2s; }
-    body.sidebar-collapsed .sb-logo { justify-content: center; align-items: center; padding: 16px; overflow: hidden; }
-    body.sidebar-collapsed .sb-logo img { flex-shrink: 0 !important; }
-    body.sidebar-collapsed .sb-label { display: none !important; }
-    body.sidebar-collapsed .sb-item { position: relative; width: 100%; min-width: 0; min-height: 40px; gap: 0; justify-content: center; align-items: center; padding: 12px; margin-bottom: 4px; overflow: hidden; transition: padding .2s ease, min-height .2s ease; }
-    body.sidebar-collapsed .sb-item svg { width: 16px !important; height: 16px !important; min-width: 16px; flex-shrink: 0 !important; margin: 0 !important; flex: 0 0 16px; }
-    body.sidebar-collapsed .sb-section { padding: 6px 8px 6px !important; min-height: 0; flex: 0 0 auto !important; transition: padding .2s ease; }
-    body.sidebar-collapsed .sb-more-toggle { display: none !important; }
-    body.sidebar-collapsed .sb-more { display: none !important; }
-    body.sidebar-collapsed .sb-footer { padding: 8px; flex-shrink: 0; margin-top: auto; }
-    body.sidebar-collapsed .sb-user { width: 100%; min-width: 0; justify-content: center; align-items: center; padding: 10px; overflow: hidden; gap: 0; }
-    body.sidebar-collapsed .sb-user .sb-avatar { margin: 0 !important; width: 32px !important; height: 32px !important; min-width: 32px !important; min-height: 32px !important; flex-shrink: 0 !important; font-size: 12px !important; display: flex !important; align-items: center !important; justify-content: center !important; }
-    .sb-logo > div, .sb-label, .sb-item .sb-badge, .sb-user > div:not(.sb-avatar), .sb-user-name, .sb-user-role, .sb-logout { max-width: 200px; transition: opacity .2s ease, max-width .25s ease, visibility .2s; }
-    .sb-toggle {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      transition: all .2s;
-    }
-    .sb-toggle:hover { background: var(--accent-bg); color: var(--accent); border-color: var(--accent-border); }
-    .sb-toggle svg { transition: transform .3s cubic-bezier(0.4, 0, 0.2, 1); }
-    body.sidebar-collapsed .sb-toggle svg { transform: rotate(180deg); }
-    .topbar, .admin-topbar { gap: 16px; flex-wrap: nowrap; }
-    .topbar-right, .admin-topbar-right { flex-wrap: nowrap; flex-shrink: 0; }
-    .topbar .sb-toggle, .admin-topbar .sb-toggle { flex-shrink: 0; }
-    .sidebar > .sb-toggle { position: absolute; right: 8px; top: 18px; z-index: 10; }
-
-    body.sidebar-collapsed .admin-sidebar { width: 72px !important; min-width: 72px !important; padding-left: 8px; padding-right: 8px; }
-    body.sidebar-collapsed .admin-main { margin-left: 72px !important; }
-    body.sidebar-collapsed .admin-sidebar-brand > div:not(.admin-sidebar-logo),
-    body.sidebar-collapsed .admin-sidebar-title,
-    body.sidebar-collapsed .admin-sidebar-sub,
-    body.sidebar-collapsed .admin-nav-text,
-    body.sidebar-collapsed .admin-sidebar-user-text,
-    body.sidebar-collapsed .admin-sidebar-footer > .admin-nav-link .admin-nav-text { opacity: 0; max-height: 0; overflow: hidden; margin: 0 !important; padding: 0 !important; }
-    body.sidebar-collapsed .admin-sidebar-brand { justify-content: center; padding-bottom: 12px; }
-    body.sidebar-collapsed .admin-nav-link { justify-content: center; padding: 10px 8px; }
-    body.sidebar-collapsed .admin-nav-icon { margin: 0 !important; }
-    body.sidebar-collapsed .admin-sidebar-user { justify-content: center; }
-    body.sidebar-collapsed .admin-sidebar-avatar { margin: 0 auto !important; }
-
-    .breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 20px; flex-wrap: wrap; }
-    .breadcrumb a { color: var(--muted); text-decoration: none; transition: color .15s; }
-    .breadcrumb a:hover { color: var(--accent); }
-    .breadcrumb span { color: var(--muted); }
-    .breadcrumb .bc-sep { color: var(--muted); user-select: none; }
-    .sb-item-txt { display: inline-block; transition: opacity .2s ease, max-width .25s ease; }
-    body.sidebar-collapsed .sb-item .sb-item-txt,
-    body.sidebar-collapsed .sb-item .sb-badge { position: absolute; left: 0; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; width: 0; overflow: hidden; transition: opacity .25s ease; }
-  `;
-    document.head.appendChild(style);
+    // Transition styles are now static in `resources/css/flowos-page-transitions.css`.
 
     function wrapSbItemText() {
         document.querySelectorAll('.sb-item').forEach(function (el) {

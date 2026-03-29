@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\PaginationPayload;
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -92,13 +93,7 @@ class ExpensesController extends Controller
      */
     private function paginatorToInertia(LengthAwarePaginator $paginator): array
     {
-        $arr = $paginator->toArray();
-        $arr['data'] = array_values(array_map(
-            static fn ($row): array => json_decode(json_encode($row), true, 512, JSON_THROW_ON_ERROR),
-            $paginator->items()
-        ));
-
-        return $arr;
+        return PaginationPayload::fromLengthAwarePaginator($paginator);
     }
 
     public function storeInfrastructure(Request $request): RedirectResponse
