@@ -14,6 +14,14 @@
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
+
+    function runMotionEnter(el, options) {
+        if (window.motion && typeof window.motion.enter === 'function') {
+            return window.motion.enter(el, options);
+        }
+        return Promise.resolve({ skipped: true, reason: 'motion-unavailable' });
+    }
+
     // ── 1. MAGNETIC INTERACTION ───────────────────────────────────
     function initMagnetic() {
         var els = document.querySelectorAll(
@@ -117,6 +125,12 @@
                 mask.style.background = isDark ? '#f0f4f8' : '#202020';
                 overlay.classList.remove('expanding');
                 overlay.offsetHeight;
+                runMotionEnter(mask, {
+                    priority: 10,
+                    duration: 240,
+                    from: { opacity: '0.15', transform: 'scale(0.7)' },
+                    to: { opacity: '1', transform: 'scale(1)' },
+                });
                 overlay.classList.add('expanding');
 
                 setTimeout(function () {
