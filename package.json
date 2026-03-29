@@ -7,7 +7,6 @@
         "dev": "vite"
     },
     "dependencies": {
-        "alpinejs": "^3.14.9",
         "primeicons": "^7.0.0"
     },
     "devDependencies": {

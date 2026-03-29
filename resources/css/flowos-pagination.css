@@ -1,4 +1,4 @@
-/* Global Laravel paginator (vendor.pagination.flowos) + manual footers */
+/* Pagination styles for manual Vue/Inertia pagination footers */
 
 .flowos-pagination {
     display: inline-flex;

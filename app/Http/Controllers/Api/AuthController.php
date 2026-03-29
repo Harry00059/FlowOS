@@ -25,7 +25,7 @@ class AuthController extends Controller
 
         [$user, $reason] = $this->employeeAuth->authenticate(
             trim($credentials['username']),
-            trim($credentials['password'])
+            (string) $credentials['password']
         );
 
         if (! $user instanceof Employee) {
@@ -62,6 +62,16 @@ class AuthController extends Controller
         }
 
         return ApiResponse::success([], 'Signed out.');
+    }
+
+    public function logoutAll(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($user instanceof Employee) {
+            $user->tokens()->delete();
+        }
+
+        return ApiResponse::success([], 'Signed out from all sessions.');
     }
 
     public function me(Request $request): JsonResponse

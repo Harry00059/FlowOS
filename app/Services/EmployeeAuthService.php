@@ -61,7 +61,7 @@ final class EmployeeAuthService
     public function authenticate(string $username, string $password): array
     {
         $username = trim($username);
-        $password = trim($password);
+        $password = (string) $password;
 
         if ($username === '' || $password === '') {
             return [null, 'invalid_credentials'];
