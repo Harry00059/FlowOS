@@ -52,7 +52,7 @@ class AuthController extends Controller
         }
 
         $username = trim($credentials['username']);
-        $password = trim($credentials['password']);
+        $password = (string) $credentials['password'];
 
         if ($username === '' || $password === '') {
             return $this->loginFailedResponse($request, 'Please enter username and password.');

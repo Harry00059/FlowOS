@@ -2,6 +2,7 @@
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppShell from '../../Layouts/AppShell.vue';
+import { paginationLabel } from '../../lib/paginationLabel';
 
 const page = usePage();
 const p = computed(() => page.props);
@@ -435,8 +436,9 @@ function onRowKeydown(e, url) {
                             class="rounded-lg border border-[var(--border)] px-2 py-1"
                             :class="{ 'bg-[var(--accent-bg)] text-[var(--accent)]': l.active }"
                             preserve-scroll
-                            v-html="l.label"
-                        />
+                        >
+                            {{ paginationLabel(l.label) }}
+                        </Link>
                     </div>
                 </div>
             </div>

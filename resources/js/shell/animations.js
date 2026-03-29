@@ -7,6 +7,13 @@
 (function () {
     'use strict';
 
+    if (typeof window !== 'undefined' && window.__FLOWOS_ANIMATIONS_INIT__) {
+        return;
+    }
+    if (typeof window !== 'undefined') {
+        window.__FLOWOS_ANIMATIONS_INIT__ = true;
+    }
+
     var _cfg = typeof window !== 'undefined' ? window.__FLOWOS_SHELL__ : null;
     if (_cfg && _cfg.features && _cfg.features.shell_animations === false) {
         return;
