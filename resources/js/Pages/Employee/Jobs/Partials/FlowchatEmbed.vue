@@ -1,7 +1,11 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+<<<<<<< HEAD
+import { useFlowchatEmbed } from '@/composables/useFlowchatEmbed';
+=======
 import { useFlowchatEmbed } from '../../../../composables/useFlowchatEmbed';
+>>>>>>> 58bfce1a9335837ac387b32070055422ec2dcff4
 
 const page = usePage();
 
@@ -23,6 +27,41 @@ const {
     error,
     input,
     sending,
+<<<<<<< HEAD
+    state,
+    msgBox,
+    send,
+} = useFlowchatEmbed({
+    fcThreadId: props.fcThreadId,
+    flowchatEmbedApiUrl: props.flowchatEmbedApiUrl,
+    flowchatSseUrl: props.flowchatSseUrl,
+    csrf,
+});
+
+function bubbleDir(m) {
+    const r = String(m.sender_role || '');
+    const mt = String(m.message_type || '');
+    if (r === 'bot' || mt === 'system') {
+        return 'sys';
+    }
+    if (Number(m.sender_id) === empId.value) {
+        return 'out';
+    }
+    return 'in';
+}
+
+function formatTime(m) {
+    try {
+        return new Date(m.created_at).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+        });
+    } catch {
+        return '';
+    }
+}
+=======
     msgBox,
     bubbleDir,
     formatTime,
@@ -35,6 +74,7 @@ const {
     getCsrf: csrf,
     getEmpId: () => empId.value,
 });
+>>>>>>> 58bfce1a9335837ac387b32070055422ec2dcff4
 </script>
 
 <template>
@@ -45,7 +85,7 @@ const {
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
             <div>
                 <h2 class="text-[13px] font-bold text-[var(--text)]">FlowChat</h2>
-                <p class="text-[11px] text-[var(--muted)]">Thread #{{ fcThreadId }}</p>
+                <p class="text-[11px] text-[var(--muted)]">Thread #{{ fcThreadId }} · {{ state }}</p>
             </div>
             <div class="flex items-center gap-2">
                 <span
@@ -74,6 +114,7 @@ const {
                 <div
                     v-for="m in messages"
                     :key="m.id"
+                    :data-message-id="m.id"
                     class="flex w-full gap-2"
                     :class="{
                         'justify-end': bubbleDir(m) === 'out',
