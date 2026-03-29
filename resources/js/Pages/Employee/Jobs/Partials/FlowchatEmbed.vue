@@ -1,11 +1,16 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
+<<<<<<< HEAD
 import { computed } from 'vue';
 <<<<<<< HEAD
 import { useFlowchatEmbed } from '@/composables/useFlowchatEmbed';
 =======
 import { useFlowchatEmbed } from '../../../../composables/useFlowchatEmbed';
 >>>>>>> 58bfce1a9335837ac387b32070055422ec2dcff4
+=======
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { motionPresets as motion } from '@/lib/motionPresets';
+>>>>>>> origin/codex/implement-virtualization-and-performance-optimizations
 
 const page = usePage();
 
@@ -21,6 +26,7 @@ const props = defineProps({
 const empId = computed(() => Number(page.props.auth?.user?.id) || 0);
 const csrf = () => String(page.props.csrf_token || '');
 
+<<<<<<< HEAD
 const {
     messages,
     loading,
@@ -37,6 +43,63 @@ const {
     flowchatSseUrl: props.flowchatSseUrl,
     csrf,
 });
+=======
+const messages = ref([]);
+const lastId = ref(0);
+const loading = ref(true);
+const error = ref('');
+const input = ref('');
+const sending = ref(false);
+const msgBox = ref(null);
+const connectionStatus = ref('disconnected');
+const requestInFlight = ref(false);
+const sendGuardUntil = ref(0);
+const sendFeedback = ref('');
+const virtualStart = ref(0);
+const rowEstimate = 78;
+const visibleBuffer = 8;
+const virtualizeThreshold = 60;
+const isDev = import.meta.env?.DEV === true;
+const maxRowsInView = ref(20);
+const lastSendFingerprint = ref('');
+const lastSendAt = ref(0);
+let sse = null;
+
+const chatState = computed(() => {
+    if (loading.value) {
+        return 'loading';
+    }
+    if (error.value) {
+        return 'error';
+    }
+    if (sending.value) {
+        return 'sending';
+    }
+    return 'ready';
+});
+
+const totalRows = computed(() => messages.value.length);
+const shouldVirtualize = computed(() => totalRows.value > virtualizeThreshold);
+const virtualEnd = computed(() => Math.min(totalRows.value, virtualStart.value + maxRowsInView.value + visibleBuffer));
+const visibleMessages = computed(() => (shouldVirtualize.value ? messages.value.slice(virtualStart.value, virtualEnd.value) : messages.value));
+const topSpacerPx = computed(() => (shouldVirtualize.value ? Math.max(0, virtualStart.value * rowEstimate) : 0));
+const bottomSpacerPx = computed(() => (shouldVirtualize.value ? Math.max(0, (totalRows.value - virtualEnd.value) * rowEstimate) : 0));
+
+async function postJson(body) {
+    const r = await fetch(props.flowchatEmbedApiUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': csrf(),
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify(body),
+    });
+    return r.json().catch(() => ({}));
+}
+>>>>>>> origin/codex/implement-virtualization-and-performance-optimizations
 
 function bubbleDir(m) {
     const r = String(m.sender_role || '');
@@ -61,6 +124,7 @@ function formatTime(m) {
         return '';
     }
 }
+<<<<<<< HEAD
 =======
     msgBox,
     bubbleDir,
@@ -75,6 +139,230 @@ function formatTime(m) {
     getEmpId: () => empId.value,
 });
 >>>>>>> 58bfce1a9335837ac387b32070055422ec2dcff4
+=======
+
+function scrollBottom() {
+    const el = msgBox.value;
+    if (el) {
+        el.scrollTop = el.scrollHeight;
+    }
+}
+
+function updateWindowingFromScroll() {
+    const el = msgBox.value;
+    if (!el || !shouldVirtualize.value) {
+        virtualStart.value = 0;
+        return;
+    }
+    const viewportRows = Math.ceil(el.clientHeight / rowEstimate);
+    maxRowsInView.value = Math.max(12, viewportRows + visibleBuffer);
+    virtualStart.value = Math.max(0, Math.floor(el.scrollTop / rowEstimate) - visibleBuffer);
+}
+
+async function markRead(mid) {
+    if (!mid || !props.flowchatEmbedApiUrl) {
+        return;
+    }
+    try {
+        await postJson({
+            action: 'mark_read',
+            thread_id: props.fcThreadId,
+            message_id: mid,
+        });
+    } catch {
+        //
+    }
+}
+
+function startSse() {
+    if (!props.flowchatSseUrl || props.fcThreadId <= 0) {
+        return;
+    }
+    if (sse) {
+        try {
+            sse.close();
+        } catch {
+            //
+        }
+    }
+    const url = `${props.flowchatSseUrl}?mode=thread&thread_id=${props.fcThreadId}&last_id=${lastId.value}`;
+    sse = new EventSource(url, { withCredentials: true });
+    connectionStatus.value = 'connecting';
+    sse.addEventListener('open', () => {
+        connectionStatus.value = 'online';
+    });
+    sse.addEventListener('message', (e) => {
+        if (!e.data) {
+            return;
+        }
+        let msg;
+        try {
+            msg = JSON.parse(e.data);
+        } catch {
+            return;
+        }
+        if (!msg || !msg.id) {
+            return;
+        }
+        if (messages.value.some((x) => Number(x.id) === Number(msg.id))) {
+            return;
+        }
+        const el = msgBox.value;
+        const distanceFromBottom = el ? el.scrollHeight - el.scrollTop - el.clientHeight : 0;
+        const wasNearBottom = distanceFromBottom < 56;
+        messages.value.push(msg);
+        lastId.value = Number(msg.id);
+        nextTick(() => {
+            const node = msgBox.value?.querySelector(`[data-msg-id="${msg.id}"]`);
+            motion.chatMessageIn(node);
+            if (wasNearBottom) {
+                scrollBottom();
+            }
+            updateWindowingFromScroll();
+            markRead(lastId.value);
+        });
+    });
+    sse.addEventListener('error', () => {
+        connectionStatus.value = 'reconnecting';
+    });
+}
+
+async function load() {
+    loading.value = true;
+    error.value = '';
+    connectionStatus.value = 'loading';
+    try {
+        const d = await postJson({
+            action: 'get_messages',
+            thread_id: props.fcThreadId,
+            limit: 30,
+        });
+        if (d.success === false) {
+            error.value = d.message || 'Error';
+            connectionStatus.value = 'failed';
+            loading.value = false;
+            return;
+        }
+        const payload = d.success ? d.data || {} : d;
+        messages.value = Array.isArray(payload.messages) ? payload.messages : [];
+        if (messages.value.length) {
+            lastId.value = Number(messages.value[messages.value.length - 1].id) || 0;
+        }
+        nextTick(() => {
+            scrollBottom();
+            updateWindowingFromScroll();
+            markRead(lastId.value);
+        });
+        startSse();
+    } catch {
+        error.value = 'Could not load chat.';
+        connectionStatus.value = 'failed';
+    } finally {
+        loading.value = false;
+    }
+}
+
+function canSendFingerprint(txt) {
+    const now = Date.now();
+    const fp = `${props.fcThreadId}::${txt}`;
+    if (lastSendFingerprint.value === fp && now - lastSendAt.value < 2500) {
+        return false;
+    }
+    lastSendFingerprint.value = fp;
+    lastSendAt.value = now;
+    return true;
+}
+
+async function send() {
+    const now = Date.now();
+    const txt = String(input.value || '').trim();
+    if (!txt || sending.value || requestInFlight.value || !props.flowchatEmbedApiUrl) {
+        return;
+    }
+    if (now < sendGuardUntil.value) {
+        sendFeedback.value = 'Please wait a moment before sending again.';
+        return;
+    }
+    if (!canSendFingerprint(txt)) {
+        sendFeedback.value = 'Duplicate message blocked.';
+        return;
+    }
+    sendFeedback.value = '';
+    sendGuardUntil.value = now + 700;
+    sending.value = true;
+    requestInFlight.value = true;
+    input.value = '';
+    try {
+        const d = await postJson({
+            action: 'send_message',
+            thread_id: props.fcThreadId,
+            message: txt,
+        });
+        if (d.success === false) {
+            error.value = d.message || 'Send failed.';
+            input.value = txt;
+            sendFeedback.value = 'Send failed. Please retry.';
+        }
+    } catch {
+        error.value = 'Send failed.';
+        input.value = txt;
+        sendFeedback.value = 'Send failed. Please retry.';
+    } finally {
+        requestInFlight.value = false;
+        sending.value = false;
+    }
+}
+
+function retryLoad() {
+    if (loading.value) {
+        return;
+    }
+    load();
+    nextTick(() => {
+        const retryBtn = document.querySelector('#fcJobChatRetryBtn');
+        motion.subtleRetryPulse(retryBtn);
+    });
+}
+
+function onVisibility() {
+    if (!document.hidden) {
+        startSse();
+    } else if (sse) {
+        try {
+            sse.close();
+        } catch {
+            //
+        }
+        sse = null;
+        connectionStatus.value = 'paused';
+    }
+}
+
+onMounted(() => {
+    if (props.fcThreadId <= 0 || !props.flowchatEmbedApiUrl) {
+        loading.value = false;
+        error.value = 'Chat unavailable.';
+        connectionStatus.value = 'unavailable';
+        return;
+    }
+    load();
+    document.addEventListener('visibilitychange', onVisibility);
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', onVisibility);
+    if (sse) {
+        try {
+            sse.close();
+        } catch {
+            //
+        }
+        sse = null;
+    }
+    connectionStatus.value = 'disconnected';
+});
+
+>>>>>>> origin/codex/implement-virtualization-and-performance-optimizations
 </script>
 
 <template>
@@ -103,18 +391,34 @@ function formatTime(m) {
             <div v-show="loading" class="flex flex-1 items-center justify-center p-6 text-[13px] text-[var(--muted)]">Loading chat…</div>
 
             <div v-show="!loading && error" class="border-b border-red-500/25 bg-red-500/10 px-4 py-2 text-[12px] text-red-100">
-                {{ error }}
+                <div class="flex items-center justify-between gap-2">
+                    <span class="animate-pulse">{{ error }}</span>
+                    <button
+                        id="fcJobChatRetryBtn"
+                        type="button"
+                        class="rounded-lg border border-red-200/40 px-2 py-1 text-[11px] font-semibold text-red-100 transition hover:bg-red-400/15"
+                        @click="retryLoad()"
+                    >
+                        Retry
+                    </button>
+                </div>
             </div>
 
             <div
                 v-show="!loading"
                 ref="msgBox"
                 class="flex min-h-[260px] flex-1 flex-col gap-3 overflow-y-auto bg-[var(--bg)] px-3 py-3"
+                @scroll="updateWindowingFromScroll"
             >
+                <div v-if="topSpacerPx > 0" :style="{ height: `${topSpacerPx}px` }"></div>
                 <div
-                    v-for="m in messages"
+                    v-for="m in visibleMessages"
                     :key="m.id"
+<<<<<<< HEAD
                     :data-message-id="m.id"
+=======
+                    :data-msg-id="m.id"
+>>>>>>> origin/codex/implement-virtualization-and-performance-optimizations
                     class="flex w-full gap-2"
                     :class="{
                         'justify-end': bubbleDir(m) === 'out',
@@ -151,6 +455,7 @@ function formatTime(m) {
                 <p v-show="!loading && !messages.length && !error" class="py-6 text-center text-[12px] text-[var(--muted)]">
                     No messages yet.
                 </p>
+                <div v-if="bottomSpacerPx > 0" :style="{ height: `${bottomSpacerPx}px` }"></div>
             </div>
 
             <div class="flex gap-2 border-t border-[var(--border)] bg-[var(--surface)] p-3">
@@ -164,7 +469,7 @@ function formatTime(m) {
                 <button
                     type="button"
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white hover:bg-sky-500 disabled:opacity-40"
-                    :disabled="sending"
+                    :disabled="sending || requestInFlight"
                     aria-label="Send"
                     @click="send()"
                 >
@@ -173,6 +478,15 @@ function formatTime(m) {
                         <polygon points="22 2 15 22 11 13 2 9 22 2" />
                     </svg>
                 </button>
+            </div>
+            <div v-if="sendFeedback" class="px-3 pb-2 text-[11px] text-amber-300">
+                {{ sendFeedback }}
+            </div>
+            <div
+                v-if="isDev"
+                class="border-t border-[var(--border)] bg-[var(--surface2)] px-3 py-1.5 font-mono text-[10px] text-[var(--muted)]"
+            >
+                state={{ chatState }} · conn={{ connectionStatus }} · total={{ totalRows }} · window={{ virtualStart }}:{{ virtualEnd }}
             </div>
         </div>
     </section>
