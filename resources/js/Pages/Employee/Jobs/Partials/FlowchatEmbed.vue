@@ -51,6 +51,7 @@ const error = ref('');
 const input = ref('');
 const sending = ref(false);
 const msgBox = ref(null);
+<<<<<<< HEAD
 const connectionStatus = ref('disconnected');
 const requestInFlight = ref(false);
 const sendGuardUntil = ref(0);
@@ -63,7 +64,17 @@ const isDev = import.meta.env?.DEV === true;
 const maxRowsInView = ref(20);
 const lastSendFingerprint = ref('');
 const lastSendAt = ref(0);
+=======
+const connectionState = ref('idle');
+const reconnectAttempt = ref(0);
+const sendCooldownUntil = ref(0);
+const debugEnabled = ref(false);
+const debugMessageCount = computed(() => messages.value.length);
+const sendCooldownMs = computed(() => Math.max(0, sendCooldownUntil.value - Date.now()));
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
 let sse = null;
+let reconnectTimer = null;
+const maxMessages = 10000;
 
 const chatState = computed(() => {
     if (loading.value) {
@@ -144,7 +155,10 @@ function formatTime(m) {
 function scrollBottom() {
     const el = msgBox.value;
     if (el) {
-        el.scrollTop = el.scrollHeight;
+        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+        if (nearBottom) {
+            el.scrollTop = el.scrollHeight;
+        }
     }
 }
 
@@ -185,12 +199,20 @@ function startSse() {
             //
         }
     }
+    connectionState.value = 'connecting';
     const url = `${props.flowchatSseUrl}?mode=thread&thread_id=${props.fcThreadId}&last_id=${lastId.value}`;
     sse = new EventSource(url, { withCredentials: true });
+<<<<<<< HEAD
     connectionStatus.value = 'connecting';
     sse.addEventListener('open', () => {
         connectionStatus.value = 'online';
     });
+=======
+    sse.onopen = () => {
+        connectionState.value = 'connected';
+        reconnectAttempt.value = 0;
+    };
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
     sse.addEventListener('message', (e) => {
         if (!e.data) {
             return;
@@ -211,6 +233,9 @@ function startSse() {
         const distanceFromBottom = el ? el.scrollHeight - el.scrollTop - el.clientHeight : 0;
         const wasNearBottom = distanceFromBottom < 56;
         messages.value.push(msg);
+        if (messages.value.length > maxMessages) {
+            messages.value.splice(0, messages.value.length - maxMessages);
+        }
         lastId.value = Number(msg.id);
         nextTick(() => {
             const node = msgBox.value?.querySelector(`[data-msg-id="${msg.id}"]`);
@@ -222,9 +247,25 @@ function startSse() {
             markRead(lastId.value);
         });
     });
+<<<<<<< HEAD
     sse.addEventListener('error', () => {
         connectionStatus.value = 'reconnecting';
     });
+=======
+    sse.onerror = () => {
+        connectionState.value = 'reconnecting';
+        if (sse) {
+            sse.close();
+            sse = null;
+        }
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+        }
+        reconnectAttempt.value += 1;
+        const wait = Math.min(15000, Math.round((2 ** reconnectAttempt.value) * 500));
+        reconnectTimer = setTimeout(() => startSse(), wait);
+    };
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
 }
 
 async function load() {
@@ -254,9 +295,14 @@ async function load() {
             markRead(lastId.value);
         });
         startSse();
+        connectionState.value = 'connected';
     } catch {
         error.value = 'Could not load chat.';
+<<<<<<< HEAD
         connectionStatus.value = 'failed';
+=======
+        connectionState.value = 'error';
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
     } finally {
         loading.value = false;
     }
@@ -276,7 +322,11 @@ function canSendFingerprint(txt) {
 async function send() {
     const now = Date.now();
     const txt = String(input.value || '').trim();
+<<<<<<< HEAD
     if (!txt || sending.value || requestInFlight.value || !props.flowchatEmbedApiUrl) {
+=======
+    if (!txt || sending.value || !props.flowchatEmbedApiUrl || sendCooldownMs.value > 0) {
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
         return;
     }
     if (now < sendGuardUntil.value) {
@@ -290,7 +340,11 @@ async function send() {
     sendFeedback.value = '';
     sendGuardUntil.value = now + 700;
     sending.value = true;
+<<<<<<< HEAD
     requestInFlight.value = true;
+=======
+    sendCooldownUntil.value = Date.now() + 900;
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
     input.value = '';
     try {
         const d = await postJson({
@@ -334,7 +388,11 @@ function onVisibility() {
             //
         }
         sse = null;
+<<<<<<< HEAD
         connectionStatus.value = 'paused';
+=======
+        connectionState.value = 'paused';
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
     }
 }
 
@@ -346,6 +404,11 @@ onMounted(() => {
         return;
     }
     load();
+    window.addEventListener('keydown', (e) => {
+        if (e.key === '`' && e.shiftKey) {
+            debugEnabled.value = !debugEnabled.value;
+        }
+    });
     document.addEventListener('visibilitychange', onVisibility);
 });
 
@@ -359,7 +422,13 @@ onBeforeUnmount(() => {
         }
         sse = null;
     }
+<<<<<<< HEAD
     connectionStatus.value = 'disconnected';
+=======
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+    }
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
 });
 
 >>>>>>> origin/codex/implement-virtualization-and-performance-optimizations
@@ -376,6 +445,9 @@ onBeforeUnmount(() => {
                 <p class="text-[11px] text-[var(--muted)]">Thread #{{ fcThreadId }} · {{ state }}</p>
             </div>
             <div class="flex items-center gap-2">
+                <span class="rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    {{ connectionState }}
+                </span>
                 <span
                     v-if="fcUnread > 0"
                     class="inline-flex min-w-[22px] items-center justify-center rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold text-white"
@@ -469,7 +541,11 @@ onBeforeUnmount(() => {
                 <button
                     type="button"
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white hover:bg-sky-500 disabled:opacity-40"
+<<<<<<< HEAD
                     :disabled="sending || requestInFlight"
+=======
+                    :disabled="sending || sendCooldownMs > 0"
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
                     aria-label="Send"
                     @click="send()"
                 >
@@ -479,6 +555,7 @@ onBeforeUnmount(() => {
                     </svg>
                 </button>
             </div>
+<<<<<<< HEAD
             <div v-if="sendFeedback" class="px-3 pb-2 text-[11px] text-amber-300">
                 {{ sendFeedback }}
             </div>
@@ -487,6 +564,13 @@ onBeforeUnmount(() => {
                 class="border-t border-[var(--border)] bg-[var(--surface2)] px-3 py-1.5 font-mono text-[10px] text-[var(--muted)]"
             >
                 state={{ chatState }} · conn={{ connectionStatus }} · total={{ totalRows }} · window={{ virtualStart }}:{{ virtualEnd }}
+=======
+            <div
+                v-if="debugEnabled"
+                class="border-t border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
+            >
+                Debug · state={{ connectionState }} · messages={{ debugMessageCount }} · cooldown={{ sendCooldownMs }}ms
+>>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
             </div>
         </div>
     </section>

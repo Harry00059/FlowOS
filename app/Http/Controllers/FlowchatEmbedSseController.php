@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Services\FlowchatEmbedService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -52,11 +53,15 @@ final class FlowchatEmbedSseController extends Controller
             $heartbeat = 0;
 
             while (! connection_aborted()) {
-                $next = DB::table('flowchat_messages')
-                    ->where('thread_id', $threadId)
-                    ->where('id', '>', $cur)
-                    ->orderBy('id')
-                    ->first();
+                $next = Cache::remember(
+                    "flowchat:sse:next:{$threadId}:{$cur}",
+                    now()->addSeconds(1),
+                    fn () => DB::table('flowchat_messages')
+                        ->where('thread_id', $threadId)
+                        ->where('id', '>', $cur)
+                        ->orderBy('id')
+                        ->first()
+                );
 
                 if ($next !== null) {
                     $formatted = $svc->getMessageById((int) $next->id);
@@ -83,7 +88,7 @@ final class FlowchatEmbedSseController extends Controller
                     }
                 }
 
-                usleep(2_000_000);
+                usleep(4_000_000);
             }
         }, 200, [
             'Content-Type' => 'text/event-stream; charset=UTF-8',
