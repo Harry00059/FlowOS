@@ -1,0 +1,84 @@
+/* Shared animation state convention */
+[data-state='idle'],
+.is-idle {
+    opacity: 1;
+    transform: none;
+}
+
+[data-state='entering'],
+.is-entering {
+    opacity: 0;
+    transform: translateY(8px);
+}
+
+[data-state='visible'],
+.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+[data-state='leaving'],
+.is-leaving {
+    opacity: 0;
+    transform: translateY(-6px);
+}
+
+[data-motion='managed'] {
+    transition:
+        opacity var(--motion-duration-medium) var(--motion-ease-standard),
+        transform var(--motion-duration-medium) var(--motion-ease-standard);
+}
+
+.motion-fade-in {
+    transition:
+        opacity var(--motion-duration-medium) var(--motion-ease-standard),
+        transform var(--motion-duration-medium) var(--motion-ease-standard);
+}
+
+.motion-slide-up {
+    transition:
+        opacity var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.motion-scale-in {
+    transition:
+        opacity var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-duration-fast) var(--motion-ease-spring);
+}
+
+.motion-scale-in.is-entering {
+    transform: scale(0.96);
+}
+
+.motion-debug-target {
+    outline: 1px dashed rgba(99, 173, 242, 0.7);
+    outline-offset: 2px;
+    position: relative;
+}
+
+.motion-debug-target::after {
+    content: attr(data-motion-debug);
+    position: absolute;
+    top: -1.6rem;
+    left: 0;
+    z-index: 9999;
+    background: rgba(15, 23, 42, 0.9);
+    color: #93c5fd;
+    font-size: 10px;
+    line-height: 1;
+    border-radius: 4px;
+    padding: 4px 6px;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+/* Global reduced-motion safety net */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+        scroll-behavior: auto !important;
+    }
+}

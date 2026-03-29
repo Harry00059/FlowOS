@@ -2,6 +2,7 @@
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppShell from '../../Layouts/AppShell.vue';
+import { paginationLabel } from '../../lib/paginationLabel';
 
 const page = usePage();
 
@@ -1062,8 +1063,9 @@ onUnmounted(() => {
                                 class="rounded-lg border border-[var(--border)] px-2 py-1 text-[var(--text)]"
                                 :class="{ 'bg-[var(--accent-bg)]': l.active }"
                                 preserve-scroll
-                                v-html="l.label"
-                            />
+                            >
+                                {{ paginationLabel(l.label) }}
+                            </Link>
                         </div>
                     </div>
                 </div>
