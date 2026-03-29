@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\FlowLogos;
+
+use App\Models\Employee;
+use App\Services\EmployeeJobEditService;
+
+final class IntentValidator
+{
+    public function __construct(
+        private readonly EmployeeJobEditService $jobEditor,
+    ) {}
+
+    /**
+     * @param  array{intent:string,entity:string,entity_id:int|null,payload:array<string,mixed>,confidence:float}  $intent
+     * @return array{ok:bool,error?:string}
+     */
+    public function validate(Employee $user, array $intent): array
+    {
+        if (($intent['intent'] ?? '') === 'UNKNOWN') {
+            return ['ok' => false, 'error' => 'Could not understand command.'];
+        }
+
+        if (! in_array($intent['intent'], ['GET_ORDERS', 'GET_PENDING', 'UPDATE_STATUS'], true)) {
+            return ['ok' => false, 'error' => 'Unsupported command.'];
+        }
+
+        if ((string) ($intent['entity'] ?? '') !== 'order') {
+            return ['ok' => false, 'error' => 'Unsupported entity.'];
+        }
+
+        if ($intent['intent'] === 'UPDATE_STATUS') {
+            $jobId = (int) ($intent['entity_id'] ?? 0);
+            if ($jobId <= 0) {
+                return ['ok' => false, 'error' => 'Please include a job number.'];
+            }
+
+            $job = $this->jobEditor->loadEditableJob($jobId, (int) $user->id);
+            if ($job === null) {
+                return ['ok' => false, 'error' => 'Job not found or access denied.'];
+            }
+
+            $status = (string) ($intent['payload']['status'] ?? '');
+            if (! in_array($status, sst_job_allowed_statuses(), true)) {
+                return ['ok' => false, 'error' => 'Status is not allowed.'];
+            }
+        }
+
+        return ['ok' => true];
+    }
+}

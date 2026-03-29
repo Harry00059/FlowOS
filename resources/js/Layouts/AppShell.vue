@@ -1,6 +1,6 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import AdminShellSidebar from '../Components/AdminShellSidebar.vue';
 import AppShellTopBarActions from '../Components/AppShellTopBarActions.vue';
 import CommandPalette from '../Components/CommandPalette.vue';
@@ -22,6 +22,8 @@ const props = defineProps({
 const shellNav = computed(() => page.props.shellNav ?? []);
 const mobileNavItems = computed(() => page.props.mobileNavItems ?? []);
 const flowos = computed(() => page.props.flowos ?? {});
+const flowchatEnabled = computed(() => Boolean(flowos.value.flowchatEnabled));
+const FlowChatLauncher = defineAsyncComponent(() => import('../components/flowchat/ChatLauncher.vue'));
 
 const { syncSidebarRefFromBody, applySidebarModeFromServer, initSidebarFromLocalStorage } = useAdminShellSidebar();
 
@@ -252,6 +254,7 @@ onUnmounted(() => {
         />
 
         <MobileBottomNav :items="mobileNavItems" />
+        <FlowChatLauncher v-if="flowchatEnabled" />
 
         <div
             v-show="shortcutsOpen"
