@@ -107,12 +107,12 @@ Route::get('/dashboard', function () {
     return redirect(AuthController::dashboardPathForRole(auth()->user()->role));
 })->middleware('auth');
 
-Route::middleware(['auth', 'idle'])->group(function () {
+Route::middleware(['auth', 'idle', 'approved.device'])->group(function () {
     Route::get('/account/change-password', [ChangePasswordController::class, 'edit'])->name('account.password.edit');
     Route::post('/account/change-password', [ChangePasswordController::class, 'update'])->name('account.password.update');
 });
 
-Route::middleware(['auth', 'idle', 'role:admin,employee,accountant'])
+Route::middleware(['auth', 'idle', 'approved.device', 'role:admin,employee,accountant'])
     ->group(function () {
         Route::get('/invoices/cp/create', [CpInvoiceController::class, 'create'])->name('invoices.cp.create');
         Route::post('/invoices/cp', [CpInvoiceController::class, 'store'])->name('invoices.cp.store');
@@ -155,7 +155,7 @@ Route::middleware(['auth', 'idle', 'role:admin,employee,accountant'])
             ->name('crm.customers.contact');
     });
 
-Route::middleware(['auth', 'idle', 'role:admin'])
+Route::middleware(['auth', 'idle', 'approved.device', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -187,7 +187,7 @@ Route::middleware(['auth', 'idle', 'role:admin'])
             ->name('password-reset-requests.resolve');
     });
 
-Route::middleware(['auth', 'idle', 'role:admin,hr'])
+Route::middleware(['auth', 'idle', 'approved.device', 'role:admin,hr'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -195,7 +195,7 @@ Route::middleware(['auth', 'idle', 'role:admin,hr'])
         Route::post('/employees', [EmployeesController::class, 'store'])->name('employees.store');
     });
 
-Route::middleware(['auth', 'idle', 'role:admin,employee'])
+Route::middleware(['auth', 'idle', 'approved.device', 'role:admin,employee'])
     ->prefix('employee')
     ->name('employee.')
     ->group(function () {
@@ -203,7 +203,7 @@ Route::middleware(['auth', 'idle', 'role:admin,employee'])
         Route::post('/expenses', [EmployeeMyExpensesController::class, 'store'])->name('expenses.store');
     });
 
-Route::middleware(['auth', 'idle', 'role:admin,employee,accountant'])
+Route::middleware(['auth', 'idle', 'approved.device', 'role:admin,employee,accountant'])
     ->prefix('employee')
     ->name('employee.')
     ->group(function (): void {
@@ -236,7 +236,7 @@ Route::middleware(['auth', 'idle', 'role:admin,employee,accountant'])
             ->name('jobs.smart-notes.resolve');
     });
 
-Route::middleware(['auth', 'idle', 'role:employee'])
+Route::middleware(['auth', 'idle', 'approved.device', 'role:employee'])
     ->prefix('employee')
     ->name('employee.')
     ->group(function () {
@@ -272,7 +272,7 @@ Route::middleware(['auth', 'idle', 'role:employee'])
             ->name('invoices.soft-delete');
     });
 
-Route::middleware(['auth', 'idle', 'role:accountant'])
+Route::middleware(['auth', 'idle', 'approved.device', 'role:accountant'])
     ->prefix('accountant')
     ->name('accountant.')
     ->group(function () {
@@ -285,7 +285,7 @@ Route::middleware(['auth', 'idle', 'role:accountant'])
         Route::get('/customers', [CustomersDirectoryController::class, 'index'])->name('customers.index');
     });
 
-Route::middleware(['auth', 'idle', 'role:hr'])
+Route::middleware(['auth', 'idle', 'approved.device', 'role:hr'])
     ->prefix('hr')
     ->name('hr.')
     ->group(function () {

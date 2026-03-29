@@ -11,8 +11,11 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\View\View as ViewInstance;
 
 class AppServiceProvider extends ServiceProvider
@@ -61,6 +64,22 @@ class AppServiceProvider extends ServiceProvider
             } catch (\Throwable) {
                 //
             }
+        });
+
+        DB::whenQueryingForLongerThan((int) config('observability.query_slow_ms', 250), function ($connection, $event): void {
+            Log::channel('performance')->warning('slow_query', [
+                'connection' => $connection->getName(),
+                'sql' => $event->sql,
+                'time_ms' => $event->time,
+            ]);
+        });
+
+        Queue::failing(function (JobFailed $event): void {
+            Log::channel('performance')->error('queue_job_failed', [
+                'connection' => $event->connectionName,
+                'job' => $event->job->resolveName(),
+                'exception' => $event->exception->getMessage(),
+            ]);
         });
 
         View::composer('*', function (ViewInstance $view): void {

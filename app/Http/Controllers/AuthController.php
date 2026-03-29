@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ApiResponse;
+use App\Jobs\RecordActivityLogJob;
 use App\Models\Employee;
 use App\Services\EmployeeAuthService;
+use App\Services\Security\LoginRiskService;
 use App\Support\LegacyEmployeeSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +22,7 @@ class AuthController extends Controller
 
     public function __construct(
         private readonly EmployeeAuthService $employeeAuth,
+        private readonly LoginRiskService $loginRiskService,
     ) {}
 
     /**
@@ -78,6 +81,11 @@ class AuthController extends Controller
         $this->clearFailedLoginAttempts($request);
 
         $trustedDevice = $request->boolean('trusted_device');
+        $riskPolicyError = $this->loginRiskService->enforceLoginPolicy($user, $request, $trustedDevice);
+        if (is_string($riskPolicyError)) {
+            return $this->loginFailedResponse($request, $riskPolicyError);
+        }
+
         $remember = $request->has('remember_me');
 
         Auth::login($user, $remember);
@@ -146,14 +154,13 @@ class AuthController extends Controller
 
         if (Schema::hasTable('activity_log')) {
             try {
-                DB::table('activity_log')->insert([
+                RecordActivityLogJob::dispatch([
                     'employee_id' => $user->id,
                     'action' => 'login',
                     'module' => 'auth',
                     'record_id' => null,
                     'details' => 'User logged in',
                     'ip_address' => $request->ip(),
-                    'created_at' => now(),
                 ]);
             } catch (\Throwable) {
                 //

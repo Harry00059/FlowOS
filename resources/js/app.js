@@ -1735,6 +1735,11 @@ Alpine.data('flowchatEmbed', (raw) => {
         error: '',
         input: '',
         sending: false,
+        sendCooldownUntil: 0,
+        connectionState: 'idle',
+        reconnectAttempt: 0,
+        reconnectTimer: null,
+        debugEnabled: false,
         threadId,
         apiUrl,
         sseUrl,
@@ -1742,6 +1747,7 @@ Alpine.data('flowchatEmbed', (raw) => {
         empId,
         placeholder,
         sse: null,
+        maxMessages: 10000,
 
         async postJson(body) {
             const r = await fetch(apiUrl, {
@@ -1787,8 +1793,25 @@ Alpine.data('flowchatEmbed', (raw) => {
         scrollBottom() {
             const el = this.$refs.msgBox;
             if (el) {
-                el.scrollTop = el.scrollHeight;
+                const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                if (nearBottom) {
+                    el.scrollTop = el.scrollHeight;
+                }
             }
+        },
+
+        get cooldownMs() {
+            return Math.max(0, this.sendCooldownUntil - Date.now());
+        },
+
+        get debugPanel() {
+            const box = this.$refs?.msgBox;
+
+            return {
+                state: this.connectionState,
+                messages: this.messages.length,
+                window: box ? `${Math.round(box.scrollTop)}..${Math.round(box.scrollTop + box.clientHeight)}` : 'n/a',
+            };
         },
 
         async markRead(mid) {
@@ -1830,9 +1853,11 @@ Alpine.data('flowchatEmbed', (raw) => {
                     this.scrollBottom();
                     this.markRead(this.lastId);
                 });
+                this.connectionState = 'connected';
                 this.startSse();
             } catch {
                 this.error = 'Could not load chat.';
+                this.connectionState = 'error';
             } finally {
                 this.loading = false;
             }
@@ -1849,8 +1874,13 @@ Alpine.data('flowchatEmbed', (raw) => {
                     //
                 }
             }
+            this.connectionState = 'connecting';
             const url = `${sseUrl}?mode=thread&thread_id=${threadId}&last_id=${this.lastId}`;
             this.sse = new EventSource(url, { withCredentials: true });
+            this.sse.onopen = () => {
+                this.connectionState = 'connected';
+                this.reconnectAttempt = 0;
+            };
             this.sse.addEventListener('message', (e) => {
                 if (!e.data) {
                     return;
@@ -1868,20 +1898,35 @@ Alpine.data('flowchatEmbed', (raw) => {
                     return;
                 }
                 this.messages.push(msg);
+                if (this.messages.length > this.maxMessages) {
+                    this.messages.splice(0, this.messages.length - this.maxMessages);
+                }
                 this.lastId = Number(msg.id);
                 this.$nextTick(() => {
                     this.scrollBottom();
                     this.markRead(this.lastId);
                 });
             });
+            this.sse.onerror = () => {
+                this.connectionState = 'reconnecting';
+                if (this.sse) {
+                    this.sse.close();
+                    this.sse = null;
+                }
+                clearTimeout(this.reconnectTimer);
+                this.reconnectAttempt += 1;
+                const waitMs = Math.min(15000, Math.round((2 ** this.reconnectAttempt) * 500));
+                this.reconnectTimer = setTimeout(() => this.startSse(), waitMs);
+            };
         },
 
         async send() {
             const txt = String(this.input || '').trim();
-            if (!txt || this.sending || !apiUrl) {
+            if (!txt || this.sending || !apiUrl || this.cooldownMs > 0) {
                 return;
             }
             this.sending = true;
+            this.sendCooldownUntil = Date.now() + 900;
             this.input = '';
             try {
                 const d = await this.postJson({
@@ -1909,6 +1954,11 @@ Alpine.data('flowchatEmbed', (raw) => {
                 return;
             }
             this.load();
+            window.addEventListener('keydown', (e) => {
+                if (e.key === '`' && e.shiftKey) {
+                    this.debugEnabled = !this.debugEnabled;
+                }
+            });
             document.addEventListener('visibilitychange', () => {
                 if (!document.hidden) {
                     this.startSse();
@@ -1919,6 +1969,7 @@ Alpine.data('flowchatEmbed', (raw) => {
                         //
                     }
                     this.sse = null;
+                    this.connectionState = 'paused';
                 }
             });
         },

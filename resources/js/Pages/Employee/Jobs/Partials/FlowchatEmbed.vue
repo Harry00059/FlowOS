@@ -24,7 +24,15 @@ const error = ref('');
 const input = ref('');
 const sending = ref(false);
 const msgBox = ref(null);
+const connectionState = ref('idle');
+const reconnectAttempt = ref(0);
+const sendCooldownUntil = ref(0);
+const debugEnabled = ref(false);
+const debugMessageCount = computed(() => messages.value.length);
+const sendCooldownMs = computed(() => Math.max(0, sendCooldownUntil.value - Date.now()));
 let sse = null;
+let reconnectTimer = null;
+const maxMessages = 10000;
 
 async function postJson(body) {
     const r = await fetch(props.flowchatEmbedApiUrl, {
@@ -68,7 +76,10 @@ function formatTime(m) {
 function scrollBottom() {
     const el = msgBox.value;
     if (el) {
-        el.scrollTop = el.scrollHeight;
+        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+        if (nearBottom) {
+            el.scrollTop = el.scrollHeight;
+        }
     }
 }
 
@@ -98,8 +109,13 @@ function startSse() {
             //
         }
     }
+    connectionState.value = 'connecting';
     const url = `${props.flowchatSseUrl}?mode=thread&thread_id=${props.fcThreadId}&last_id=${lastId.value}`;
     sse = new EventSource(url, { withCredentials: true });
+    sse.onopen = () => {
+        connectionState.value = 'connected';
+        reconnectAttempt.value = 0;
+    };
     sse.addEventListener('message', (e) => {
         if (!e.data) {
             return;
@@ -117,12 +133,28 @@ function startSse() {
             return;
         }
         messages.value.push(msg);
+        if (messages.value.length > maxMessages) {
+            messages.value.splice(0, messages.value.length - maxMessages);
+        }
         lastId.value = Number(msg.id);
         nextTick(() => {
             scrollBottom();
             markRead(lastId.value);
         });
     });
+    sse.onerror = () => {
+        connectionState.value = 'reconnecting';
+        if (sse) {
+            sse.close();
+            sse = null;
+        }
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+        }
+        reconnectAttempt.value += 1;
+        const wait = Math.min(15000, Math.round((2 ** reconnectAttempt.value) * 500));
+        reconnectTimer = setTimeout(() => startSse(), wait);
+    };
 }
 
 async function load() {
@@ -149,8 +181,10 @@ async function load() {
             markRead(lastId.value);
         });
         startSse();
+        connectionState.value = 'connected';
     } catch {
         error.value = 'Could not load chat.';
+        connectionState.value = 'error';
     } finally {
         loading.value = false;
     }
@@ -158,10 +192,11 @@ async function load() {
 
 async function send() {
     const txt = String(input.value || '').trim();
-    if (!txt || sending.value || !props.flowchatEmbedApiUrl) {
+    if (!txt || sending.value || !props.flowchatEmbedApiUrl || sendCooldownMs.value > 0) {
         return;
     }
     sending.value = true;
+    sendCooldownUntil.value = Date.now() + 900;
     input.value = '';
     try {
         const d = await postJson({
@@ -191,6 +226,7 @@ function onVisibility() {
             //
         }
         sse = null;
+        connectionState.value = 'paused';
     }
 }
 
@@ -201,6 +237,11 @@ onMounted(() => {
         return;
     }
     load();
+    window.addEventListener('keydown', (e) => {
+        if (e.key === '`' && e.shiftKey) {
+            debugEnabled.value = !debugEnabled.value;
+        }
+    });
     document.addEventListener('visibilitychange', onVisibility);
 });
 
@@ -213,6 +254,9 @@ onBeforeUnmount(() => {
             //
         }
         sse = null;
+    }
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
     }
 });
 
@@ -229,6 +273,9 @@ onBeforeUnmount(() => {
                 <p class="text-[11px] text-[var(--muted)]">Thread #{{ fcThreadId }}</p>
             </div>
             <div class="flex items-center gap-2">
+                <span class="rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    {{ connectionState }}
+                </span>
                 <span
                     v-if="fcUnread > 0"
                     class="inline-flex min-w-[22px] items-center justify-center rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold text-white"
@@ -304,7 +351,7 @@ onBeforeUnmount(() => {
                 <button
                     type="button"
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white hover:bg-sky-500 disabled:opacity-40"
-                    :disabled="sending"
+                    :disabled="sending || sendCooldownMs > 0"
                     aria-label="Send"
                     @click="send()"
                 >
@@ -313,6 +360,12 @@ onBeforeUnmount(() => {
                         <polygon points="22 2 15 22 11 13 2 9 22 2" />
                     </svg>
                 </button>
+            </div>
+            <div
+                v-if="debugEnabled"
+                class="border-t border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
+            >
+                Debug · state={{ connectionState }} · messages={{ debugMessageCount }} · cooldown={{ sendCooldownMs }}ms
             </div>
         </div>
     </section>

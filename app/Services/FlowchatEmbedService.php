@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Jobs\DispatchFlowchatLegacyPushJob;
 use App\Models\Employee;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -31,7 +33,7 @@ final class FlowchatEmbedService
             return null;
         }
 
-        $thread = DB::table('flowchat_threads')->where('id', $threadId)->first();
+        $thread = Cache::remember("flowchat:thread:{$threadId}", now()->addMinutes(5), fn () => DB::table('flowchat_threads')->where('id', $threadId)->first());
         if ($thread === null) {
             return null;
         }
@@ -66,14 +68,19 @@ final class FlowchatEmbedService
             array_unshift($select, 'm.thread_id');
         }
 
-        $q = DB::table('flowchat_messages as m')
-            ->leftJoin('employees as e', 'e.id', '=', 'm.sender_id')
-            ->where('m.thread_id', $threadId)
-            ->orderByDesc('m.id')
-            ->limit($limit)
-            ->select($select);
-
-        $rows = $q->get()->reverse()->values();
+        $rows = Cache::remember(
+            "flowchat:thread:{$threadId}:messages:{$limit}",
+            now()->addSeconds(20),
+            fn () => DB::table('flowchat_messages as m')
+                ->leftJoin('employees as e', 'e.id', '=', 'm.sender_id')
+                ->where('m.thread_id', $threadId)
+                ->orderByDesc('m.id')
+                ->limit($limit)
+                ->select($select)
+                ->get()
+                ->reverse()
+                ->values()
+        );
 
         $out = [];
         foreach ($rows as $row) {
@@ -144,7 +151,9 @@ final class FlowchatEmbedService
             return 'Could not send message.';
         }
 
-        $this->notifyLegacyPush($threadId, $text, (int) $user->id);
+        Cache::forget("flowchat:thread:{$threadId}:messages:30");
+        Cache::forget("flowchat:thread:{$threadId}:messages:50");
+        DispatchFlowchatLegacyPushJob::dispatch($threadId, $text, (int) $user->id);
 
         return null;
     }
@@ -252,45 +261,16 @@ final class FlowchatEmbedService
             array_unshift($sel, 'm.thread_id');
         }
 
-        $row = DB::table('flowchat_messages as m')
-            ->leftJoin('employees as e', 'e.id', '=', 'm.sender_id')
-            ->where('m.id', $messageId)
-            ->select($sel)
-            ->first();
+        $row = Cache::remember(
+            "flowchat:message:{$messageId}",
+            now()->addMinutes(1),
+            fn () => DB::table('flowchat_messages as m')
+                ->leftJoin('employees as e', 'e.id', '=', 'm.sender_id')
+                ->where('m.id', $messageId)
+                ->select($sel)
+                ->first()
+        );
 
         return $row ? $this->formatMessageRow($row) : null;
-    }
-
-    private function notifyLegacyPush(int $threadId, string $text, int $senderId): void
-    {
-        $cfg = config('flow.flowchat_config_php');
-        $lib = config('flow.flowchat_push_lib');
-        if (is_string($cfg) && $cfg !== '' && is_file($cfg)) {
-            try {
-                require_once $cfg;
-            } catch (\Throwable) {
-                //
-            }
-        }
-        if (! is_string($lib) || $lib === '' || ! is_file($lib)) {
-            return;
-        }
-        try {
-            require_once $lib;
-        } catch (\Throwable) {
-            return;
-        }
-        if (! function_exists('fc_push_new_message')) {
-            return;
-        }
-        try {
-            fc_push_new_message($threadId, [
-                'content' => $text,
-                'message_type' => 'user',
-                'sender_role' => 'employee',
-            ], $senderId);
-        } catch (\Throwable $e) {
-            report($e);
-        }
     }
 }

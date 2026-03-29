@@ -2,10 +2,12 @@
 
 use App\Helpers\ApiResponse;
 use App\Http\Middleware\CheckIdleTimeout;
+use App\Http\Middleware\EnforceApprovedDevice;
 use App\Http\Middleware\EnsureCctvAccess;
 use App\Http\Middleware\EnsureLegacyEmployeeSession;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LogRequestTiming;
 use App\Http\Middleware\MergeLegacyCsrfField;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -26,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(prepend: [
             MergeLegacyCsrfField::class,
+            LogRequestTiming::class,
         ]);
 
         $middleware->web(append: [
@@ -37,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'idle' => CheckIdleTimeout::class,
             'role' => EnsureUserHasRole::class,
             'cctv' => EnsureCctvAccess::class,
+            'approved.device' => EnforceApprovedDevice::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

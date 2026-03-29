@@ -9,6 +9,8 @@ use App\Models\Employee;
 use App\Services\FlowchatEmbedService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * JSON API for embedded FlowChat (legacy flowchat.php actions).
@@ -49,6 +51,18 @@ final class FlowchatEmbedApiController extends Controller
 
         if ($action === 'send_message') {
             $msg = trim((string) ($payload['message'] ?? ''));
+            $rateKey = sprintf('flowchat:send:%d:%d', (int) $user->id, $threadId);
+            if (RateLimiter::tooManyAttempts($rateKey, 6)) {
+                return ApiResponse::error('Rate limit exceeded. Please slow down.', 429);
+            }
+            RateLimiter::hit($rateKey, 1);
+
+            $dedupeKey = sprintf('flowchat:dup:%d:%d:%s', (int) $user->id, $threadId, sha1(mb_strtolower($msg)));
+            if (Cache::has($dedupeKey)) {
+                return ApiResponse::error('Duplicate message blocked.', 429);
+            }
+            Cache::put($dedupeKey, true, now()->addSeconds(8));
+
             $err = $svc->sendMessage($threadId, $user, $msg);
 
             return $err !== null
