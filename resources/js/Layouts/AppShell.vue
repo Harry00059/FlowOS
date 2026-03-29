@@ -7,6 +7,8 @@ import CommandPalette from '../Components/CommandPalette.vue';
 import MobileBottomNav from '../Components/MobileBottomNav.vue';
 import MobileNavDrawer from '../Components/MobileNavDrawer.vue';
 import { useAdminShellSidebar } from '../composables/useAdminShellSidebar';
+import { addManagedWindowListener, revealClassByViewport } from '../lib/animationUtils';
+import { motion } from '../motion/orchestrator';
 import { bindShortcutRoot, shortcutHelpList } from '../lib/shortcuts';
 
 const page = usePage();
@@ -37,6 +39,8 @@ const mobileOpen = ref(false);
 const shortcutsOpen = ref(false);
 const reduceGlass = ref(false);
 const flashVisible = ref(true);
+let removeShortcutToggleListener = null;
+let cleanupReveal = null;
 
 const flashSuccess = computed(() => page.props.flash?.success ?? '');
 const flashError = computed(() => page.props.flash?.error ?? '');
@@ -45,6 +49,8 @@ watch(
     () => page.url,
     () => {
         flashVisible.value = true;
+        const main = document.getElementById('flowos-main-content');
+        motion.routeChange(main);
     },
 );
 
@@ -125,6 +131,10 @@ function syncMobileNavBodyClass() {
     }
 }
 
+function onToggleShortcutsHelp() {
+    shortcutsOpen.value = !shortcutsOpen.value;
+}
+
 onMounted(() => {
     initThemeFromLocalStorage();
     initSidebarFromLocalStorage();
@@ -132,15 +142,18 @@ onMounted(() => {
     bindShortcutRoot();
     hydratePrefs();
     syncMobileNavBodyClass();
-    window.addEventListener('flowos:toggle-shortcuts-help', () => {
-        shortcutsOpen.value = !shortcutsOpen.value;
-    });
+    removeShortcutToggleListener = addManagedWindowListener('flowos:toggle-shortcuts-help', onToggleShortcutsHelp);
+    cleanupReveal = revealClassByViewport();
 });
 
 watch(mobileNavItems, () => syncMobileNavBodyClass(), { deep: true });
 
 onUnmounted(() => {
     document.body.classList.remove('has-mobile-nav');
+    removeShortcutToggleListener?.();
+    cleanupReveal?.();
+    removeShortcutToggleListener = null;
+    cleanupReveal = null;
 });
 </script>
 

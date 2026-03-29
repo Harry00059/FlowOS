@@ -19,4 +19,11 @@ class ApiAuthTest extends TestCase
         $json = $response->json();
         $this->assertIsArray($json['data']['errors'] ?? null);
     }
+
+    public function test_api_logout_all_requires_authentication(): void
+    {
+        $response = $this->postJson('/api/v1/logout-all');
+
+        $response->assertStatus(401);
+    }
 }

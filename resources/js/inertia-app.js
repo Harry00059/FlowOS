@@ -2,18 +2,18 @@ import '../css/app.css';
 import { createApp, h } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
 
-const pages = import.meta.glob('./Pages/**/*.vue', { eager: true });
+const pages = import.meta.glob('./Pages/**/*.vue');
 
 createInertiaApp({
     title: (title) => (title ? `${title} · SST Ventures OS` : 'SST Ventures OS'),
     resolve: (name) => {
         const path = `./Pages/${name}.vue`;
-        const mod = pages[path];
-        if (!mod?.default) {
+        const load = pages[path];
+        if (!load) {
             throw new Error(`Unknown Inertia page: ${name} (missing ${path})`);
         }
 
-        return mod.default;
+        return load().then((mod) => mod.default);
     },
     setup({ el, App, props, plugin }) {
         const app = createApp({ render: () => h(App, props) });

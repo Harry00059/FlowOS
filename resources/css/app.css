@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import 'primeicons/primeicons.css';
 @import './flowos-themes.css';
+@import './motion/tokens.css';
+@import './motion/utilities.css';
 @import './flowos-glass.css';
 @import './flowos-shell-unified.css';
 @import './inertia-shell.css';
@@ -16,6 +18,7 @@
 @import './event-wishes-widget.css';
 @import './flowchat-fab.css';
 @import './flowos-animations.css';
+@import './motion/transitions.css';
 @import './invoice-pro.css';
 @import './invoices-index.css';
 @import './flowos-pagination.css';
@@ -26,13 +29,6 @@
 @import './reports-admin.css';
 @import './admin-settings-lab.css';
 
-[x-cloak] {
-    display: none !important;
-}
-
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../**/*.blade.php';
 @source '../**/*.js';
 @source '../**/*.vue';
 

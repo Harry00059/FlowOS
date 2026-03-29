@@ -7,12 +7,27 @@
 (function () {
     'use strict';
 
+    if (typeof window !== 'undefined' && window.__FLOWOS_ANIMATIONS_INIT__) {
+        return;
+    }
+    if (typeof window !== 'undefined') {
+        window.__FLOWOS_ANIMATIONS_INIT__ = true;
+    }
+
     var _cfg = typeof window !== 'undefined' ? window.__FLOWOS_SHELL__ : null;
     if (_cfg && _cfg.features && _cfg.features.shell_animations === false) {
         return;
     }
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+
+    function runMotionEnter(el, options) {
+        if (window.motion && typeof window.motion.enter === 'function') {
+            return window.motion.enter(el, options);
+        }
+        return Promise.resolve({ skipped: true, reason: 'motion-unavailable' });
+    }
 
     // ── 1. MAGNETIC INTERACTION ───────────────────────────────────
     function initMagnetic() {
@@ -117,6 +132,12 @@
                 mask.style.background = isDark ? '#f0f4f8' : '#202020';
                 overlay.classList.remove('expanding');
                 overlay.offsetHeight;
+                runMotionEnter(mask, {
+                    priority: 10,
+                    duration: 240,
+                    from: { opacity: '0.15', transform: 'scale(0.7)' },
+                    to: { opacity: '1', transform: 'scale(1)' },
+                });
                 overlay.classList.add('expanding');
 
                 setTimeout(function () {

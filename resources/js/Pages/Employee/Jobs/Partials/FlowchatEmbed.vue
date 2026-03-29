@@ -1,7 +1,11 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+<<<<<<< HEAD
 import { useFlowchatEmbed } from '@/composables/useFlowchatEmbed';
+=======
+import { useFlowchatEmbed } from '../../../../composables/useFlowchatEmbed';
+>>>>>>> 58bfce1a9335837ac387b32070055422ec2dcff4
 
 const page = usePage();
 
@@ -15,7 +19,6 @@ const props = defineProps({
 });
 
 const empId = computed(() => Number(page.props.auth?.user?.id) || 0);
-
 const csrf = () => String(page.props.csrf_token || '');
 
 const {
@@ -24,6 +27,7 @@ const {
     error,
     input,
     sending,
+<<<<<<< HEAD
     state,
     msgBox,
     send,
@@ -57,6 +61,20 @@ function formatTime(m) {
         return '';
     }
 }
+=======
+    msgBox,
+    bubbleDir,
+    formatTime,
+    send,
+} = useFlowchatEmbed({
+    threadId: props.fcThreadId,
+    apiUrl: props.flowchatEmbedApiUrl,
+    sseUrl: props.flowchatSseUrl,
+    placeholder: props.flowchatEmbedPlaceholder,
+    getCsrf: csrf,
+    getEmpId: () => empId.value,
+});
+>>>>>>> 58bfce1a9335837ac387b32070055422ec2dcff4
 </script>
 
 <template>

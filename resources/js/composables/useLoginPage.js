@@ -1,7 +1,7 @@
 import { onMounted, onUnmounted, ref, nextTick } from 'vue';
 
 /**
- * Port of Alpine `loginPage` (resources/js/app.js) for Inertia Auth/Login.vue.
+ * Port of legacy Alpine `loginPage` behavior for Inertia Auth/Login.vue.
  */
 export function useLoginPage(raw) {
     const c = raw && typeof raw === 'object' ? raw : {};
