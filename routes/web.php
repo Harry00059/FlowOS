@@ -35,6 +35,7 @@ use App\Http\Controllers\Employee\JobsController as EmployeeJobsController;
 use App\Http\Controllers\Api\DashboardAiDigestController;
 use App\Http\Controllers\FlowchatEmbedApiController;
 use App\Http\Controllers\FlowchatEmbedSseController;
+use App\Http\Controllers\FlowChatController;
 use App\Http\Controllers\InvoiceAddAliasController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceExportController;
@@ -231,6 +232,7 @@ Route::middleware(['auth', 'idle', 'approved.device', 'role:admin,employee,accou
             ->name('jobs.ai-final-summary');
         Route::post('/internal/flowchat/embed', FlowchatEmbedApiController::class)->name('flowchat.embed.api');
         Route::get('/internal/flowchat/stream', FlowchatEmbedSseController::class)->name('flowchat.embed.sse');
+        Route::post('/flowchat/command', [FlowChatController::class, 'handle'])->name('flowchat.command');
         Route::post('/jobs/{job}/smart-notes', [EmployeeJobsController::class, 'storeSmartNote'])
             ->whereNumber('job')
             ->name('jobs.smart-notes.store');

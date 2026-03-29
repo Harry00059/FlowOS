@@ -1,24 +1,29 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import AdminShellSidebar from '../Components/AdminShellSidebar.vue';
 import AppShellTopBarActions from '../Components/AppShellTopBarActions.vue';
 import CommandPalette from '../Components/CommandPalette.vue';
 import MobileBottomNav from '../Components/MobileBottomNav.vue';
+import MobileNavDrawer from '../Components/MobileNavDrawer.vue';
 import { useAdminShellSidebar } from '../composables/useAdminShellSidebar';
 import { addManagedWindowListener, revealClassByViewport } from '../lib/animationUtils';
 import { motion } from '../motion/orchestrator';
-import { readStoredShellContentTexture } from '../lib/shellContentTextures';
 import { bindShortcutRoot, shortcutHelpList } from '../lib/shortcuts';
 
 const page = usePage();
 
 const props = defineProps({
     title: { type: String, default: '' },
+    /** @type {{ label: string, href?: string }[]} */
+    breadcrumbs: { type: Array, default: () => [] },
 });
 
+const shellNav = computed(() => page.props.shellNav ?? []);
 const mobileNavItems = computed(() => page.props.mobileNavItems ?? []);
 const flowos = computed(() => page.props.flowos ?? {});
+const flowchatEnabled = computed(() => Boolean(flowos.value.flowchatEnabled));
+const FlowChatLauncher = defineAsyncComponent(() => import('../components/flowchat/ChatLauncher.vue'));
 
 const { syncSidebarRefFromBody, applySidebarModeFromServer, initSidebarFromLocalStorage } = useAdminShellSidebar();
 
@@ -32,110 +37,22 @@ const greetingFirstName = computed(() => {
     return first || 'there';
 });
 
+const mobileOpen = ref(false);
 const shortcutsOpen = ref(false);
 const reduceGlass = ref(false);
 const flashVisible = ref(true);
-const scrollProgressPct = ref(0);
-const showMainScrollTop = ref(false);
-const readingMode = ref(false);
-
-/** Main column backdrop (synced with Appearance → Main backdrop). */
-const shellBackdropId = ref(readStoredShellContentTexture());
-
-const MAIN_READING_LS = 'flowos.readingMode';
 let removeShortcutToggleListener = null;
 let cleanupReveal = null;
-let offMainScroll = null;
-let offWinScroll = null;
 
 const flashSuccess = computed(() => page.props.flash?.success ?? '');
 const flashError = computed(() => page.props.flash?.error ?? '');
-
-function getMainScrollEl() {
-    return document.getElementById('flowos-main-content');
-}
-
-function isMainScrollContainer(el) {
-    if (!el) {
-        return false;
-    }
-    const y = getComputedStyle(el).overflowY;
-    return (y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight + 2;
-}
-
-function updateMainScrollUi() {
-    const main = getMainScrollEl();
-    let scrollTop = 0;
-    let max = 0;
-
-    if (isMainScrollContainer(main)) {
-        scrollTop = main.scrollTop;
-        max = main.scrollHeight - main.clientHeight;
-    } else {
-        const doc = document.documentElement;
-        scrollTop = window.scrollY || doc.scrollTop || 0;
-        max = Math.max(0, doc.scrollHeight - window.innerHeight);
-    }
-
-    scrollProgressPct.value = max <= 0 ? 0 : Math.min(100, Math.round((scrollTop / max) * 100));
-    showMainScrollTop.value = scrollTop > 340;
-}
-
-function scrollMainToTop() {
-    const main = getMainScrollEl();
-    if (isMainScrollContainer(main)) {
-        main.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-}
-
-function applyReadingModeToDocument() {
-    if (readingMode.value) {
-        document.documentElement.setAttribute('data-flowos-reading-mode', 'on');
-    } else {
-        document.documentElement.removeAttribute('data-flowos-reading-mode');
-    }
-}
-
-function toggleReadingMode() {
-    readingMode.value = !readingMode.value;
-    applyReadingModeToDocument();
-    try {
-        localStorage.setItem(MAIN_READING_LS, readingMode.value ? '1' : '0');
-    } catch {
-        //
-    }
-}
-
-function attachMainScrollListeners() {
-    detachMainScrollListeners();
-    const main = getMainScrollEl();
-    const onScroll = () => updateMainScrollUi();
-    if (main) {
-        main.addEventListener('scroll', onScroll, { passive: true });
-        offMainScroll = () => main.removeEventListener('scroll', onScroll);
-    }
-    window.addEventListener('scroll', onScroll, { passive: true });
-    offWinScroll = () => window.removeEventListener('scroll', onScroll);
-}
-
-function detachMainScrollListeners() {
-    offMainScroll?.();
-    offWinScroll?.();
-    offMainScroll = null;
-    offWinScroll = null;
-}
 
 watch(
     () => page.url,
     () => {
         flashVisible.value = true;
-        const main = getMainScrollEl();
+        const main = document.getElementById('flowos-main-content');
         motion.routeChange(main);
-        nextTick(() => {
-            updateMainScrollUi();
-        });
     },
 );
 
@@ -144,28 +61,6 @@ function initThemeFromLocalStorage() {
         const v = localStorage.getItem('sst-theme');
         if (v === 'light' || v === 'dark') {
             document.documentElement.setAttribute('data-theme', v);
-        }
-    } catch {
-        //
-    }
-}
-
-function initShellUiPrefsFromLocalStorage() {
-    try {
-        const scale = localStorage.getItem('ui.scale');
-        if (scale === 'sm' || scale === 'md' || scale === 'lg') {
-            document.documentElement.setAttribute('data-ui-scale', scale);
-        }
-        if (localStorage.getItem('ui.forceReducedMotion') === '1') {
-            document.documentElement.setAttribute('data-flowos-reduced-motion', 'on');
-        }
-        if (localStorage.getItem('ui.focusMode') === '1') {
-            document.body.classList.add('flowos-focus-mode');
-        }
-        const rc = localStorage.getItem('ui.reduceChrome');
-        if (rc === '1') {
-            reduceGlass.value = true;
-            document.documentElement.setAttribute('data-chrome', 'solid');
         }
     } catch {
         //
@@ -242,54 +137,21 @@ function onToggleShortcutsHelp() {
     shortcutsOpen.value = !shortcutsOpen.value;
 }
 
-function toggleReduceChrome() {
-    reduceGlass.value = !reduceGlass.value;
-    if (reduceGlass.value) {
-        document.documentElement.setAttribute('data-chrome', 'solid');
-    } else {
-        document.documentElement.removeAttribute('data-chrome');
-    }
-    try {
-        localStorage.setItem('ui.reduceChrome', reduceGlass.value ? '1' : '0');
-    } catch {
-        //
-    }
-}
-
-function onResizeScrollUi() {
-    updateMainScrollUi();
-}
-
 onMounted(() => {
     initThemeFromLocalStorage();
-    initShellUiPrefsFromLocalStorage();
     initSidebarFromLocalStorage();
     syncSidebarRefFromBody();
     bindShortcutRoot();
     hydratePrefs();
     syncMobileNavBodyClass();
-    try {
-        readingMode.value = localStorage.getItem(MAIN_READING_LS) === '1';
-    } catch {
-        readingMode.value = false;
-    }
-    applyReadingModeToDocument();
     removeShortcutToggleListener = addManagedWindowListener('flowos:toggle-shortcuts-help', onToggleShortcutsHelp);
     cleanupReveal = revealClassByViewport();
-    nextTick(() => {
-        attachMainScrollListeners();
-        updateMainScrollUi();
-    });
-    window.addEventListener('resize', onResizeScrollUi, { passive: true });
 });
 
 watch(mobileNavItems, () => syncMobileNavBodyClass(), { deep: true });
 
 onUnmounted(() => {
     document.body.classList.remove('has-mobile-nav');
-    detachMainScrollListeners();
-    window.removeEventListener('resize', onResizeScrollUi);
-    document.documentElement.removeAttribute('data-flowos-reading-mode');
     removeShortcutToggleListener?.();
     cleanupReveal?.();
     removeShortcutToggleListener = null;
@@ -314,160 +176,103 @@ onUnmounted(() => {
             <AdminShellSidebar />
 
             <div class="admin-main relative z-10 flex h-full min-h-0 min-w-0 flex-col">
-                <div class="flowos-shell-backdrop-anchor" aria-hidden="true">
-                    <Transition name="flowos-shell-backdrop" mode="out-in">
-                        <div
-                            v-if="shellBackdropId !== 'none'"
-                            :key="shellBackdropId"
-                            class="flowos-shell-backdrop"
-                            :class="`flowos-shell-backdrop--${shellBackdropId}`"
-                        >
-                            <span v-if="shellBackdropId === 'glass'" class="flowos-shell-backdrop__noise" />
-                        </div>
-                    </Transition>
-                </div>
                 <header
-                    class="admin-topbar app-shell-topbar flowos-topbar-header glass-panel glass-edge sticky top-0 z-30 flex flex-nowrap items-center gap-x-3 border-b border-transparent px-3 pt-[max(0px,env(safe-area-inset-top,0px))] pb-2 sm:gap-x-4 sm:px-4 sm:pb-2.5"
+                    class="admin-topbar app-shell-topbar glass-panel glass-edge sticky top-0 z-30 flex items-center gap-2 border-b border-transparent pt-[max(0px,env(safe-area-inset-top,0px))] sm:gap-3"
                     role="banner"
                 >
-                    <div class="admin-topbar__cluster admin-topbar__cluster--wayfinding min-w-0 flex-1">
+                    <div class="admin-topbar__cluster flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                         <h1
                             id="app-shell-page-title"
-                            class="admin-topbar__page-title truncate text-[15px] font-semibold leading-snug tracking-tight text-[var(--text)] sm:text-base"
+                            class="admin-topbar__title-wrap min-w-0 truncate text-sm tracking-tight sm:text-base"
                         >
-                            {{ props.title || 'Workspace' }}
+                            <span v-if="props.title" class="sr-only">{{ props.title }}. </span>
+                            <span class="font-medium text-[var(--muted)]">Hello,</span>
+                            <span class="font-semibold text-[var(--text)]"> {{ greetingFirstName }}!</span>
                         </h1>
-                        <p class="admin-topbar__greeting mt-0.5 text-[11px] leading-tight text-[var(--muted)] sm:text-xs">
-                            <span class="font-medium">Hello,</span>
-                            <span class="font-semibold text-[var(--text)]"> {{ greetingFirstName }}</span>
-                        </p>
                     </div>
-                    <div class="admin-topbar__rule" aria-hidden="true" />
                     <div class="admin-topbar__cluster admin-topbar__cluster--end min-w-0 shrink-0">
                         <!-- ⌘K only — Search trigger lives on sidebar dock (no duplicate). -->
                         <CommandPalette :show-trigger="false" />
                         <AppShellTopBarActions
-                            v-model:shell-texture="shellBackdropId"
-                            :reduce-chrome="reduceGlass"
+                            :show-mobile-nav-button="mobileNavItems.length > 0"
+                            :mobile-nav-open="mobileOpen"
                             :toggle-density="toggleDensity"
                             :toggle-theme="toggleTheme"
                             :set-accent-hue="setAccentHue"
-                            :toggle-reduce-chrome="toggleReduceChrome"
+                            @open-shortcuts="shortcutsOpen = true"
+                            @open-mobile-nav="mobileOpen = true"
                         />
                     </div>
                 </header>
 
                 <main
                     id="flowos-main-content"
-                    class="admin-page flowos-page flowos-main-content min-h-0 flex-1 flex flex-col"
+                    class="admin-page flowos-page min-h-0 flex-1"
                     tabindex="-1"
                     aria-labelledby="app-shell-page-title"
                 >
-                    <div class="flowos-main-progress" aria-hidden="true">
-                        <div
-                            class="flowos-main-progress__bar"
-                            :style="{ width: `${scrollProgressPct}%` }"
-                        />
-                    </div>
-
-                    <Transition name="flowos-flash">
-                        <div
-                            v-if="flashVisible && (flashSuccess || flashError)"
-                            :key="String(flashError || flashSuccess)"
-                            class="flowos-main-flash mb-5 flex items-start justify-between gap-4 rounded-xl border px-4 py-3.5 text-[15px] leading-relaxed shadow-sm sm:px-5 sm:py-4"
-                            :class="
-                                flashError
-                                    ? 'border-red-500/35 bg-red-500/10 text-red-100'
-                                    : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-100'
-                            "
-                            role="status"
-                        >
-                            <span class="min-w-0 flex-1 break-words">{{ flashError || flashSuccess }}</span>
-                            <button
-                                type="button"
-                                class="flowos-main-flash-dismiss admin-topbar-btn admin-topbar-btn--ghost min-h-11 min-w-11 shrink-0 border border-[var(--border)] px-3 py-2 text-xs font-semibold uppercase tracking-wide sm:min-h-10 sm:min-w-0"
-                                @click="flashVisible = false"
-                            >
-                                Dismiss
-                            </button>
-                        </div>
-                    </Transition>
-
-                    <div class="flowos-main-slot min-w-0 flex-1">
-                        <slot />
-                    </div>
-
-                    <div class="flowos-main-floating-tools" aria-label="Page tools">
-                        <button
-                            v-if="showMainScrollTop"
-                            type="button"
-                            class="flowos-main-scroll-top"
-                            title="Back to top"
-                            aria-label="Scroll back to top"
-                            @click="scrollMainToTop"
-                        >
-                            <i class="pi pi-arrow-up" aria-hidden="true" />
-                        </button>
+                    <nav
+                        v-if="props.breadcrumbs?.length"
+                        class="mb-4 flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted)]"
+                        aria-label="Breadcrumb"
+                    >
+                        <template v-for="(cr, i) in props.breadcrumbs" :key="i">
+                            <Link v-if="cr.href" :href="cr.href" class="hover:text-[var(--accent)]">{{ cr.label }}</Link>
+                            <span v-else class="font-medium text-[var(--text)]">{{ cr.label }}</span>
+                            <span v-if="i < props.breadcrumbs.length - 1" aria-hidden="true">›</span>
+                        </template>
+                    </nav>
+                    <div
+                        v-if="flashVisible && (flashSuccess || flashError)"
+                        class="mb-4 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
+                        :class="
+                            flashError
+                                ? 'border-red-500/35 bg-red-500/10 text-red-100'
+                                : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-100'
+                        "
+                        role="status"
+                    >
+                        <span>{{ flashError || flashSuccess }}</span>
                         <button
                             type="button"
-                            class="flowos-main-reading-toggle"
-                            :aria-pressed="readingMode"
-                            :title="readingMode ? 'Standard layout' : 'Comfortable reading (larger type & spacing)'"
-                            :aria-label="readingMode ? 'Use standard layout' : 'Use comfortable reading layout'"
-                            @click="toggleReadingMode"
+                            class="shrink-0 rounded-lg border border-white/20 px-2 py-0.5 text-[11px] uppercase tracking-wide text-[var(--muted)] hover:text-[var(--text)]"
+                            @click="flashVisible = false"
                         >
-                            <i class="pi pi-book" aria-hidden="true" />
+                            Dismiss
                         </button>
                     </div>
+                    <slot />
                 </main>
             </div>
         </div>
 
-        <MobileBottomNav :items="mobileNavItems" />
+        <MobileNavDrawer
+            :open="mobileOpen"
+            :items="shellNav"
+            :logout-url="flowos.logoutUrl"
+            @close="mobileOpen = false"
+        />
 
-        <Transition
-            enter-active-class="transition-opacity duration-200 ease-out"
-            leave-active-class="transition-opacity duration-150 ease-in"
-            enter-from-class="opacity-0"
-            leave-to-class="opacity-0"
+        <MobileBottomNav :items="mobileNavItems" />
+        <FlowChatLauncher v-if="flowchatEnabled" />
+
+        <div
+            v-show="shortcutsOpen"
+            class="fixed inset-0 z-[180] flex items-center justify-center bg-black/60 p-4"
+            @click.self="shortcutsOpen = false"
         >
-            <div
-                v-if="shortcutsOpen"
-                class="fixed inset-0 z-[180] flex items-center justify-center bg-black/50 p-4 backdrop-blur-md supports-[backdrop-filter]:bg-black/40"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="flowos-shortcuts-title"
-                @click.self="shortcutsOpen = false"
-            >
-                <div
-                    class="flowos-shell-dialog glass-panel glass-panel--modal w-full max-w-sm rounded-2xl p-5 shadow-[0_24px_48px_rgba(0,0,0,0.28)] ring-1 ring-[var(--border)]"
-                    @click.stop
-                >
-                    <h3 id="flowos-shortcuts-title" class="mb-1 text-sm font-bold text-[var(--text)]">Shortcuts</h3>
-                    <p class="mb-3 text-[11px] text-[var(--muted)]">Quick keys while focused in the app (where supported).</p>
-                    <ul class="max-h-[min(50vh,320px)] space-y-2 overflow-y-auto overscroll-contain text-sm text-[var(--text)]">
-                        <li
-                            v-for="(s, i) in shortcutHelpList()"
-                            :key="i"
-                            class="flex items-baseline justify-between gap-4 rounded-lg py-1.5"
-                        >
-                            <span class="min-w-0 text-[13px] leading-snug">{{ s.label }}</span>
-                            <kbd
-                                class="shrink-0 rounded-md border border-[var(--border)] bg-[var(--surface2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--muted)]"
-                            >
-                                {{ s.keys }}
-                            </kbd>
-                        </li>
-                    </ul>
-                    <button
-                        type="button"
-                        class="admin-topbar-btn mt-5 w-full justify-center rounded-xl border border-[var(--border)] py-2.5 text-sm font-semibold"
-                        @click="shortcutsOpen = false"
-                    >
-                        Close
-                    </button>
-                </div>
+            <div class="glass-panel glass-panel--modal max-w-sm rounded-2xl p-4">
+                <h3 class="mb-3 text-sm font-bold">Shortcuts</h3>
+                <ul class="space-y-2 text-sm text-[var(--text)]">
+                    <li v-for="(s, i) in shortcutHelpList()" :key="i" class="flex justify-between gap-4">
+                        <span>{{ s.label }}</span>
+                        <kbd class="text-[var(--muted)]">{{ s.keys }}</kbd>
+                    </li>
+                </ul>
+                <button type="button" class="mt-4 w-full rounded-xl border border-[var(--border)] py-2" @click="shortcutsOpen = false">
+                    Close
+                </button>
             </div>
-        </Transition>
+        </div>
     </div>
 </template>

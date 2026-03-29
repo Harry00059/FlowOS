@@ -46,6 +46,7 @@ class HandleInertiaRequests extends Middleware
             'flowos' => [
                 'role' => $role,
                 'features' => $cfg['features'] ?? [],
+                'flowchatEnabled' => (bool) config('flowchat.enabled', false),
                 'commandSearchUrl' => route('command.search'),
                 'uiPreferencesUrl' => $user ? route('internal.ui-preferences') : null,
                 'logoutUrl' => route('logout'),
