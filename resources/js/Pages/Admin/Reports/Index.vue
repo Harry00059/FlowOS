@@ -6,11 +6,6 @@ import AppShell from '../../../Layouts/AppShell.vue';
 const page = usePage();
 const p = computed(() => page.props);
 
-const breadcrumbs = computed(() => [
-    { label: 'Dashboard', href: page.props.flowos?.homeUrl || '/admin' },
-    { label: 'Reports' },
-]);
-
 const subtitle = computed(() => {
     const from = p.value.dateFrom || '';
     const to = p.value.dateTo || '';
@@ -76,7 +71,7 @@ function divChipClass(id) {
 </script>
 
 <template>
-    <AppShell title="Reports" :breadcrumbs="breadcrumbs">
+    <AppShell title="Reports">
         <p class="mb-4 text-sm text-[var(--muted)]">{{ subtitle }}</p>
 
         <div class="mb-3 flex flex-wrap gap-2">

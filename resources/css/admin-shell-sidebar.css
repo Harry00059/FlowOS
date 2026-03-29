@@ -567,33 +567,49 @@ body.app-shell .admin-sidebar-signout-icon {
   opacity: 0.9;
 }
 
-/* Nav: one screen by default; short viewports may scroll (hidden bar) */
+/* Nav scroll: inner pane scrolls; fade cue when content overflows */
 body.app-shell .admin-sidebar-scroll {
   flex: 1 1 auto;
   min-height: 0;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  display: flex;
+  flex-direction: column;
+  position: relative;
 }
 
-body.app-shell .admin-sidebar-scroll::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+body.app-shell .admin-sidebar-scroll-inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  scrollbar-width: thin;
 }
 
-@media (max-height: 700px) {
-  body.app-shell .admin-sidebar-scroll {
-    overflow-y: auto !important;
-  }
+body.app-shell .admin-sidebar-scroll--overflow::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--bg) 88%, transparent),
+    color-mix(in srgb, var(--bg) 35%, transparent),
+    transparent
+  );
 }
 
-/* Sidebar width — rail */
+/* Sidebar width — rail / expanded (+ optional user drag width) */
 body.app-shell[data-sidebar='rail'] {
   --shell-sidebar-w: 72px;
 }
 
 body.app-shell[data-sidebar='expanded'] {
   --shell-sidebar-w: 260px;
+}
+
+body.app-shell[data-sidebar='expanded'][data-sidebar-user-w='1'] {
+  --shell-sidebar-w: var(--shell-sidebar-user-w, 260px);
 }
 
 body.app-shell .shell-sidebar-label {
@@ -721,6 +737,238 @@ body.app-shell[data-sidebar='rail'] .admin-sidebar-signout-text {
 body.app-shell[data-sidebar='rail'] .admin-sidebar-footer {
   padding-left: 0;
   padding-right: 0;
+}
+
+/* ── Resize handle (expanded desktop) ── */
+body.app-shell .admin-sidebar-resize-handle {
+  position: absolute;
+  top: 4.5rem;
+  bottom: 6.5rem;
+  right: 0;
+  width: 7px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px 0 0 4px;
+  background: transparent;
+  cursor: col-resize;
+  z-index: 40;
+  touch-action: none;
+}
+
+body.app-shell .admin-sidebar-resize-handle:hover,
+body.app-shell .admin-sidebar-resize-handle:focus-visible {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+body.app-shell[data-sidebar='rail'] .admin-sidebar-resize-handle {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  body.app-shell .admin-sidebar-resize-handle {
+    display: none;
+  }
+}
+
+body.flowos-sidebar-resizing,
+body.flowos-sidebar-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* ── Grouped sections + pins (expanded) ── */
+body.app-shell .flowos-nav-section {
+  margin-bottom: 0.25rem;
+}
+
+body.app-shell .flowos-nav-section--pinned {
+  margin-bottom: 0.45rem;
+}
+
+body.app-shell details.flowos-nav-section > summary.flowos-nav-section__summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.28rem 0.35rem 0.32rem 0;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sidebar-muted);
+  user-select: none;
+}
+
+body.app-shell details.flowos-nav-section > summary.flowos-nav-section__summary::-webkit-details-marker {
+  display: none;
+}
+
+body.app-shell .flowos-nav-section__chev {
+  font-size: 0.65rem;
+  opacity: 0.5;
+  transition: transform 0.2s ease;
+}
+
+body.app-shell details.flowos-nav-section[open] > summary .flowos-nav-section__chev {
+  transform: rotate(0deg);
+}
+
+body.app-shell details.flowos-nav-section:not([open]) > summary .flowos-nav-section__chev {
+  transform: rotate(-90deg);
+}
+
+body.app-shell .flowos-nav-section--pinned .flowos-nav-section__masthead {
+  padding: 0.28rem 0.35rem 0.32rem 0;
+  margin-bottom: 0.15rem;
+}
+
+body.app-shell .flowos-nav-section--pinned .flowos-nav-section__title {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--accent) 82%, var(--sidebar-text));
+}
+
+body.app-shell .nav-rail-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.12rem;
+  width: 100%;
+}
+
+body.app-shell .nav-rail-link.nav-rail-link--main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+body.app-shell .nav-rail-pin-btn {
+  flex-shrink: 0;
+  width: 1.85rem;
+  min-height: 2.15rem;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sidebar-muted);
+  cursor: pointer;
+  opacity: 0.35;
+  transition:
+    opacity 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+body.app-shell .nav-rail-row:hover .nav-rail-pin-btn,
+body.app-shell .nav-rail-pin-btn:focus-visible {
+  opacity: 1;
+}
+
+body.app-shell .nav-rail-pin-btn:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+body.app-shell .nav-rail-pin-btn[aria-pressed='true'] {
+  opacity: 1;
+  color: var(--accent);
+}
+
+body.app-shell .nav-rail-pin-btn .pi {
+  font-size: 0.78rem;
+}
+
+/* Inertia visit pending */
+body.app-shell .nav-rail-link--pending .menu-icon.nav-rail-icon {
+  animation: flowos-nav-pending 0.85s ease-in-out infinite;
+}
+
+@keyframes flowos-nav-pending {
+  0%,
+  100% {
+    opacity: 1;
+    border-color: var(--pv-border);
+  }
+  50% {
+    opacity: 0.55;
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.app-shell .nav-rail-link--pending .menu-icon.nav-rail-icon {
+    animation: none;
+    outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+
+/* FlowOS AI empty copy */
+body.app-shell .flowos-nav-ai-empty {
+  margin: 0 0 0.55rem;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  color: var(--sidebar-muted);
+  border-radius: 8px;
+  border: 1px dashed color-mix(in srgb, var(--border) 65%, transparent);
+  background: color-mix(in srgb, var(--surface2) 40%, transparent);
+}
+
+/* Rail: micro-label under icon on hover/focus (stays inside narrow column) */
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link[data-nav-tip] {
+  position: relative;
+  padding-bottom: 0.42rem;
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link[data-nav-tip]::after {
+  content: attr(data-nav-tip);
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  max-height: 2.15em;
+  overflow: hidden;
+  font-size: 0.5rem;
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+  color: var(--sidebar-muted);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+}
+
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link[data-nav-tip]:hover::after,
+body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link[data-nav-tip]:focus-visible::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.app-shell[data-sidebar='rail'] .layout-menu .nav-rail-link[data-nav-tip]::after {
+    transition: none;
+  }
+}
+
+/* Mobile drawer — match desktop chrome + active / pending */
+.flowos-mobile-nav-link.flowos-mobile-nav-link--active {
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.flowos-mobile-nav-link.flowos-mobile-nav-link--active .flowos-mobile-nav-icon {
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  color: var(--accent);
+}
+
+.flowos-mobile-nav-link.flowos-mobile-nav-link--pending {
+  opacity: 0.7;
 }
 
 /* Mobile: inertia-shell.css */

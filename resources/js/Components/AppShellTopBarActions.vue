@@ -1,233 +1,219 @@
 <script setup>
-import { Link, router, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
+import { persistShellContentTexture, SHELL_CONTENT_TEXTURE_OPTIONS } from '../lib/shellContentTextures';
 
 const props = defineProps({
-    /** Mobile-only: opens full nav drawer (replaces left hamburger). */
-    showMobileNavButton: { type: Boolean, default: false },
-    mobileNavOpen: { type: Boolean, default: false },
+    reduceChrome: { type: Boolean, default: false },
     toggleDensity: { type: Function, required: true },
     toggleTheme: { type: Function, required: true },
     setAccentHue: { type: Function, required: true },
+    toggleReduceChrome: { type: Function, required: true },
 });
 
-const emit = defineEmits(['open-shortcuts', 'open-mobile-nav']);
+const shellTexture = defineModel('shellTexture', { type: String, required: true });
 
-const page = usePage();
-const flowos = computed(() => page.props.flowos ?? {});
-
-const todayUrl = computed(() => flowos.value.topBarTodayUrl || '');
-
-const copyFeedback = ref(false);
-let copyTimer = null;
-
-const notificationsOpen = ref(false);
 const appearanceRef = ref(null);
-const notificationsRef = ref(null);
+const accentHue = ref(210);
+const reducedMotionOn = ref(false);
+const uiScale = ref('md');
 
-function copyPageLink() {
-    const url = window.location.href;
-    if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(url).then(showCopyDone).catch(fallbackCopy);
-    } else {
-        fallbackCopy();
+function onShellTextureChange() {
+    persistShellContentTexture(shellTexture.value);
+}
+
+function closeAppearanceDetails() {
+    const det = appearanceRef.value?.querySelector('details.admin-topbar-appearance');
+    if (det) {
+        det.open = false;
     }
 }
 
-function fallbackCopy() {
+function onDocClick(e) {
+    const t = e.target;
+    if (appearanceRef.value && !appearanceRef.value.contains(t)) {
+        closeAppearanceDetails();
+    }
+}
+
+function onGlobalKeydown(e) {
+    if (e.key === 'Escape') {
+        closeAppearanceDetails();
+    }
+}
+
+function toggleReducedMotionPref() {
+    reducedMotionOn.value = !reducedMotionOn.value;
+    if (reducedMotionOn.value) {
+        document.documentElement.setAttribute('data-flowos-reduced-motion', 'on');
+    } else {
+        document.documentElement.removeAttribute('data-flowos-reduced-motion');
+    }
     try {
-        const ta = document.createElement('textarea');
-        ta.value = window.location.href;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        showCopyDone();
+        localStorage.setItem('ui.forceReducedMotion', reducedMotionOn.value ? '1' : '0');
     } catch {
         //
     }
 }
 
-function showCopyDone() {
-    copyFeedback.value = true;
-    clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => {
-        copyFeedback.value = false;
-    }, 2000);
-}
-
-function refreshPage() {
-    router.reload({ preserveScroll: true });
-}
-
-function onDocClick(e) {
-    const t = e.target;
-    if (notificationsRef.value && !notificationsRef.value.contains(t)) {
-        notificationsOpen.value = false;
+function setUiScale(next) {
+    uiScale.value = next;
+    document.documentElement.setAttribute('data-ui-scale', next);
+    try {
+        localStorage.setItem('ui.scale', next);
+    } catch {
+        //
     }
-    if (appearanceRef.value && !appearanceRef.value.contains(t)) {
-        const details = appearanceRef.value.querySelector('details');
-        if (details) {
-            details.open = false;
+}
+
+function syncAccentFromDom() {
+    const h = document.documentElement.getAttribute('data-user-accent-h');
+    if (h !== null && h !== '') {
+        const n = Number(h);
+        if (!Number.isNaN(n)) {
+            accentHue.value = n;
         }
     }
 }
 
+function onAccentInput(e) {
+    const v = e.target.valueAsNumber;
+    accentHue.value = v;
+    props.setAccentHue(v);
+}
+
 onMounted(() => {
+    syncAccentFromDom();
+    reducedMotionOn.value = document.documentElement.getAttribute('data-flowos-reduced-motion') === 'on';
+    const sc = document.documentElement.getAttribute('data-ui-scale');
+    if (sc === 'sm' || sc === 'md' || sc === 'lg') {
+        uiScale.value = sc;
+    }
+
     document.addEventListener('click', onDocClick, true);
+    document.addEventListener('keydown', onGlobalKeydown, true);
 });
 
 onUnmounted(() => {
     document.removeEventListener('click', onDocClick, true);
-    clearTimeout(copyTimer);
+    document.removeEventListener('keydown', onGlobalKeydown, true);
 });
 </script>
 
 <template>
     <div
-        class="admin-topbar__actions flex min-w-0 shrink-0 flex-wrap items-center justify-end"
-        role="toolbar"
-        aria-label="Page tools"
+        class="admin-topbar__actions-row flex min-w-0 shrink-0 flex-nowrap items-center justify-end gap-2 sm:gap-2.5"
     >
-        <!-- Mobile: menu (sidebar hidden); desktop rail toggle removed from top bar -->
-        <button
-            v-if="showMobileNavButton"
-            type="button"
-            class="admin-topbar-btn admin-topbar-btn--icon min-[901px]:hidden"
-            aria-label="Open menu"
-            aria-controls="app-shell-mobile-menu"
-            :aria-expanded="mobileNavOpen"
-            @click="emit('open-mobile-nav')"
+        <div
+            class="admin-topbar__actions admin-topbar__actions--primary flex min-w-0 shrink-0 flex-nowrap items-center justify-end gap-2 sm:gap-2.5"
+            role="toolbar"
+            aria-label="Appearance"
         >
-            <i class="pi pi-bars" aria-hidden="true" />
-        </button>
-
-        <!-- 1) Jump to Today / hub — calendar, distinct from sidebar Chat -->
-        <Link
-            v-if="todayUrl"
-            :href="todayUrl"
-            class="admin-topbar-btn admin-topbar-btn--icon"
-            title="Today & approvals"
-            aria-label="Open today and approvals"
-        >
-            <i class="pi pi-calendar" aria-hidden="true" />
-        </Link>
-
-        <!-- 2) Keyboard shortcuts -->
-        <button
-            type="button"
-            class="admin-topbar-btn admin-topbar-btn--icon"
-            title="Keyboard shortcuts"
-            aria-label="Show keyboard shortcuts"
-            @click="emit('open-shortcuts')"
-        >
-            <i class="pi pi-bolt" aria-hidden="true" />
-        </button>
-
-        <!-- 3) Notifications (placeholder — wire API later) -->
-        <div ref="notificationsRef" class="admin-topbar-popover-wrap relative">
-            <button
-                type="button"
-                class="admin-topbar-btn admin-topbar-btn--icon"
-                title="Notifications"
-                aria-label="Notifications"
-                aria-expanded="notificationsOpen"
-                @click.stop="notificationsOpen = !notificationsOpen"
-            >
-                <i class="pi pi-bell" aria-hidden="true" />
-            </button>
-            <div
-                v-show="notificationsOpen"
-                class="admin-topbar-popover admin-topbar-popover--sm"
-                role="dialog"
-                aria-label="Notifications"
-                @click.stop
-            >
-                <p class="text-xs font-semibold text-[var(--text)]">Notifications</p>
-                <p class="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">
-                    Activity feed will appear here. Connect alerts in a future update.
-                </p>
-            </div>
-        </div>
-
-        <!-- 4) Copy page link -->
-        <div class="relative">
-            <button
-                type="button"
-                class="admin-topbar-btn admin-topbar-btn--icon"
-                title="Copy page link"
-                aria-label="Copy page link to clipboard"
-                @click="copyPageLink"
-            >
-                <i class="pi pi-link" aria-hidden="true" />
-            </button>
-            <span
-                v-show="copyFeedback"
-                class="pointer-events-none absolute -bottom-7 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent)] shadow-sm"
-                role="status"
-            >
-                Copied
-            </span>
-        </div>
-
-        <!-- 5) Refresh page data -->
-        <button
-            type="button"
-            class="admin-topbar-btn admin-topbar-btn--icon"
-            title="Reload page"
-            aria-label="Reload current page"
-            @click="refreshPage"
-        >
-            <i class="pi pi-refresh" aria-hidden="true" />
-        </button>
-
-        <!-- Appearance: density, theme, accent — one control (not in sidebar) -->
-        <div ref="appearanceRef" class="admin-topbar-popover-wrap relative">
-            <details class="admin-topbar-appearance">
-                <summary
-                    class="admin-topbar-btn admin-topbar-btn--icon list-none [&::-webkit-details-marker]:hidden"
-                    title="Appearance"
-                    aria-label="Appearance and density"
-                >
-                    <i class="pi pi-sliders-h" aria-hidden="true" />
-                </summary>
-                <div class="admin-topbar-popover admin-topbar-popover--wide" @click.stop>
-                    <p class="mb-3 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Appearance</p>
-                    <div class="flex flex-wrap items-center gap-2">
+            <div ref="appearanceRef" class="admin-topbar-popover-wrap relative">
+                <details class="admin-topbar-appearance">
+                    <summary
+                        class="admin-topbar-btn admin-topbar-btn--icon list-none [&::-webkit-details-marker]:hidden"
+                        title="Appearance and accessibility"
+                        aria-label="Appearance and accessibility"
+                    >
+                        <i class="pi pi-sliders-h" aria-hidden="true" />
+                    </summary>
+                    <div class="admin-topbar-popover admin-topbar-popover--wide" @click.stop>
+                        <p class="mb-3 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Appearance</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                class="admin-topbar-btn admin-topbar-btn--ghost min-h-[32px] px-2 text-[10px]"
+                                @click="toggleDensity"
+                            >
+                                <i class="pi pi-arrows-v mr-1" aria-hidden="true" />
+                                Density
+                            </button>
+                            <button
+                                type="button"
+                                class="admin-topbar-btn admin-topbar-btn--ghost min-h-[32px] px-2 text-[10px]"
+                                @click="toggleTheme"
+                            >
+                                <i class="pi pi-palette mr-1" aria-hidden="true" />
+                                Theme
+                            </button>
+                            <button
+                                type="button"
+                                class="admin-topbar-btn admin-topbar-btn--ghost min-h-[32px] px-2 text-[10px]"
+                                :class="{ 'ring-1 ring-[var(--accent)]': reduceChrome }"
+                                title="Solid chrome (less blur)"
+                                @click="toggleReduceChrome"
+                            >
+                                <i class="pi pi-window-maximize mr-1" aria-hidden="true" />
+                                Solid UI
+                            </button>
+                        </div>
+                        <label class="mt-3 block text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                            Main backdrop
+                        </label>
+                        <select
+                            v-model="shellTexture"
+                            class="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-[11px] text-[var(--text)]"
+                            aria-label="Main content backdrop texture"
+                            @change="onShellTextureChange"
+                        >
+                            <option v-for="opt in SHELL_CONTENT_TEXTURE_OPTIONS" :key="opt.id" :value="opt.id">
+                                {{ opt.label }}
+                            </option>
+                        </select>
+                        <p class="mt-1 text-[9px] leading-snug text-[var(--muted)]">
+                            Subtle texture behind the scrollable page. Glass uses blur; others are CSS-only.
+                        </p>
+                        <p class="mt-3 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Text size</p>
+                        <div class="mt-1.5 flex flex-wrap gap-1.5">
+                            <button
+                                type="button"
+                                class="admin-topbar-btn admin-topbar-btn--ghost min-h-[28px] px-2 text-[10px]"
+                                :class="{ 'ring-1 ring-[var(--accent)]': uiScale === 'sm' }"
+                                @click="setUiScale('sm')"
+                            >
+                                Small
+                            </button>
+                            <button
+                                type="button"
+                                class="admin-topbar-btn admin-topbar-btn--ghost min-h-[28px] px-2 text-[10px]"
+                                :class="{ 'ring-1 ring-[var(--accent)]': uiScale === 'md' }"
+                                @click="setUiScale('md')"
+                            >
+                                Base
+                            </button>
+                            <button
+                                type="button"
+                                class="admin-topbar-btn admin-topbar-btn--ghost min-h-[28px] px-2 text-[10px]"
+                                :class="{ 'ring-1 ring-[var(--accent)]': uiScale === 'lg' }"
+                                @click="setUiScale('lg')"
+                            >
+                                Large
+                            </button>
+                        </div>
                         <button
                             type="button"
-                            class="admin-topbar-btn admin-topbar-btn--ghost min-h-[32px] px-2 text-[10px]"
-                            @click="toggleDensity"
+                            class="admin-topbar-btn admin-topbar-btn--ghost mt-3 min-h-[32px] w-full justify-center px-2 text-[10px]"
+                            :class="{ 'ring-1 ring-[var(--accent)]': reducedMotionOn }"
+                            @click="toggleReducedMotionPref"
                         >
-                            <i class="pi pi-arrows-v mr-1" aria-hidden="true" />
-                            Density
+                            <i class="pi pi-ban mr-1" aria-hidden="true" />
+                            Reduce motion
                         </button>
-                        <button
-                            type="button"
-                            class="admin-topbar-btn admin-topbar-btn--ghost min-h-[32px] px-2 text-[10px]"
-                            @click="toggleTheme"
-                        >
-                            <i class="pi pi-palette mr-1" aria-hidden="true" />
-                            Theme
-                        </button>
+                        <label class="mt-3 flex items-center gap-2 text-[10px] text-[var(--muted)]">
+                            <span class="sr-only">Accent hue</span>
+                            <span class="shrink-0">Hue</span>
+                            <input
+                                type="range"
+                                min="0"
+                                max="360"
+                                :value="accentHue"
+                                class="h-1.5 min-w-0 flex-1 accent-[var(--accent)]"
+                                @input="onAccentInput"
+                            />
+                        </label>
                     </div>
-                    <label class="mt-3 flex items-center gap-2 text-[10px] text-[var(--muted)]">
-                        <span class="sr-only">Accent hue</span>
-                        <span class="shrink-0">Hue</span>
-                        <input
-                            type="range"
-                            min="0"
-                            max="360"
-                            value="210"
-                            class="h-1.5 min-w-0 flex-1 accent-[var(--accent)]"
-                            @input="setAccentHue($event.target.valueAsNumber)"
-                        />
-                    </label>
-                </div>
-            </details>
+                </details>
+            </div>
         </div>
     </div>
 </template>

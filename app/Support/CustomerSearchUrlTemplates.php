@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 /**
- * URL patterns with a literal __ID__ placeholder for Alpine customer search combobox.
+ * URL patterns with a literal __ID__ placeholder for customer search (Vue combobox).
  */
 final class CustomerSearchUrlTemplates
 {

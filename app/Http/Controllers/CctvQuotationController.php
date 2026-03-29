@@ -30,7 +30,6 @@ class CctvQuotationController extends Controller
                 'search' => '',
                 'statusFilter' => '',
                 'hasStatusColumn' => false,
-                'breadcrumbRoot' => $this->breadcrumbRoot(),
                 'routes' => [
                     'create' => route('cctv-quotations.create'),
                     'index' => route('cctv-quotations.index'),
@@ -130,7 +129,6 @@ class CctvQuotationController extends Controller
             'stats' => $stats,
             'search' => $search,
             'statusFilter' => $statusFilter,
-            'breadcrumbRoot' => $this->breadcrumbRoot(),
             'routes' => [
                 'create' => route('cctv-quotations.create'),
                 'index' => route('cctv-quotations.index'),
@@ -169,7 +167,6 @@ class CctvQuotationController extends Controller
             'preJobId' => $preJobId,
             'customerId' => $customerId,
             'customerName' => $customerName,
-            'breadcrumbRoot' => $this->breadcrumbRoot(),
             'defaultValidUntil' => now()->addDays(14)->format('Y-m-d'),
             'routes' => [
                 'store' => route('cctv-quotations.store'),
@@ -395,7 +392,6 @@ class CctvQuotationController extends Controller
             'companyNameForWa' => $companyName,
             'invoiceCreateUrl' => $invoiceCreateUrl,
             'isNew' => $request->boolean('new'),
-            'breadcrumbRoot' => $this->breadcrumbRoot(),
             'routes' => [
                 'index' => route('cctv-quotations.index'),
                 'crmCustomer' => $custId > 0 ? route('crm.customers.show', $custId) : null,
@@ -612,17 +608,6 @@ class CctvQuotationController extends Controller
         } catch (\Throwable) {
             //
         }
-    }
-
-    private function breadcrumbRoot(): string
-    {
-        $role = strtolower((string) (auth()->user()->role ?? ''));
-
-        return match ($role) {
-            'admin' => route('admin.dashboard'),
-            'accountant' => route('accountant.dashboard'),
-            default => route('employee.dashboard'),
-        };
     }
 
     private function mobileNavActive(): string

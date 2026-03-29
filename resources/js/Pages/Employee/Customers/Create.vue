@@ -72,11 +72,6 @@ watch(
 
 const errors = computed(() => page.props.errors || {});
 
-const breadcrumbs = computed(() => [
-    { label: 'Customers', href: props.employeeCustomersIndexUrl },
-    { label: 'Add Customer' },
-]);
-
 function submit() {
     form.post(props.storeUrl);
 }
@@ -89,7 +84,7 @@ const flashNewId = computed(() => page.props.flash?.new_customer_id ?? null);
     <div>
         <Head title="Add Customer" />
 
-        <AppShell title="Add New Customer" :breadcrumbs="breadcrumbs">
+        <AppShell title="Add New Customer">
             <div class="space-y-5">
                 <div>
                     <h1 class="text-xl font-bold text-[var(--text)]">Add New Customer</h1>

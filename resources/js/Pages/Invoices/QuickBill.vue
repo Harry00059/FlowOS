@@ -128,14 +128,6 @@ watch(
 <template>
     <AppShell title="Quick Bill">
         <div class="space-y-6">
-            <nav class="flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted)]">
-                <Link :href="p.breadcrumbRootUrl" class="hover:text-[var(--text)]">{{ p.breadcrumbRootLabel }}</Link>
-                <span aria-hidden="true">/</span>
-                <Link :href="internalUrls.invoicesIndex || '/invoices'" class="hover:text-[var(--text)]">Invoices</Link>
-                <span aria-hidden="true">/</span>
-                <span class="text-[var(--text)]">Quick Bill</span>
-            </nav>
-
             <div v-if="page.props.flash?.error" class="rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-3 text-[13px] text-red-100" role="alert">
                 {{ page.props.flash.error }}
             </div>

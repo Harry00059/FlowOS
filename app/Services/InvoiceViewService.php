@@ -142,20 +142,14 @@ class InvoiceViewService
             'admin' => [
                 'adminNav' => AdminSidebarNav::items('invoices'),
                 'mobileNavActive' => 'invoices',
-                'breadcrumbRootUrl' => route('admin.dashboard'),
-                'breadcrumbRootLabel' => 'Dashboard',
             ],
             'accountant' => [
                 'adminNav' => AccountantSidebarNav::items('invoices'),
                 'mobileNavActive' => 'invoices',
-                'breadcrumbRootUrl' => route('accountant.dashboard'),
-                'breadcrumbRootLabel' => 'Dashboard',
             ],
             default => [
                 'adminNav' => EmployeeSidebarNav::items('invoices'),
                 'mobileNavActive' => 'invoices',
-                'breadcrumbRootUrl' => route('employee.dashboard'),
-                'breadcrumbRootLabel' => 'Workspace',
             ],
         };
     }

@@ -579,7 +579,6 @@ class JobService
     ): array {
         return [
             'pageHeadingSubtitle' => $stats['total'].' total · '.$stats['pending'].' pending',
-            'breadcrumbRootUrl' => route('employee.dashboard'),
             'employeeJobsIndexUrl' => route('employee.jobs.index'),
             'employeeJobsCreateUrl' => route('employee.jobs.create'),
             'invoicesQuickBillUrl' => route('invoices.quick-bill'),

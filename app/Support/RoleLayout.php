@@ -76,7 +76,7 @@ final class RoleLayout
     }
 
     /**
-     * Shell breadcrumb “Home” target for the signed-in role (dashboard entry).
+     * Default dashboard URL for the signed-in role (e.g. flowos.homeUrl).
      */
     public static function homeDashboardUrl(string $role): string
     {

@@ -29,7 +29,7 @@ class LoginPageController
             'loginSideLogo' => $loginSideLogo,
             'loginIntro' => $loginIntro,
             'flowchatSwScope' => $flowchatSwScope,
-            'healthUrl' => url('/api/health'),
+            'healthUrl' => route('api.health'),
             'officeTimezone' => config('app.timezone'),
             'passwordRequestUrl' => route('password.request'),
             'oldUsername' => old('username', ''),

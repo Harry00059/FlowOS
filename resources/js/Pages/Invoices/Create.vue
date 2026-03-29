@@ -91,7 +91,6 @@ watch(
 );
 
 const divisions = computed(() => p.value.divisions || []);
-const segments = computed(() => p.value.invoiceBreadcrumbSegments || []);
 const storeUrl = computed(() => p.value.internalUrls?.invoicesStore || '/invoices');
 const shellTitle = computed(() => (p.value.pageIsEdit ? 'Edit invoice' : 'New invoice'));
 
@@ -103,15 +102,6 @@ function closeDup() {
 <template>
     <AppShell :title="shellTitle">
         <div class="space-y-6">
-            <nav class="flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted)]">
-                <Link :href="p.breadcrumbRootUrl" class="hover:text-[var(--text)]">{{ p.breadcrumbRootLabel }}</Link>
-                <template v-for="(seg, si) in segments" :key="si">
-                    <span aria-hidden="true">/</span>
-                    <Link v-if="seg.url" :href="seg.url" class="hover:text-[var(--text)]">{{ seg.label }}</Link>
-                    <span v-else class="text-[var(--text)]">{{ seg.label }}</span>
-                </template>
-            </nav>
-
             <div class="flex flex-col gap-3 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-start sm:justify-between">
                 <div class="flex items-start gap-3">
                     <Link

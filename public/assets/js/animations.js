@@ -1,7 +1,6 @@
 /**
- * SST Ventures OS — Advanced Animations
- * 1. Magnetic | 2. Kinetic Typography | 3. Direction-Aware Hover
- * 4. Adaptive Dark Mode | 5. Liquid Progress (handled in transitions.js)
+ * SST Ventures OS — Advanced Animations (loaded by `Auth/Login.vue` with motion + preloader).
+ * Magnetic, kinetic type, direction-aware hover, adaptive dark mode, liquid progress.
  */
 
 (function () {

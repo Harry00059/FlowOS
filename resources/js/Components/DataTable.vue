@@ -7,6 +7,8 @@ defineProps({
     numericAlign: { type: Boolean, default: true },
     expandable: { type: Boolean, default: false },
     expandedKeys: { type: Object, default: () => ({}) },
+    caption: { type: String, default: '' },
+    rowClassFn: { type: Function, default: null },
 });
 
 const emit = defineEmits(['toggle-row']);
@@ -30,11 +32,15 @@ function toggleExpand(row, rowKey, expandable) {
     <div class="data-surface overflow-hidden rounded-[var(--radius-lg)]">
         <div class="max-h-[min(70vh,720px)] overflow-auto table-fade-bottom">
             <table class="w-full border-collapse text-[12px]">
+                <caption v-if="caption" class="sr-only">
+                    {{ caption }}
+                </caption>
                 <thead :class="stickyHeader ? 'sticky top-0 z-10 bg-[var(--surface2)] shadow-sm' : ''">
                     <tr class="border-b border-[var(--border)] text-[var(--muted)]">
                         <th
                             v-for="col in columns"
                             :key="'h-' + col.key"
+                            scope="col"
                             class="px-3 py-2 text-left font-semibold"
                             :class="cellAlign(col, numericAlign)"
                         >
@@ -45,7 +51,8 @@ function toggleExpand(row, rowKey, expandable) {
                 <tbody>
                     <template v-for="(row, ri) in rows" :key="row[rowKey] ?? ri">
                         <tr
-                            class="border-b border-[var(--border)]/50 transition-colors hover:bg-white/[0.04]"
+                            class="border-b border-[var(--border)]/50 transition-colors duration-150 hover:bg-white/[0.04]"
+                            :class="rowClassFn ? rowClassFn(row) : ''"
                             @click="expandable ? toggleExpand(row, rowKey, expandable) : null"
                         >
                             <td

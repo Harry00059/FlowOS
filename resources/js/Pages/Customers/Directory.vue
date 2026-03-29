@@ -9,16 +9,6 @@ const p = computed(() => page.props);
 
 const divOrder = ['GC', 'CP', 'DC', 'AU'];
 
-const breadcrumbs = computed(() => {
-    if (!p.value.showAdminCustomersBreadcrumb) {
-        return [];
-    }
-    return [
-        { label: p.value.breadcrumbRootLabel || 'Dashboard', href: p.value.breadcrumbRootUrl },
-        { label: 'Customers' },
-    ];
-});
-
 const divisionCodes = computed(() => {
     const urls = p.value.divChipUrls || {};
     return divOrder.filter((code) => Object.prototype.hasOwnProperty.call(urls, code));
@@ -92,7 +82,7 @@ function onRowKeydown(e, url) {
 </script>
 
 <template>
-    <AppShell title="Customers" :breadcrumbs="breadcrumbs">
+    <AppShell title="Customers">
         <div class="mb-5 flex flex-col gap-1 min-[500px]:flex-row min-[500px]:items-start min-[500px]:justify-between">
             <p class="text-[13px] text-[var(--muted)]">{{ p.directoryHeaderSubtitle || 'Directory' }}</p>
             <Link

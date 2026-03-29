@@ -351,12 +351,6 @@ onMounted(() => {
     }
 });
 
-const breadcrumbs = computed(() => [
-    { label: 'Home', href: props.employeeDashboardUrl || undefined },
-    { label: 'My jobs', href: props.employeeJobsIndexUrl },
-    { label: 'New job' },
-]);
-
 const paymentModeOptions = [
     { val: 'pending', label: 'Pending' },
     { val: 'cash', label: 'Cash' },
@@ -370,7 +364,7 @@ const paymentModeOptions = [
 
 <template>
     <Head title="New job — SST Ventures OS" />
-    <AppShell title="Create new job" :breadcrumbs="breadcrumbs">
+    <AppShell title="Create new job">
         <div
             v-if="showFlowModal && flowModalJobId > 0"
             class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-5 backdrop-blur-sm"
@@ -459,7 +453,7 @@ const paymentModeOptions = [
                     <input type="hidden" name="_token" :value="csrfToken" />
                     <input type="hidden" name="assigned_to" :value="assignVal" />
 
-                    <div v-show="step === 1" class="space-y-6">
+                    <div v-show="step === 1" class="space-y-6 transition-opacity duration-200">
                         <section class="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
                             <div class="flex items-start gap-3 border-b border-[var(--border)] bg-gradient-to-b from-[var(--surface2)] to-[var(--surface)] px-5 py-4">
                                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-lg" aria-hidden="true">👤</span>
@@ -661,7 +655,7 @@ const paymentModeOptions = [
                         </div>
                     </div>
 
-                    <div v-show="step === 2" class="space-y-6">
+                    <div v-show="step === 2" class="space-y-6 transition-opacity duration-200">
                         <div class="rounded-2xl border border-[var(--border)] border-l-4 border-l-[var(--accent)] bg-gradient-to-br from-[var(--surface)] to-[var(--surface2)] px-6 py-5 shadow-sm">
                             <h3 class="text-[16px] font-extrabold tracking-tight text-[var(--text)]">Step 2: Review &amp; create</h3>
                             <p class="mt-1.5 text-[12px] leading-relaxed text-[var(--muted)]">Add optional financial details, or submit to create the job.</p>

@@ -57,14 +57,6 @@ const title = computed(() => `${inv.value.invoice_number || 'Invoice'} — SST V
                 ✓ {{ page.props.flash.success }}
             </div>
 
-            <nav class="mb-4 flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted)]">
-                <Link :href="p.breadcrumbRootUrl" class="hover:text-[var(--text)]">{{ p.breadcrumbRootLabel }}</Link>
-                <span aria-hidden="true">/</span>
-                <Link :href="p.invoicesIndexUrl" class="hover:text-[var(--text)]">Invoices</Link>
-                <span aria-hidden="true">/</span>
-                <span class="text-[var(--text)]">{{ inv.invoice_number || 'Invoice' }}</span>
-            </nav>
-
             <div
                 class="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface2)]/80 px-3 py-3 shadow-sm backdrop-blur-sm print:hidden sm:px-4"
             >

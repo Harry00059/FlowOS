@@ -14,6 +14,19 @@ export function statusBadgeClasses(status) {
     return map[s] || 'bg-slate-500/15 text-[var(--muted)] ring-[var(--border)]';
 }
 
+/** Subtle left edge for job list rows by priority */
+export function priorityRowEdgeClass(priority) {
+    const p = String(priority ?? 'normal').toLowerCase();
+    if (p === 'urgent') {
+        return 'border-l-[3px] border-l-amber-400/75';
+    }
+    if (p === 'high') {
+        return 'border-l-[3px] border-l-red-400/65';
+    }
+
+    return 'border-l-[3px] border-l-transparent';
+}
+
 export function divisionBadgeClasses(code) {
     const c = String(code ?? '')
         .trim()

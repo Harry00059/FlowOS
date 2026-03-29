@@ -28,6 +28,8 @@
 @import './checklists-admin.css';
 @import './reports-admin.css';
 @import './admin-settings-lab.css';
+/* Shell column backdrop — load last so padding/main rules cannot override it */
+@import './flowos-shell-content-textures.css';
 
 @source '../**/*.js';
 @source '../**/*.vue';

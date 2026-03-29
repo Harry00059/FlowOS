@@ -1,17 +1,105 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useAdminShellSidebar } from '../composables/useAdminShellSidebar';
 import NavRail from './NavRail.vue';
+
+const { persistSidebarWidth, sidebarWidthBounds, syncSidebarRefFromBody } = useAdminShellSidebar();
+
+let bodySidebarObserver = null;
+
+const page = usePage();
+
+const sidebarAsideRef = ref(null);
+const scrollInnerEl = ref(null);
+const scrollHasOverflow = ref(false);
+
+let resizeStartX = 0;
+let resizeStartW = 0;
+let offMove = () => {};
+let offUp = () => {};
+let ro = null;
+
+function measureScrollOverflow() {
+    const el = scrollInnerEl.value;
+    if (!el) {
+        return;
+    }
+    scrollHasOverflow.value = el.scrollHeight > el.clientHeight + 6;
+}
+
+function onResizePointerDown(e) {
+    if (e.button !== 0 || document.body.getAttribute('data-sidebar') === 'rail') {
+        return;
+    }
+    if (window.matchMedia('(max-width: 900px)').matches) {
+        return;
+    }
+    const aside = sidebarAsideRef.value;
+    if (!aside) {
+        return;
+    }
+    e.preventDefault();
+    resizeStartX = e.clientX;
+    resizeStartW = aside.getBoundingClientRect().width;
+    document.body.classList.add('flowos-sidebar-resizing');
+
+    offMove = (ev) => {
+        const dx = ev.clientX - resizeStartX;
+        const { min, max } = sidebarWidthBounds();
+        const next = Math.min(max, Math.max(min, resizeStartW + dx));
+        persistSidebarWidth(next);
+        measureScrollOverflow();
+    };
+    offUp = () => {
+        document.body.classList.remove('flowos-sidebar-resizing');
+        window.removeEventListener('pointermove', offMove);
+        window.removeEventListener('pointerup', offUp);
+        window.removeEventListener('pointercancel', offUp);
+        offMove = () => {};
+        offUp = () => {};
+    };
+    window.addEventListener('pointermove', offMove);
+    window.addEventListener('pointerup', offUp);
+    window.addEventListener('pointercancel', offUp);
+}
+
+onMounted(() => {
+    syncSidebarRefFromBody();
+    measureScrollOverflow();
+    const el = scrollInnerEl.value;
+    el?.addEventListener('scroll', measureScrollOverflow, { passive: true });
+    ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => measureScrollOverflow()) : null;
+    if (el && ro) {
+        ro.observe(el);
+    }
+    bodySidebarObserver = new MutationObserver(() => syncSidebarRefFromBody());
+    bodySidebarObserver.observe(document.body, { attributes: true, attributeFilter: ['data-sidebar'] });
+});
+
+onUnmounted(() => {
+    scrollInnerEl.value?.removeEventListener('scroll', measureScrollOverflow);
+    ro?.disconnect();
+    bodySidebarObserver?.disconnect();
+    bodySidebarObserver = null;
+    offUp();
+});
 
 /**
  * Primary Inertia sidebar (admin, employee, accountant, HR) — same shell + FlowOS AI block.
  */
-const page = usePage();
-
 const shellNav = computed(() => page.props.shellNav ?? []);
 const shellNavAi = computed(() => page.props.shellNavAi ?? []);
 const flowos = computed(() => page.props.flowos ?? {});
 const user = computed(() => page.props.auth?.user);
+
+watch(
+    shellNav,
+    () => {
+        nextTick(() => measureScrollOverflow());
+    },
+    { deep: true },
+);
 
 const brandInitial = computed(() => {
     const t = String(flowos.value.brandTitle || 'FlowOS').trim();
@@ -58,6 +146,7 @@ function openCommandPalette() {
 <template>
     <aside
         id="app-shell-sidebar"
+        ref="sidebarAsideRef"
         class="layout-sidebar flowos-admin-sidebar inertia-app-sidebar admin-sidebar shell-sidebar relative flex h-full min-h-0 min-w-0 shrink-0 flex-col"
         aria-label="Primary navigation"
     >
@@ -86,8 +175,14 @@ function openCommandPalette() {
 
             <div
                 class="admin-sidebar-scroll layout-sidebar-scroll relative z-[1] min-h-0 flex-1 overflow-x-hidden overflow-y-hidden overscroll-contain"
+                :class="{ 'admin-sidebar-scroll--overflow': scrollHasOverflow }"
             >
-                <NavRail :items="shellNav" :ai-items="shellNavAi" />
+                <div
+                    ref="scrollInnerEl"
+                    class="admin-sidebar-scroll-inner flowos-sidebar-scroll-area min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+                >
+                    <NavRail :items="shellNav" :ai-items="shellNavAi" />
+                </div>
             </div>
 
             <!-- Bottom dock: quick actions + profile + sign out (PrimeVue / Apollo-style) -->
@@ -96,8 +191,9 @@ function openCommandPalette() {
                     <button
                         type="button"
                         class="admin-sidebar-quick-btn"
-                        title="Search"
+                        title="Search (Ctrl+K or Cmd+K)"
                         aria-label="Open search"
+                        aria-keyshortcuts="Control+K Meta+K"
                         @click="openCommandPalette"
                     >
                         <i class="pi pi-search" aria-hidden="true" />
@@ -164,6 +260,15 @@ function openCommandPalette() {
                     </form>
                 </div>
             </div>
+
+            <button
+                type="button"
+                class="admin-sidebar-resize-handle"
+                aria-label="Resize sidebar"
+                title="Drag to resize"
+                tabindex="-1"
+                @pointerdown="onResizePointerDown"
+            />
         </div>
     </aside>
 </template>

@@ -7,7 +7,6 @@ namespace App\Services;
 use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
 use App\Support\EmployeeSidebarNav;
-use App\Support\RoleLayout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -159,9 +158,6 @@ class InvoiceService
             'backUrl' => $this->backUrlForRole($role),
             'hasInvoicesTable' => Schema::hasTable('invoices'),
             'invoicePageSubtitle' => $this->normalInvoicePageSubtitle($pageIsEdit, $editInvoice, $preJob),
-            'invoiceBreadcrumbSegments' => $this->normalInvoiceBreadcrumbSegments($pageIsEdit, $role),
-            'breadcrumbRootUrl' => RoleLayout::homeDashboardUrl($role),
-            'breadcrumbRootLabel' => 'Home',
             'internalUrls' => [
                 'customerSearch' => route('customers.search', [], false),
                 'invoicesToday' => route('invoices.today', [], false),
@@ -1033,18 +1029,6 @@ class InvoiceService
         return 'Create invoice for any job or direct';
     }
 
-    private function normalInvoiceBreadcrumbSegments(bool $pageIsEdit, string $role): array
-    {
-        $segments = [
-            ['label' => $pageIsEdit ? 'Edit invoice' : 'New invoice'],
-        ];
-        if ($role === 'admin') {
-            array_unshift($segments, ['label' => 'Invoices', 'url' => route('invoices.index')]);
-        }
-
-        return $segments;
-    }
-
     /**
      * @param  array<string, mixed>|null  $preJob
      */
@@ -1055,18 +1039,6 @@ class InvoiceService
         }
 
         return 'Printing cost, customer price, GST — same billing rules as other invoices';
-    }
-
-    private function cpInvoiceBreadcrumbSegments(string $role): array
-    {
-        $segments = [
-            ['label' => 'New CP invoice'],
-        ];
-        if ($role === 'admin') {
-            array_unshift($segments, ['label' => 'Invoices', 'url' => route('invoices.index')]);
-        }
-
-        return $segments;
     }
 
     private function sidebarNavForRole(string $role): array
@@ -1199,9 +1171,6 @@ class InvoiceService
             'backUrl' => $this->backUrlForRole($role),
             'hasInvoicesTable' => Schema::hasTable('invoices'),
             'cpInvoicePageSubtitle' => $this->cpInvoicePageSubtitle($preJob),
-            'cpInvoiceBreadcrumbSegments' => $this->cpInvoiceBreadcrumbSegments($role),
-            'breadcrumbRootUrl' => RoleLayout::homeDashboardUrl($role),
-            'breadcrumbRootLabel' => 'Home',
             'internalUrls' => [
                 'customerSearch' => route('customers.search', [], false),
                 'invoicesCpToday' => route('invoices.cp.today', [], false),

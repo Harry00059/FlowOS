@@ -1,7 +1,7 @@
 import { onMounted, onUnmounted, ref, nextTick } from 'vue';
 
 /**
- * Port of legacy Alpine `loginPage` behavior for Inertia Auth/Login.vue.
+ * Login page behavior for Inertia `Auth/Login.vue` (health ping, intro, AJAX sign-in).
  */
 export function useLoginPage(raw) {
     const c = raw && typeof raw === 'object' ? raw : {};
@@ -140,7 +140,8 @@ export function useLoginPage(raw) {
         fetch(healthUrl.value, { cache: 'no-store', credentials: 'same-origin' })
             .then((r) => r.json().catch(() => ({})))
             .then((j) => {
-                if (j && j.database === true) {
+                const ok = j && j.status === 'ok' && j.database === true;
+                if (ok) {
                     setStatus('online', 'Online');
                 } else {
                     setStatus('local', 'Local mode');

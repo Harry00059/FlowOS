@@ -11,7 +11,7 @@ window.SST_SHELL_PHASE2 = true;
         topbar: '.topbar, .admin-topbar',
         topbarRight: '.topbar-right, .admin-topbar-right',
         sidebar: '.sidebar, .admin-sidebar',
-        navLinks: '.sb-item[href], .admin-nav-link[href], .admin-breadcrumb a[href], .breadcrumb a[href]',
+        navLinks: '.sb-item[href], .admin-nav-link[href]',
         mainContent: '.admin-page, .main, .page',
         sidebarFooter: '.sb-footer, .admin-sidebar-footer',
     };

@@ -1,16 +1,7 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-<<<<<<< HEAD
-import { computed } from 'vue';
-<<<<<<< HEAD
-import { useFlowchatEmbed } from '@/composables/useFlowchatEmbed';
-=======
-import { useFlowchatEmbed } from '../../../../composables/useFlowchatEmbed';
->>>>>>> 58bfce1a9335837ac387b32070055422ec2dcff4
-=======
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { motionPresets as motion } from '@/lib/motionPresets';
->>>>>>> origin/codex/implement-virtualization-and-performance-optimizations
 
 const page = usePage();
 
@@ -26,24 +17,6 @@ const props = defineProps({
 const empId = computed(() => Number(page.props.auth?.user?.id) || 0);
 const csrf = () => String(page.props.csrf_token || '');
 
-<<<<<<< HEAD
-const {
-    messages,
-    loading,
-    error,
-    input,
-    sending,
-<<<<<<< HEAD
-    state,
-    msgBox,
-    send,
-} = useFlowchatEmbed({
-    fcThreadId: props.fcThreadId,
-    flowchatEmbedApiUrl: props.flowchatEmbedApiUrl,
-    flowchatSseUrl: props.flowchatSseUrl,
-    csrf,
-});
-=======
 const messages = ref([]);
 const lastId = ref(0);
 const loading = ref(true);
@@ -51,30 +24,22 @@ const error = ref('');
 const input = ref('');
 const sending = ref(false);
 const msgBox = ref(null);
-<<<<<<< HEAD
-const connectionStatus = ref('disconnected');
-const requestInFlight = ref(false);
-const sendGuardUntil = ref(0);
-const sendFeedback = ref('');
-const virtualStart = ref(0);
-const rowEstimate = 78;
-const visibleBuffer = 8;
-const virtualizeThreshold = 60;
-const isDev = import.meta.env?.DEV === true;
-const maxRowsInView = ref(20);
-const lastSendFingerprint = ref('');
-const lastSendAt = ref(0);
-=======
 const connectionState = ref('idle');
 const reconnectAttempt = ref(0);
 const sendCooldownUntil = ref(0);
 const debugEnabled = ref(false);
-const debugMessageCount = computed(() => messages.value.length);
 const sendCooldownMs = computed(() => Math.max(0, sendCooldownUntil.value - Date.now()));
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
+const debugMessageCount = computed(() => messages.value.length);
+
 let sse = null;
 let reconnectTimer = null;
 const maxMessages = 10000;
+
+const rowEstimate = 78;
+const visibleBuffer = 8;
+const virtualizeThreshold = 60;
+const maxRowsInView = ref(20);
+const virtualStart = ref(0);
 
 const chatState = computed(() => {
     if (loading.value) {
@@ -86,15 +51,24 @@ const chatState = computed(() => {
     if (sending.value) {
         return 'sending';
     }
+
     return 'ready';
 });
 
 const totalRows = computed(() => messages.value.length);
 const shouldVirtualize = computed(() => totalRows.value > virtualizeThreshold);
-const virtualEnd = computed(() => Math.min(totalRows.value, virtualStart.value + maxRowsInView.value + visibleBuffer));
-const visibleMessages = computed(() => (shouldVirtualize.value ? messages.value.slice(virtualStart.value, virtualEnd.value) : messages.value));
-const topSpacerPx = computed(() => (shouldVirtualize.value ? Math.max(0, virtualStart.value * rowEstimate) : 0));
-const bottomSpacerPx = computed(() => (shouldVirtualize.value ? Math.max(0, (totalRows.value - virtualEnd.value) * rowEstimate) : 0));
+const virtualEnd = computed(() =>
+    Math.min(totalRows.value, virtualStart.value + maxRowsInView.value + visibleBuffer),
+);
+const visibleMessages = computed(() =>
+    shouldVirtualize.value ? messages.value.slice(virtualStart.value, virtualEnd.value) : messages.value,
+);
+const topSpacerPx = computed(() =>
+    shouldVirtualize.value ? Math.max(0, virtualStart.value * rowEstimate) : 0,
+);
+const bottomSpacerPx = computed(() =>
+    shouldVirtualize.value ? Math.max(0, (totalRows.value - virtualEnd.value) * rowEstimate) : 0,
+);
 
 async function postJson(body) {
     const r = await fetch(props.flowchatEmbedApiUrl, {
@@ -108,9 +82,9 @@ async function postJson(body) {
         },
         body: JSON.stringify(body),
     });
+
     return r.json().catch(() => ({}));
 }
->>>>>>> origin/codex/implement-virtualization-and-performance-optimizations
 
 function bubbleDir(m) {
     const r = String(m.sender_role || '');
@@ -121,6 +95,7 @@ function bubbleDir(m) {
     if (Number(m.sender_id) === empId.value) {
         return 'out';
     }
+
     return 'in';
 }
 
@@ -135,22 +110,6 @@ function formatTime(m) {
         return '';
     }
 }
-<<<<<<< HEAD
-=======
-    msgBox,
-    bubbleDir,
-    formatTime,
-    send,
-} = useFlowchatEmbed({
-    threadId: props.fcThreadId,
-    apiUrl: props.flowchatEmbedApiUrl,
-    sseUrl: props.flowchatSseUrl,
-    placeholder: props.flowchatEmbedPlaceholder,
-    getCsrf: csrf,
-    getEmpId: () => empId.value,
-});
->>>>>>> 58bfce1a9335837ac387b32070055422ec2dcff4
-=======
 
 function scrollBottom() {
     const el = msgBox.value;
@@ -166,6 +125,7 @@ function updateWindowingFromScroll() {
     const el = msgBox.value;
     if (!el || !shouldVirtualize.value) {
         virtualStart.value = 0;
+
         return;
     }
     const viewportRows = Math.ceil(el.clientHeight / rowEstimate);
@@ -188,9 +148,10 @@ async function markRead(mid) {
     }
 }
 
-function startSse() {
-    if (!props.flowchatSseUrl || props.fcThreadId <= 0) {
-        return;
+function closeSse() {
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
     }
     if (sse) {
         try {
@@ -198,21 +159,22 @@ function startSse() {
         } catch {
             //
         }
+        sse = null;
     }
+}
+
+function startSse() {
+    if (!props.flowchatSseUrl || props.fcThreadId <= 0) {
+        return;
+    }
+    closeSse();
     connectionState.value = 'connecting';
     const url = `${props.flowchatSseUrl}?mode=thread&thread_id=${props.fcThreadId}&last_id=${lastId.value}`;
     sse = new EventSource(url, { withCredentials: true });
-<<<<<<< HEAD
-    connectionStatus.value = 'connecting';
-    sse.addEventListener('open', () => {
-        connectionStatus.value = 'online';
-    });
-=======
     sse.onopen = () => {
         connectionState.value = 'connected';
         reconnectAttempt.value = 0;
     };
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
     sse.addEventListener('message', (e) => {
         if (!e.data) {
             return;
@@ -247,31 +209,30 @@ function startSse() {
             markRead(lastId.value);
         });
     });
-<<<<<<< HEAD
-    sse.addEventListener('error', () => {
-        connectionStatus.value = 'reconnecting';
-    });
-=======
     sse.onerror = () => {
         connectionState.value = 'reconnecting';
-        if (sse) {
-            sse.close();
-            sse = null;
-        }
         if (reconnectTimer) {
             clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
+        if (sse) {
+            try {
+                sse.close();
+            } catch {
+                //
+            }
+            sse = null;
         }
         reconnectAttempt.value += 1;
-        const wait = Math.min(15000, Math.round((2 ** reconnectAttempt.value) * 500));
+        const wait = Math.min(15000, Math.round(2 ** reconnectAttempt.value * 500));
         reconnectTimer = setTimeout(() => startSse(), wait);
     };
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
 }
 
 async function load() {
     loading.value = true;
     error.value = '';
-    connectionStatus.value = 'loading';
+    connectionState.value = 'loading';
     try {
         const d = await postJson({
             action: 'get_messages',
@@ -280,8 +241,9 @@ async function load() {
         });
         if (d.success === false) {
             error.value = d.message || 'Error';
-            connectionStatus.value = 'failed';
+            connectionState.value = 'error';
             loading.value = false;
+
             return;
         }
         const payload = d.success ? d.data || {} : d;
@@ -295,56 +257,21 @@ async function load() {
             markRead(lastId.value);
         });
         startSse();
-        connectionState.value = 'connected';
     } catch {
         error.value = 'Could not load chat.';
-<<<<<<< HEAD
-        connectionStatus.value = 'failed';
-=======
         connectionState.value = 'error';
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
     } finally {
         loading.value = false;
     }
 }
 
-function canSendFingerprint(txt) {
-    const now = Date.now();
-    const fp = `${props.fcThreadId}::${txt}`;
-    if (lastSendFingerprint.value === fp && now - lastSendAt.value < 2500) {
-        return false;
-    }
-    lastSendFingerprint.value = fp;
-    lastSendAt.value = now;
-    return true;
-}
-
 async function send() {
-    const now = Date.now();
     const txt = String(input.value || '').trim();
-<<<<<<< HEAD
-    if (!txt || sending.value || requestInFlight.value || !props.flowchatEmbedApiUrl) {
-=======
     if (!txt || sending.value || !props.flowchatEmbedApiUrl || sendCooldownMs.value > 0) {
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
         return;
     }
-    if (now < sendGuardUntil.value) {
-        sendFeedback.value = 'Please wait a moment before sending again.';
-        return;
-    }
-    if (!canSendFingerprint(txt)) {
-        sendFeedback.value = 'Duplicate message blocked.';
-        return;
-    }
-    sendFeedback.value = '';
-    sendGuardUntil.value = now + 700;
     sending.value = true;
-<<<<<<< HEAD
-    requestInFlight.value = true;
-=======
     sendCooldownUntil.value = Date.now() + 900;
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
     input.value = '';
     try {
         const d = await postJson({
@@ -355,14 +282,11 @@ async function send() {
         if (d.success === false) {
             error.value = d.message || 'Send failed.';
             input.value = txt;
-            sendFeedback.value = 'Send failed. Please retry.';
         }
     } catch {
         error.value = 'Send failed.';
         input.value = txt;
-        sendFeedback.value = 'Send failed. Please retry.';
     } finally {
-        requestInFlight.value = false;
         sending.value = false;
     }
 }
@@ -381,18 +305,9 @@ function retryLoad() {
 function onVisibility() {
     if (!document.hidden) {
         startSse();
-    } else if (sse) {
-        try {
-            sse.close();
-        } catch {
-            //
-        }
-        sse = null;
-<<<<<<< HEAD
-        connectionStatus.value = 'paused';
-=======
+    } else {
+        closeSse();
         connectionState.value = 'paused';
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
     }
 }
 
@@ -400,7 +315,8 @@ onMounted(() => {
     if (props.fcThreadId <= 0 || !props.flowchatEmbedApiUrl) {
         loading.value = false;
         error.value = 'Chat unavailable.';
-        connectionStatus.value = 'unavailable';
+        connectionState.value = 'unavailable';
+
         return;
     }
     load();
@@ -414,24 +330,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     document.removeEventListener('visibilitychange', onVisibility);
-    if (sse) {
-        try {
-            sse.close();
-        } catch {
-            //
-        }
-        sse = null;
-    }
-<<<<<<< HEAD
-    connectionStatus.value = 'disconnected';
-=======
-    if (reconnectTimer) {
-        clearTimeout(reconnectTimer);
-    }
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
+    closeSse();
 });
-
->>>>>>> origin/codex/implement-virtualization-and-performance-optimizations
 </script>
 
 <template>
@@ -442,7 +342,7 @@ onBeforeUnmount(() => {
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
             <div>
                 <h2 class="text-[13px] font-bold text-[var(--text)]">FlowChat</h2>
-                <p class="text-[11px] text-[var(--muted)]">Thread #{{ fcThreadId }} · {{ state }}</p>
+                <p class="text-[11px] text-[var(--muted)]">Thread #{{ fcThreadId }} · {{ chatState }}</p>
             </div>
             <div class="flex items-center gap-2">
                 <span class="rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
@@ -462,7 +362,10 @@ onBeforeUnmount(() => {
         <div class="flex min-h-[380px] max-h-[520px] flex-col">
             <div v-show="loading" class="flex flex-1 items-center justify-center p-6 text-[13px] text-[var(--muted)]">Loading chat…</div>
 
-            <div v-show="!loading && error" class="border-b border-red-500/25 bg-red-500/10 px-4 py-2 text-[12px] text-red-100">
+            <div
+                v-show="!loading && error"
+                class="border-b border-red-500/25 bg-red-500/10 px-4 py-2 text-[12px] text-red-100 transition-opacity duration-200"
+            >
                 <div class="flex items-center justify-between gap-2">
                     <span class="animate-pulse">{{ error }}</span>
                     <button
@@ -486,11 +389,7 @@ onBeforeUnmount(() => {
                 <div
                     v-for="m in visibleMessages"
                     :key="m.id"
-<<<<<<< HEAD
-                    :data-message-id="m.id"
-=======
                     :data-msg-id="m.id"
->>>>>>> origin/codex/implement-virtualization-and-performance-optimizations
                     class="flex w-full gap-2"
                     :class="{
                         'justify-end': bubbleDir(m) === 'out',
@@ -541,11 +440,7 @@ onBeforeUnmount(() => {
                 <button
                     type="button"
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white hover:bg-sky-500 disabled:opacity-40"
-<<<<<<< HEAD
-                    :disabled="sending || requestInFlight"
-=======
                     :disabled="sending || sendCooldownMs > 0"
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
                     aria-label="Send"
                     @click="send()"
                 >
@@ -555,22 +450,11 @@ onBeforeUnmount(() => {
                     </svg>
                 </button>
             </div>
-<<<<<<< HEAD
-            <div v-if="sendFeedback" class="px-3 pb-2 text-[11px] text-amber-300">
-                {{ sendFeedback }}
-            </div>
-            <div
-                v-if="isDev"
-                class="border-t border-[var(--border)] bg-[var(--surface2)] px-3 py-1.5 font-mono text-[10px] text-[var(--muted)]"
-            >
-                state={{ chatState }} · conn={{ connectionStatus }} · total={{ totalRows }} · window={{ virtualStart }}:{{ virtualEnd }}
-=======
             <div
                 v-if="debugEnabled"
                 class="border-t border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
             >
                 Debug · state={{ connectionState }} · messages={{ debugMessageCount }} · cooldown={{ sendCooldownMs }}ms
->>>>>>> origin/codex/optimize-flowos-for-performance-and-stability
             </div>
         </div>
     </section>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\CustomerDirectory;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -198,11 +199,15 @@ class DashboardController extends Controller
             ->selectRaw('d.short_code, d.name, COUNT(j.id) as pending')
             ->get();
 
-        return $rows->map(fn ($r) => [
+        $pulse = $rows->map(fn ($r) => [
             'code' => (string) $r->short_code,
-            'name' => (string) $r->name,
+            'name' => CustomerDirectory::displayLabelForShortCode((string) $r->short_code, (string) $r->name),
             'pending' => (int) $r->pending,
         ])->all();
+
+        usort($pulse, fn (array $x, array $y) => CustomerDirectory::compareDivisionShortCodes($x['code'], $y['code']));
+
+        return $pulse;
     }
 
     /**
@@ -262,7 +267,7 @@ class DashboardController extends Controller
             $out[] = [
                 'id' => $id,
                 'short_code' => (string) $div->short_code,
-                'name' => (string) $div->name,
+                'name' => CustomerDirectory::displayLabelForShortCode((string) $div->short_code, (string) $div->name),
                 'description' => $div->description ?? null,
                 'job_count' => $jobCount,
                 'pending_count' => $pendingCount,
@@ -270,7 +275,7 @@ class DashboardController extends Controller
             ];
         }
 
-        return $out;
+        return CustomerDirectory::sortRowsByDivisionShortCode($out);
     }
 
     /**
@@ -286,7 +291,12 @@ class DashboardController extends Controller
             ->where('status', 'active')
             ->orderBy('id')
             ->select('id', 'short_code', 'name')
-            ->get();
+            ->get()
+            ->sort(fn ($a, $b) => CustomerDirectory::compareDivisionShortCodes(
+                (string) $a->short_code,
+                (string) $b->short_code
+            ))
+            ->values();
 
         $recentByDivision = [];
         foreach ($divisions as $div) {
@@ -307,7 +317,7 @@ class DashboardController extends Controller
                 ->get();
 
             $recentByDivision[$code] = [
-                'name' => (string) $div->name,
+                'name' => CustomerDirectory::displayLabelForShortCode((string) $div->short_code, (string) $div->name),
                 'jobs' => $jobs
                     ->map(fn ($j) => json_decode(json_encode($j), true, 512, JSON_THROW_ON_ERROR))
                     ->all(),

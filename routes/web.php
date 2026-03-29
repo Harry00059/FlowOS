@@ -32,6 +32,7 @@ use App\Http\Controllers\Employee\DashboardController as EmployeeDashboardContro
 use App\Http\Controllers\Employee\ExpensesController as EmployeeMyExpensesController;
 use App\Http\Controllers\Employee\InvoiceSoftDeleteController;
 use App\Http\Controllers\Employee\JobsController as EmployeeJobsController;
+use App\Http\Controllers\Api\DashboardAiDigestController;
 use App\Http\Controllers\FlowchatEmbedApiController;
 use App\Http\Controllers\FlowchatEmbedSseController;
 use App\Http\Controllers\InvoiceAddAliasController;
@@ -134,6 +135,9 @@ Route::middleware(['auth', 'idle', 'approved.device', 'role:admin,employee,accou
         Route::get('/internal/command-search', CommandSearchController::class)->name('command.search');
         Route::get('/internal/ui-preferences', [UserUiPreferenceController::class, 'show'])->name('internal.ui-preferences');
         Route::put('/internal/ui-preferences', [UserUiPreferenceController::class, 'update'])->name('internal.ui-preferences.update');
+        Route::post('/internal/dashboard-ai-digest', DashboardAiDigestController::class)
+            ->middleware('throttle:24,1')
+            ->name('internal.dashboard-ai-digest');
         Route::middleware('cctv')->group(function (): void {
             Route::get('/internal/cctv/item-autocomplete', CctvItemAutocompleteController::class)->name('cctv-quotations.items-autocomplete');
             Route::get('/cctv-quotations', [CctvQuotationController::class, 'index'])->name('cctv-quotations.index');

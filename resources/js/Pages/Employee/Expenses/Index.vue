@@ -30,8 +30,6 @@ const props = defineProps({
 
 const createModalOpen = ref(false);
 
-const breadcrumbs = [{ label: 'Home', href: '/employee' }, { label: 'My expenses' }];
-
 const expenseTypes = ['Travel/Petrol', 'Food/Tea', 'Purchase/Parts', 'Other'];
 
 const fo = computed(() => props.formOld || {});
@@ -142,7 +140,7 @@ const pageNumbers = computed(() => {
     <div>
         <Head title="My expenses" />
 
-        <AppShell title="My expenses" :breadcrumbs="breadcrumbs">
+        <AppShell title="My expenses">
             <div
                 class="space-y-6 pb-28"
                 @keydown.escape.window="closeCreateModal()"

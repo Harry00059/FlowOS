@@ -13,7 +13,6 @@ const props = defineProps({
     preJobId: { type: Number, default: 0 },
     customerId: { type: Number, default: 0 },
     customerName: { type: String, default: '' },
-    breadcrumbRoot: { type: String, default: '/' },
     defaultValidUntil: { type: String, default: '' },
     routes: { type: Object, default: () => ({}) },
 });
@@ -45,12 +44,6 @@ const {
     onItemNameInput,
     pickItemAc,
 } = useCctvQuotationCreate(props, () => csrf.value);
-
-const breadcrumbs = computed(() => [
-    { label: 'Home', href: props.breadcrumbRoot },
-    { label: 'CCTV quotations', href: props.routes.index },
-    { label: 'New quotation' },
-]);
 
 const jobIdHidden = computed(() => (props.preJob ? Number(props.preJob.id) || '' : ''));
 
@@ -90,7 +83,7 @@ function submitForm(e) {
     <div>
         <Head title="CCTV quotation — New — SST Ventures OS" />
 
-        <AppShell title="New CCTV quotation" :breadcrumbs="breadcrumbs">
+        <AppShell title="New CCTV quotation">
             <div class="space-y-6">
                 <div class="flex flex-col gap-3 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-start sm:justify-between">
                     <div class="flex items-start gap-3">

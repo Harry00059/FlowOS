@@ -1,5 +1,6 @@
 /**
- * FlowOS Motion Engine
+ * FlowOS Motion Engine (loaded by `Auth/Login.vue` alongside preloader + animations).
+ * In-app motion for Inertia lives in `resources/js/motion/` — do not duplicate logic there.
  *
  * Capabilities:
  * 1) Priority-based conflict resolver      -> motion.enter(el, { priority: 10 })

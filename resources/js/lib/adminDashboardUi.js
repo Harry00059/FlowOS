@@ -2,6 +2,9 @@
  * Admin dashboard — all presentation (copy, classes, date labels). Backend sends raw props only.
  */
 
+/** Lowercase keys — matches SST order: Greenchip → Cards & Printers → Digital Copier → Automation. */
+export const DIVISION_SECTION_ORDER = ['gc', 'cp', 'dc', 'au'];
+
 const PANEL_ACCENTS = {
     gc: { border: 'var(--accent)', bg: 'rgba(99,173,242,.06)', head: 'var(--accent)' },
     cp: { border: '#A78BFA', bg: 'rgba(124,58,237,.06)', head: '#A78BFA' },

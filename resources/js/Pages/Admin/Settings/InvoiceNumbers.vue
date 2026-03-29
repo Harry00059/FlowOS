@@ -36,7 +36,7 @@ function submit() {
 </script>
 
 <template>
-    <AppShell title="Invoice numbers" :breadcrumbs="[{ label: 'Settings', href: page.props.settingsHubUrl }, { label: 'Invoice numbers' }]">
+    <AppShell title="Invoice numbers">
         <div class="mb-6">
             <h2 class="text-2xl font-bold tracking-tight text-[var(--text)]">Next invoice number by division</h2>
             <p class="mt-1 text-sm text-[var(--muted)]">Admin only · Per-division next sequence</p>

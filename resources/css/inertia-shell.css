@@ -89,6 +89,15 @@ body.app-shell #app .flowos-inertia-shell {
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  body.app-shell .flowos-inertia-shell > .admin-main > main.admin-page.flowos-page::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
   }
 
   body.app-shell .flowos-inertia-shell .admin-topbar.glass-panel {
@@ -119,4 +128,48 @@ body.app-shell #app .flowos-inertia-shell {
   body.app-shell .flowos-inertia-sidebar-surface.glass-panel {
     min-height: 0;
   }
+}
+
+/* Main column: when the document scrolls (narrow viewports), hide gutter + ease anchor / programmatic scroll */
+@media (max-width: 900px) {
+  html:has(body.app-shell) {
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html:has(body.app-shell)::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+
+  body.app-shell {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  body.app-shell::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.app-shell .flowos-inertia-shell > .admin-main > main.admin-page.flowos-page {
+    scroll-behavior: auto;
+  }
+
+  html:has(body.app-shell) {
+    scroll-behavior: auto;
+  }
+}
+
+html[data-flowos-reduced-motion='on'] body.app-shell .flowos-inertia-shell > .admin-main > main.admin-page.flowos-page {
+  scroll-behavior: auto;
+}
+
+html[data-flowos-reduced-motion='on']:has(body.app-shell) {
+  scroll-behavior: auto;
 }

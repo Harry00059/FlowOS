@@ -12,6 +12,9 @@ export function shortcutHelpList() {
     return [
         { keys: '⌘/Ctrl + K', label: 'Command palette' },
         { keys: 'Shift + ?', label: 'Keyboard shortcuts' },
+        { keys: 'F5', label: 'Reload page (browser)' },
+        { keys: '⌘/Ctrl + P', label: 'Print (browser)' },
+        { keys: 'Esc', label: 'Close top bar popovers' },
     ];
 }
 

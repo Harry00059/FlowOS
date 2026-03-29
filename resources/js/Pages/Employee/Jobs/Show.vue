@@ -1,8 +1,10 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import JobShowSectionNav from '../../../Components/jobs/JobShowSectionNav.vue';
 import { statusBadgeClasses } from '../../../lib/employeeJobBadges';
 import AppShell from '../../../Layouts/AppShell.vue';
+import EmployeeJobShowWorkspaceLayout from './EmployeeJobShowWorkspaceLayout.vue';
 import JobShowLeft from './Partials/JobShowLeft.vue';
 import JobShowRight from './Partials/JobShowRight.vue';
 
@@ -69,8 +71,6 @@ const props = defineProps({
     flowchatEmbedApiUrl: { type: String, default: '' },
     flowchatSseUrl: { type: String, default: '' },
     flowchatEmbedPlaceholder: { type: String, default: '' },
-    breadcrumbRootUrl: { type: String, default: '' },
-    breadcrumbRootLabel: { type: String, default: 'Home' },
     jobsIndexUrl: { type: String, required: true },
 });
 
@@ -87,12 +87,6 @@ watch(newStatus, (v) => {
 
 const shellTitle = computed(() => String(props.job?.job_number ?? 'Job'));
 const headTitle = computed(() => `${shellTitle.value} — SST Ventures OS`);
-
-const breadcrumbs = computed(() => [
-    { label: props.breadcrumbRootLabel || 'Home', href: props.breadcrumbRootUrl || undefined },
-    { label: props.role === 'employee' ? 'My jobs' : 'Jobs', href: props.jobsIndexUrl },
-    { label: shellTitle.value },
-]);
 
 const csrfToken = computed(() => String(page.props.csrf_token || ''));
 
@@ -140,10 +134,12 @@ function customerProfileLink() {
 
 <template>
     <Head :title="headTitle" />
-    <AppShell :title="shellTitle" :breadcrumbs="breadcrumbs">
-        <div class="mx-auto max-w-6xl space-y-6 pb-32 lg:pb-28">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div class="flex flex-wrap items-center gap-3">
+    <AppShell :title="shellTitle">
+        <div class="flex min-h-0 flex-1 flex-col">
+            <EmployeeJobShowWorkspaceLayout>
+                <template #header>
+                    <div class="flex flex-wrap items-start justify-between gap-4">
+                        <div class="flex flex-wrap items-center gap-3">
                     <Link
                         :href="jobsIndexUrl"
                         class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--muted)] hover:border-amber-500/40 hover:text-amber-200"
@@ -153,7 +149,7 @@ function customerProfileLink() {
                             <polyline points="15 18 9 12 15 6" />
                         </svg>
                     </Link>
-                    <div>
+                        <div>
                         <h1 class="text-lg font-bold text-[var(--text)]">{{ job.job_number }}</h1>
                         <p class="mt-0.5 text-[13px] text-[var(--muted)]">
                             {{ job.service_type || '—' }}
@@ -167,9 +163,9 @@ function customerProfileLink() {
                                 <template v-else>{{ job.customer_name }}</template>
                             </template>
                         </p>
-                    </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
+                        </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
                     <Link
                         v-if="role === 'employee' && canEdit"
                         :href="employeeEditUrl"
@@ -202,34 +198,44 @@ function customerProfileLink() {
                         class="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200"
                         >{{ phaseTags[job.phase_tag] }}</span
                     >
-                </div>
-            </div>
+                        </div>
+                    </div>
 
-            <div v-if="sessionSuccess" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100" role="status">{{ sessionSuccess }}</div>
-            <div v-if="sessionError" class="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-100" role="alert">{{ sessionError }}</div>
+                    <div v-if="sessionSuccess" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100" role="status">{{ sessionSuccess }}</div>
+                    <div v-if="sessionError" class="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-100" role="alert">{{ sessionError }}</div>
 
-            <div v-if="isApproved" class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100">
-                Approved by admin
-                <template v-if="features?.has_approved_at && approvedAtDisplay"> on {{ approvedAtDisplay }}</template>
-            </div>
-            <div v-else-if="!inEodScope" class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100">
-                Admin permission granted (before EOD cutoff).
-            </div>
-            <div v-else class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-100">Pending admin end-of-day review</div>
+                    <div v-if="isApproved" class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100">
+                        Approved by admin
+                        <template v-if="features?.has_approved_at && approvedAtDisplay"> on {{ approvedAtDisplay }}</template>
+                    </div>
+                    <div v-else-if="!inEodScope" class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100">
+                        Admin permission granted (before EOD cutoff).
+                    </div>
+                    <div v-else class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-100">Pending admin end-of-day review</div>
 
-            <Link
-                v-if="unresolvedNotes > 0 && role !== 'admin'"
-                :href="`${employeeEditUrl}#notes`"
-                class="sticky top-0 z-[5] block rounded-xl border border-amber-500/35 bg-amber-500/15 px-4 py-3 text-[13px] font-semibold text-amber-100 no-underline hover:bg-amber-500/25"
-            >
-                {{ unresolvedNotes }} active note(s) — open edit to resolve
-            </Link>
+                    <Link
+                        v-if="unresolvedNotes > 0 && role !== 'admin'"
+                        :href="`${employeeEditUrl}#notes`"
+                        class="sticky top-0 z-[5] block rounded-xl border border-amber-500/35 bg-amber-500/15 px-4 py-3 text-[13px] font-semibold text-amber-100 no-underline hover:bg-amber-500/25"
+                    >
+                        {{ unresolvedNotes }} active note(s) — open edit to resolve
+                    </Link>
 
-            <div v-if="isNew" class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100">
-                Job <strong>{{ job.job_number }}</strong> created. Add your first update below.
-            </div>
+                    <div v-if="isNew" class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-100">
+                        Job <strong>{{ job.job_number }}</strong> created. Add your first update below.
+                    </div>
 
-            <div class="grid gap-6 lg:grid-cols-[1fr_340px]">
+                    <nav class="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--muted)]" aria-label="Breadcrumb">
+                        <Link :href="jobsIndexUrl" class="font-medium text-[var(--muted)] transition hover:text-[var(--accent)]">My jobs</Link>
+                        <span class="opacity-40" aria-hidden="true">/</span>
+                        <span class="font-mono font-semibold text-[var(--text)]">{{ job.job_number }}</span>
+                    </nav>
+
+                    <JobShowSectionNav :show-money="Number(totalAmount) > 0" :show-qc="Number(qcTotal) > 0" />
+                </template>
+
+                <template #default>
+                    <div class="grid gap-6 lg:grid-cols-[1fr_340px]">
                 <JobShowLeft
                     :job="job"
                     :view-store-url="viewStoreUrl"
@@ -300,7 +306,9 @@ function customerProfileLink() {
                     :ai-final-summary-url="aiFinalSummaryUrl"
                     @scroll-chat="scrollToChat"
                 />
-            </div>
+                    </div>
+                </template>
+            </EmployeeJobShowWorkspaceLayout>
 
             <div
                 class="fixed bottom-0 left-0 right-0 z-[199] flex flex-wrap items-stretch justify-center gap-1 border-t border-[var(--border)] bg-[var(--surface2)] px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:hidden"

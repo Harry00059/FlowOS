@@ -12,7 +12,6 @@ const props = defineProps({
     companyNameForWa: { type: String, default: '' },
     invoiceCreateUrl: { type: String, default: '' },
     isNew: { type: Boolean, default: false },
-    breadcrumbRoot: { type: String, default: '/' },
     routes: { type: Object, default: () => ({}) },
 });
 
@@ -41,12 +40,6 @@ const waHref = computed(() => {
     return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
 });
 
-const breadcrumbs = computed(() => [
-    { label: 'Home', href: props.breadcrumbRoot },
-    { label: 'CCTV quotations', href: props.routes.index },
-    { label: props.q.estimate_no || 'Quotation' },
-]);
-
 const flashStatus = computed(() => page.props.flash?.status || '');
 
 function printDoc() {
@@ -64,7 +57,7 @@ function copyShare() {
     <div>
         <Head :title="`${q.estimate_no || 'Quotation'} — SST Ventures OS`" />
 
-        <AppShell :title="q.estimate_no || 'Quotation'" :breadcrumbs="breadcrumbs">
+        <AppShell :title="q.estimate_no || 'Quotation'">
             <div class="space-y-6 print:space-y-4">
                 <div class="flex flex-wrap items-center gap-2 print:hidden">
                     <Link
