@@ -10,6 +10,7 @@ use App\Support\AdminSidebarNav;
 use App\Support\EmployeeSidebarNav;
 use App\Support\InvoiceListFilters;
 use App\Support\InvoicePdfToken;
+use App\Support\PaginationPayload;
 use App\Support\WhatsAppNumber;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Query\Builder;
@@ -128,7 +129,7 @@ class InvoiceListService
 
         return array_merge($this->shellForRole($role), [
             'hasTable' => true,
-            'invoices' => $invoices,
+            'invoices' => PaginationPayload::fromLengthAwarePaginator($invoices),
             'stats' => (array) json_decode(json_encode($stats), true),
             'summaryMoney' => $summaryMoney,
             'trendMetaClass' => $trendMetaClass,

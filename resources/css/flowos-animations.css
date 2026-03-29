@@ -4,16 +4,6 @@
  * Modal rules narrowed — does not target fc-modal-* (FlowChat).
  */
 
-:root {
-  --anim-micro: 200ms;
-  --anim-fast: 350ms;
-  --anim-medium: 600ms;
-  --anim-slow: 900ms;
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-out: cubic-bezier(0, 0, 0.2, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sst-reveal,
   .sst-stagger > *,

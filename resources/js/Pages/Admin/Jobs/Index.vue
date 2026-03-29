@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import DataTable from '../../../Components/DataTable.vue';
 import StatusBadge from '../../../Components/StatusBadge.vue';
 import AppShell from '../../../Layouts/AppShell.vue';
+import { paginationLabel } from '../../../lib/paginationLabel';
 
 const page = usePage();
 const p = computed(() => page.props);
@@ -287,8 +288,9 @@ function divChipClass(code) {
                 class="rounded-lg border border-[var(--border)] px-2 py-1"
                 :class="{ 'bg-[var(--accent-bg)]': l.active }"
                 preserve-scroll
-                v-html="l.label"
-            />
+            >
+                {{ paginationLabel(l.label) }}
+            </Link>
         </div>
     </AppShell>
 </template>

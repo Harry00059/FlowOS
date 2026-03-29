@@ -2,6 +2,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppShell from '../../Layouts/AppShell.vue';
+import { paginationLabel } from '../../lib/paginationLabel';
 
 const page = usePage();
 
@@ -186,7 +187,7 @@ const breadcrumbs = computed(() => [
                             :disabled="!lnk.url"
                             @click="goPage(lnk.url)"
                         >
-                            <span v-html="lnk.label" />
+                            <span>{{ paginationLabel(lnk.label) }}</span>
                         </button>
                     </div>
                 </template>
