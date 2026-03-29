@@ -1,6 +1,7 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed } from 'vue';
+import { useFlowchatEmbed } from '../../../../composables/useFlowchatEmbed';
 
 const page = usePage();
 
@@ -14,208 +15,26 @@ const props = defineProps({
 });
 
 const empId = computed(() => Number(page.props.auth?.user?.id) || 0);
-
 const csrf = () => String(page.props.csrf_token || '');
 
-const messages = ref([]);
-const lastId = ref(0);
-const loading = ref(true);
-const error = ref('');
-const input = ref('');
-const sending = ref(false);
-const msgBox = ref(null);
-let sse = null;
-
-async function postJson(body) {
-    const r = await fetch(props.flowchatEmbedApiUrl, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-CSRF-TOKEN': csrf(),
-            'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: JSON.stringify(body),
-    });
-    return r.json().catch(() => ({}));
-}
-
-function bubbleDir(m) {
-    const r = String(m.sender_role || '');
-    const mt = String(m.message_type || '');
-    if (r === 'bot' || mt === 'system') {
-        return 'sys';
-    }
-    if (Number(m.sender_id) === empId.value) {
-        return 'out';
-    }
-    return 'in';
-}
-
-function formatTime(m) {
-    try {
-        return new Date(m.created_at).toLocaleTimeString('en-IN', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: true,
-        });
-    } catch {
-        return '';
-    }
-}
-
-function scrollBottom() {
-    const el = msgBox.value;
-    if (el) {
-        el.scrollTop = el.scrollHeight;
-    }
-}
-
-async function markRead(mid) {
-    if (!mid || !props.flowchatEmbedApiUrl) {
-        return;
-    }
-    try {
-        await postJson({
-            action: 'mark_read',
-            thread_id: props.fcThreadId,
-            message_id: mid,
-        });
-    } catch {
-        //
-    }
-}
-
-function startSse() {
-    if (!props.flowchatSseUrl || props.fcThreadId <= 0) {
-        return;
-    }
-    if (sse) {
-        try {
-            sse.close();
-        } catch {
-            //
-        }
-    }
-    const url = `${props.flowchatSseUrl}?mode=thread&thread_id=${props.fcThreadId}&last_id=${lastId.value}`;
-    sse = new EventSource(url, { withCredentials: true });
-    sse.addEventListener('message', (e) => {
-        if (!e.data) {
-            return;
-        }
-        let msg;
-        try {
-            msg = JSON.parse(e.data);
-        } catch {
-            return;
-        }
-        if (!msg || !msg.id) {
-            return;
-        }
-        if (messages.value.some((x) => Number(x.id) === Number(msg.id))) {
-            return;
-        }
-        messages.value.push(msg);
-        lastId.value = Number(msg.id);
-        nextTick(() => {
-            scrollBottom();
-            markRead(lastId.value);
-        });
-    });
-}
-
-async function load() {
-    loading.value = true;
-    error.value = '';
-    try {
-        const d = await postJson({
-            action: 'get_messages',
-            thread_id: props.fcThreadId,
-            limit: 30,
-        });
-        if (d.success === false) {
-            error.value = d.message || 'Error';
-            loading.value = false;
-            return;
-        }
-        const payload = d.success ? d.data || {} : d;
-        messages.value = Array.isArray(payload.messages) ? payload.messages : [];
-        if (messages.value.length) {
-            lastId.value = Number(messages.value[messages.value.length - 1].id) || 0;
-        }
-        nextTick(() => {
-            scrollBottom();
-            markRead(lastId.value);
-        });
-        startSse();
-    } catch {
-        error.value = 'Could not load chat.';
-    } finally {
-        loading.value = false;
-    }
-}
-
-async function send() {
-    const txt = String(input.value || '').trim();
-    if (!txt || sending.value || !props.flowchatEmbedApiUrl) {
-        return;
-    }
-    sending.value = true;
-    input.value = '';
-    try {
-        const d = await postJson({
-            action: 'send_message',
-            thread_id: props.fcThreadId,
-            message: txt,
-        });
-        if (d.success === false) {
-            error.value = d.message || 'Send failed.';
-            input.value = txt;
-        }
-    } catch {
-        error.value = 'Send failed.';
-        input.value = txt;
-    } finally {
-        sending.value = false;
-    }
-}
-
-function onVisibility() {
-    if (!document.hidden) {
-        startSse();
-    } else if (sse) {
-        try {
-            sse.close();
-        } catch {
-            //
-        }
-        sse = null;
-    }
-}
-
-onMounted(() => {
-    if (props.fcThreadId <= 0 || !props.flowchatEmbedApiUrl) {
-        loading.value = false;
-        error.value = 'Chat unavailable.';
-        return;
-    }
-    load();
-    document.addEventListener('visibilitychange', onVisibility);
+const {
+    messages,
+    loading,
+    error,
+    input,
+    sending,
+    msgBox,
+    bubbleDir,
+    formatTime,
+    send,
+} = useFlowchatEmbed({
+    threadId: props.fcThreadId,
+    apiUrl: props.flowchatEmbedApiUrl,
+    sseUrl: props.flowchatSseUrl,
+    placeholder: props.flowchatEmbedPlaceholder,
+    getCsrf: csrf,
+    getEmpId: () => empId.value,
 });
-
-onBeforeUnmount(() => {
-    document.removeEventListener('visibilitychange', onVisibility);
-    if (sse) {
-        try {
-            sse.close();
-        } catch {
-            //
-        }
-        sse = null;
-    }
-});
-
 </script>
 
 <template>
