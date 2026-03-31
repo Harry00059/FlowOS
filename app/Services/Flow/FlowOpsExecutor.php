@@ -2,18 +2,21 @@
 
 declare(strict_types=1);
 
-namespace App\Services\FlowLogos;
+namespace App\Services\Flow;
 
 use App\Models\Employee;
 use App\Services\EmployeeJobEditService;
-use App\Services\JobService;
+use App\Services\Kairon\KaironExecutionSeal;
 use Illuminate\Http\Request;
 
-final class IntentExecutor
+/**
+ * Job lifecycle mutations from FlowChat (status, etc.).
+ */
+final class FlowOpsExecutor
 {
     public function __construct(
-        private readonly JobService $jobs,
         private readonly EmployeeJobEditService $jobEditor,
+        private readonly KaironExecutionSeal $kaironSeal,
     ) {}
 
     /**
@@ -23,8 +26,6 @@ final class IntentExecutor
     public function execute(Employee $user, array $intent, Request $request): array
     {
         return match ($intent['intent']) {
-            'GET_ORDERS' => $this->getOrders($request),
-            'GET_PENDING' => $this->getPending($request),
             'UPDATE_STATUS' => $this->updateStatus($user, $intent),
             default => [
                 'type' => 'error',
@@ -35,55 +36,7 @@ final class IntentExecutor
         };
     }
 
-    /** @return array{type:string,text:string,data:array<string,mixed>,actions:array<int,array<string,mixed>>} */
-    private function getOrders(Request $request): array
-    {
-        $payload = $this->jobs->employeeIndexPayload($request);
-        $rows = collect($payload['jobs'] ?? [])->take(5)->values()->all();
-
-        return [
-            'type' => 'message',
-            'text' => 'Here are your latest orders.',
-            'data' => [
-                'jobs' => $rows,
-                'count' => (int) ($payload['total'] ?? count($rows)),
-            ],
-            'actions' => [
-                [
-                    'label' => 'Open jobs',
-                    'href' => route('employee.jobs.index'),
-                ],
-            ],
-        ];
-    }
-
-    /** @return array{type:string,text:string,data:array<string,mixed>,actions:array<int,array<string,mixed>>} */
-    private function getPending(Request $request): array
-    {
-        $clone = Request::create($request->path(), 'GET', array_merge($request->query(), ['status' => 'Pending']));
-        $clone->setUserResolver(fn () => $request->user());
-        $payload = $this->jobs->employeeIndexPayload($clone);
-        $rows = collect($payload['jobs'] ?? [])->take(5)->values()->all();
-
-        return [
-            'type' => 'message',
-            'text' => 'Here are your pending orders.',
-            'data' => [
-                'jobs' => $rows,
-                'count' => (int) ($payload['total'] ?? count($rows)),
-            ],
-            'actions' => [
-                [
-                    'label' => 'View pending',
-                    'href' => route('employee.jobs.index', ['status' => 'Pending']),
-                ],
-            ],
-        ];
-    }
-
-    /** @param array{intent:string,entity:string,entity_id:int|null,payload:array<string,mixed>,confidence:float} $intent
-     *  @return array{type:string,text:string,data:array<string,mixed>,actions:array<int,array<string,mixed>>}
-     */
+    /** @param array{intent:string,entity:string,entity_id:int|null,payload:array<string,mixed>,confidence:float} $intent */
     private function updateStatus(Employee $user, array $intent): array
     {
         $jobId = (int) ($intent['entity_id'] ?? 0);
@@ -103,6 +56,8 @@ final class IntentExecutor
             'checkout_confirmed' => $status === 'Completed',
         ]);
         $statusReq->setUserResolver(fn () => $user);
+
+        $this->kaironSeal->assertAuthorizedExecution();
 
         $result = $this->jobEditor->updateStatus($statusReq, $job, $jobId, (int) $user->id);
 

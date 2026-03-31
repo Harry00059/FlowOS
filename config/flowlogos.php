@@ -52,5 +52,65 @@ return [
         'mark_paid' => ['mark paid', 'payment received', 'invoice paid'],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | FlowChat command phrases (sync path)
+    |--------------------------------------------------------------------------
+    |
+    | Maps casual text to GET_ORDERS, GET_PENDING, or UPDATE_STATUS. Intent
+    | names must stay aligned with IntentValidator / AeronService executors.
+    |
+    */
+    'flowchat_list_orders' => [
+        'show orders',
+        'list orders',
+        'my orders',
+        'open orders',
+        'recent orders',
+        'view orders',
+        'what orders',
+    ],
+
+    'flowchat_pending_orders' => [
+        'pending orders',
+        'show pending',
+        'list pending',
+        'my pending',
+        'pending jobs',
+        'open pending',
+    ],
+
+    'flowchat_update_verbs' => [
+        'mark',
+        'set',
+        'update',
+        'change',
+        'move',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Status synonyms → canonical job status (see sst_job_allowed_statuses)
+    |--------------------------------------------------------------------------
+    */
+    'flowchat_status_synonyms' => [
+        'pending' => 'Pending',
+        'diagnosing' => 'Diagnosing',
+        'in progress' => 'In Progress',
+        'in-progress' => 'In Progress',
+        'progress' => 'In Progress',
+        'working' => 'In Progress',
+        'ready' => 'Ready',
+        'on hold' => 'On Hold',
+        'on-hold' => 'On Hold',
+        'hold' => 'On Hold',
+        'completed' => 'Completed',
+        'complete' => 'Completed',
+        'done' => 'Completed',
+        'delivered' => 'Delivered',
+        'cancelled' => 'Cancelled',
+        'canceled' => 'Cancelled',
+    ],
+
     'noise_keywords' => ['ok', 'okay', 'thanks', 'thank you', 'noted', '👍', '👌'],
 ];

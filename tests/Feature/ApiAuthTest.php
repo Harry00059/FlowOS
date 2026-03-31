@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ApiAuthTest extends TestCase
@@ -29,6 +30,12 @@ class ApiAuthTest extends TestCase
 
     public function test_api_health_returns_ok_when_database_reachable(): void
     {
+        try {
+            DB::connection()->getPdo();
+        } catch (\Throwable) {
+            $this->markTestSkipped('Database is not reachable from this PHP environment (configure PDO or MySQL for this test).');
+        }
+
         $response = $this->getJson('/api/health');
 
         $response->assertOk();

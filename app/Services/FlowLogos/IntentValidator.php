@@ -23,7 +23,7 @@ final class IntentValidator
             return ['ok' => false, 'error' => 'Could not understand command.'];
         }
 
-        if (! in_array($intent['intent'], ['GET_ORDERS', 'GET_PENDING', 'UPDATE_STATUS'], true)) {
+        if (! in_array($intent['intent'], ['GET_ORDERS', 'GET_PENDING', 'UPDATE_STATUS', 'PAYMENT_UPDATE', 'FLOW_DOMAIN_ACTION'], true)) {
             return ['ok' => false, 'error' => 'Unsupported command.'];
         }
 
@@ -45,6 +45,28 @@ final class IntentValidator
             $status = (string) ($intent['payload']['status'] ?? '');
             if (! in_array($status, sst_job_allowed_statuses(), true)) {
                 return ['ok' => false, 'error' => 'Status is not allowed.'];
+            }
+        }
+
+        if ($intent['intent'] === 'PAYMENT_UPDATE') {
+            $jobId = (int) ($intent['entity_id'] ?? 0);
+            if ($jobId <= 0) {
+                return ['ok' => false, 'error' => 'Job context is required for payment notes.'];
+            }
+
+            $job = $this->jobEditor->loadEditableJob($jobId, (int) $user->id);
+            if ($job === null) {
+                return ['ok' => false, 'error' => 'Job not found or access denied.'];
+            }
+        }
+
+        if ($intent['intent'] === 'FLOW_DOMAIN_ACTION') {
+            $jobId = (int) ($intent['entity_id'] ?? 0);
+            if ($jobId > 0) {
+                $job = $this->jobEditor->loadEditableJob($jobId, (int) $user->id);
+                if ($job === null) {
+                    return ['ok' => false, 'error' => 'Job not found or access denied.'];
+                }
             }
         }
 

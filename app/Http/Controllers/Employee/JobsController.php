@@ -9,8 +9,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreEmployeeJobRequest;
 use App\Http\Requests\StoreEmployeeSmartNoteRequest;
 use App\Models\Employee;
-use App\Services\EmployeeJobEditService;
-use App\Services\JobCreationService;
+use App\Services\Kairon\Guards\KaironGuardedEmployeeJobEditService;
+use App\Services\Kairon\Guards\KaironGuardedJobCreationService;
 use App\Services\JobService;
 use App\Support\InertiaProps;
 use Illuminate\Http\JsonResponse;
@@ -46,7 +46,7 @@ class JobsController extends Controller
         return $this->jobService->employeeCreatePage($request);
     }
 
-    public function store(StoreEmployeeJobRequest $request, JobCreationService $jobs): RedirectResponse
+    public function store(StoreEmployeeJobRequest $request, KaironGuardedJobCreationService $jobs): RedirectResponse
     {
         return $this->jobService->employeeStore($request, $request->validated(), $jobs);
     }
@@ -56,7 +56,7 @@ class JobsController extends Controller
         return Inertia::render('Employee/Jobs/Index', $this->jobService->employeeIndexPayload($request));
     }
 
-    public function edit(int $job, EmployeeJobEditService $editor): InertiaResponse
+    public function edit(int $job, KaironGuardedEmployeeJobEditService $editor): InertiaResponse
     {
         $empId = (int) auth()->id();
 
@@ -89,7 +89,7 @@ class JobsController extends Controller
         ]));
     }
 
-    public function update(Request $request, int $job, EmployeeJobEditService $editor): RedirectResponse
+    public function update(Request $request, int $job, KaironGuardedEmployeeJobEditService $editor): RedirectResponse
     {
         $empId = (int) auth()->id();
         $jobRow = $editor->loadEditableJob($job, $empId);
@@ -115,7 +115,7 @@ class JobsController extends Controller
             ->with($flashKey, $result['message'] ?? 'Done.');
     }
 
-    public function storeSmartNote(StoreEmployeeSmartNoteRequest $request, int $job, EmployeeJobEditService $editor): JsonResponse
+    public function storeSmartNote(StoreEmployeeSmartNoteRequest $request, int $job, KaironGuardedEmployeeJobEditService $editor): JsonResponse
     {
         /** @var Employee|null $user */
         $user = $request->user();
@@ -150,7 +150,7 @@ class JobsController extends Controller
         ], 'Note saved.');
     }
 
-    public function resolveSmartNote(int $job, int $note, EmployeeJobEditService $editor): JsonResponse
+    public function resolveSmartNote(int $job, int $note, KaironGuardedEmployeeJobEditService $editor): JsonResponse
     {
         /** @var Employee|null $user */
         $user = request()->user();

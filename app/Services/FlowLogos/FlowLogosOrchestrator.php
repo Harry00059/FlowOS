@@ -6,6 +6,7 @@ namespace App\Services\FlowLogos;
 
 use App\DTOs\FlowLogos\FlowLogosMessageContext;
 use App\Models\FlowLogosLog;
+use App\Services\Flow\FlowIntentService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
@@ -13,15 +14,26 @@ final class FlowLogosOrchestrator
 {
     public function __construct(
         private readonly ActionabilityFilterService $actionabilityFilter,
-        private readonly FlowLogosService $flowLogos,
+        private readonly FlowIntentService $flowIntent,
         private readonly ConfidenceEngine $confidenceEngine,
         private readonly ActionSafetyGuard $safetyGuard,
     ) {}
 
     public function process(FlowLogosMessageContext $context): void
     {
+        // FlowLogos pipeline = analytics / audit only. Execution truth lives in FlowIntent + FlowMultiIntentExecutor.
+        // Single interpretation path (no duplicate keyword parsing here).
         $actionability = $this->actionabilityFilter->classify($context->text);
-        $parsed = $this->flowLogos->parse($context->text);
+        $flowResult = $this->flowIntent->processMessage($context->text, [
+            'thread_id' => $context->threadId,
+            'job_id' => null,
+            'user_id' => $context->senderId,
+        ]);
+        $parsed = [
+            'intent' => $flowResult->primaryIntentLabel(),
+            'score' => (int) round($flowResult->overallConfidence * 100),
+            'unknown_words' => $flowResult->unknownTokens(),
+        ];
 
         $mode = (string) config('flowlogos.mode', 'log_only');
         $confidence = $this->confidenceEngine->score($actionability, $parsed);
@@ -41,6 +53,8 @@ final class FlowLogosOrchestrator
             'decision' => $decision,
             'safety_allowed' => $safety['allowed'],
             'safety_reasons' => $safety['reasons'],
+            'flow_source' => $flowResult->source,
+            'flow_tier' => $flowResult->tier(),
         ];
 
         Log::channel(config('logging.default'))->info('flowlogos.pipeline.result', $payload);
@@ -75,6 +89,8 @@ final class FlowLogosOrchestrator
                 'meta' => [
                     'safety_allowed' => (bool) ($payload['safety_allowed'] ?? false),
                     'safety_reasons' => array_values((array) ($payload['safety_reasons'] ?? [])),
+                    'flow_source' => (string) ($payload['flow_source'] ?? ''),
+                    'flow_tier' => (string) ($payload['flow_tier'] ?? ''),
                 ],
             ]);
         } catch (\Throwable $e) {

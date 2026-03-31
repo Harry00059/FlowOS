@@ -7,7 +7,7 @@ namespace App\Http\Controllers;
 use App\Helpers\ApiResponse;
 use App\Http\Requests\InvoicesTodayForCustomerRequest;
 use App\Http\Requests\StoreNormalInvoiceRequest;
-use App\Services\InvoiceService;
+use App\Services\Kairon\Guards\KaironGuardedInvoiceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +17,7 @@ use Inertia\Response;
 class NormalInvoiceController extends Controller
 {
     public function __construct(
-        private readonly InvoiceService $invoiceService,
+        private readonly KaironGuardedInvoiceService $invoiceService,
     ) {}
 
     public function create(Request $request): Response|RedirectResponse

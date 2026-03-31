@@ -13,7 +13,7 @@ if (! function_exists('sst_job_allowed_statuses')) {
      */
     function sst_job_allowed_statuses(): array
     {
-        return ['Pending', 'Diagnosing', 'In Progress', 'Ready', 'On Hold', 'Completed', 'Delivered', 'Cancelled'];
+        return ['Pending', 'Diagnosing', 'In Progress', 'Printing', 'Designing', 'Ready', 'On Hold', 'Completed', 'Delivered', 'Cancelled'];
     }
 }
 

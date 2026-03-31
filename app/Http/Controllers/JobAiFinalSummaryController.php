@@ -7,6 +7,9 @@ namespace App\Http\Controllers;
 use App\Helpers\ApiResponse;
 use App\Models\Employee;
 use App\Services\GeneralJobViewService;
+use App\Services\Kairon\Commands\PersistJobAiSummaryCommand;
+use App\Services\Kairon\KaironExecutionSeal;
+use App\Services\Kairon\KaironGate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +21,7 @@ use Illuminate\Support\Facades\Schema;
  */
 final class JobAiFinalSummaryController extends Controller
 {
-    public function __invoke(Request $request, int $job, GeneralJobViewService $svc): JsonResponse
+    public function __invoke(Request $request, int $job, GeneralJobViewService $svc, KaironGate $kaironGate, KaironExecutionSeal $kaironSeal): JsonResponse
     {
         $user = $request->user();
         if (! $user instanceof Employee) {
@@ -124,7 +127,18 @@ final class JobAiFinalSummaryController extends Controller
             $upd['ai_final_regen_used'] = 1;
         }
 
-        DB::table('jobs')->where('id', $job)->update($upd);
+        $persist = new PersistJobAiSummaryCommand((int) $user->id, $job, $regenerate);
+        $kDecision = $kaironGate->approve($persist);
+        if (! $kDecision->isApproved()) {
+            return ApiResponse::error(
+                $kDecision->reason !== '' ? $kDecision->reason : 'Blocked by Kairon.',
+                403
+            );
+        }
+
+        $kaironSeal->runAuthorized(static function () use ($job, $upd): void {
+            DB::table('jobs')->where('id', $job)->update($upd);
+        });
 
         return ApiResponse::success([
             'description' => $description,

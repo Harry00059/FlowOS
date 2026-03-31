@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Contracts\CreatesJobs;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -9,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Creates jobs with legacy-compatible job numbers and side effects (timeline, activity, FlowChat).
  */
-final class JobCreationService
+final class JobCreationService implements CreatesJobs
 {
     /**
      * @return array{id: int, short_code: string, service_type: string, show_post_create_modal: bool}

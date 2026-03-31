@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Helpers\ApiResponse;
 use App\Models\Employee;
+use App\Services\Flow\FlowMultiIntentExecutor;
 use App\Services\FlowchatEmbedService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 final class FlowchatEmbedApiController extends Controller
 {
-    public function __invoke(Request $request, FlowchatEmbedService $svc): JsonResponse
+    public function __invoke(Request $request, FlowchatEmbedService $svc, FlowMultiIntentExecutor $multiIntentExecutor): JsonResponse
     {
         /** @var Employee|null $user */
         $user = $request->user();
@@ -63,11 +64,90 @@ final class FlowchatEmbedApiController extends Controller
             }
             Cache::put($dedupeKey, true, now()->addSeconds(8));
 
-            $err = $svc->sendMessage($threadId, $user, $msg);
+            $send = $svc->sendMessageWithFlowAnalysis($threadId, $user, $msg);
 
-            return $err !== null
-                ? ApiResponse::error($err, 422)
-                : ApiResponse::success([], 'Message sent.');
+            if ($send['error'] !== null) {
+                return ApiResponse::error($send['error'], 422);
+            }
+
+            $data = [];
+            if (is_array($send['flow'])) {
+                $data['flow_intent'] = $send['flow'];
+            }
+
+            return ApiResponse::success($data, 'Message sent.');
+        }
+
+        if ($action === 'confirm_flow_intents') {
+            $token = trim((string) ($payload['confirm_token'] ?? ''));
+            $messageId = (int) ($payload['message_id'] ?? 0);
+            if ($token === '' || $messageId <= 0) {
+                return ApiResponse::error('Invalid confirmation.', 422);
+            }
+
+            $rateKey = sprintf('flowchat:confirm_intents:%d', (int) $user->id);
+            if (RateLimiter::tooManyAttempts($rateKey, 30)) {
+                return ApiResponse::error('Too many requests.', 429);
+            }
+            RateLimiter::hit($rateKey, 60);
+
+            $cached = Cache::pull(sprintf('flowchat:intent_bundle:%d:%s', (int) $user->id, $token));
+            if (! is_array($cached) || (int) ($cached['user_id'] ?? 0) !== (int) $user->id) {
+                return ApiResponse::error('Confirmation expired.', 422);
+            }
+
+            if ((int) ($cached['message_id'] ?? 0) !== $messageId) {
+                return ApiResponse::error('Confirmation mismatch.', 422);
+            }
+
+            $bundle = $cached['bundle'] ?? null;
+            $expectedHash = (string) ($cached['payload_hash'] ?? '');
+            if (! is_array($bundle) || $expectedHash === '') {
+                return ApiResponse::error('Invalid confirmation payload.', 422);
+            }
+
+            try {
+                $encoded = json_encode($bundle, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                return ApiResponse::error('Invalid confirmation payload.', 422);
+            }
+
+            if (! hash_equals($expectedHash, hash('sha256', $encoded))) {
+                return ApiResponse::error('Confirmation token is invalid.', 422);
+            }
+
+            $intents = $bundle['intents'] ?? [];
+            if (! is_array($intents) || $intents === []) {
+                return ApiResponse::error('Nothing to confirm.', 422);
+            }
+
+            $ctx = $cached['context'] ?? [];
+            $ctx = is_array($ctx) ? $ctx : [];
+            $ctx['user_id'] = (int) $user->id;
+            $ctx['message_id'] = $messageId;
+
+            $flowPack = [
+                'parser_raw' => isset($cached['parser_raw']) && is_array($cached['parser_raw']) ? $cached['parser_raw'] : [],
+                'normalized' => isset($cached['normalized']) && is_array($cached['normalized']) ? $cached['normalized'] : [],
+            ];
+            $result = $multiIntentExecutor->executeIntents(
+                $user,
+                $intents,
+                $ctx,
+                $request,
+                (string) ($cached['user_message'] ?? ''),
+                $flowPack
+            );
+
+            $out = ['flow_confirm_result' => $result];
+            $pr = $cached['parser_raw'] ?? null;
+            $norm = $cached['normalized'] ?? null;
+            if (is_array($pr) && is_array($norm)) {
+                $out['parser_raw'] = $pr;
+                $out['normalized'] = $norm;
+            }
+
+            return ApiResponse::success($out, 'Confirmed.');
         }
 
         if ($action === 'mark_read') {

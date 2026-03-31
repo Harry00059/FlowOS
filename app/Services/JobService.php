@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Contracts\CreatesJobs;
 use App\Models\Employee;
 use App\Support\AdminSidebarNav;
 use App\Support\EmployeeDashboard;
@@ -268,7 +269,7 @@ class JobService
     /**
      * @param  array<string, mixed>  $validated
      */
-    public function employeeStore(Request $request, array $validated, JobCreationService $jobs): RedirectResponse
+    public function employeeStore(Request $request, array $validated, CreatesJobs $jobs): RedirectResponse
     {
         /** @var Employee|null $user */
         $user = $request->user();

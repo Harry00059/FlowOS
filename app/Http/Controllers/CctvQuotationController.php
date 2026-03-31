@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ApiResponse;
+use App\Services\Flow\FlowCalcService;
 use App\Services\MarginEngine;
 use App\Support\CctvQuotationPdfToken;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +18,8 @@ use Inertia\Response;
 class CctvQuotationController extends Controller
 {
     public function __construct(
-        private readonly MarginEngine $engine
+        private readonly MarginEngine $engine,
+        private readonly FlowCalcService $flowCalc,
     ) {}
 
     public function index(Request $request): Response
@@ -244,7 +246,7 @@ class CctvQuotationController extends Controller
             return redirect()->back()->withInput()->with('error', $e->getMessage());
         }
 
-        $packed = $this->applyCameraInstallAddons($result);
+        $packed = $this->flowCalc->mergeMarginEngineResultWithCctv($result);
         $result = $packed['result'];
 
         $totalCost = $result['vendor_total'];
@@ -400,7 +402,7 @@ class CctvQuotationController extends Controller
     }
 
     /**
-     * Live preview: same MarginEngine + camera add-ons as {@see store()}, JSON for the create form.
+     * Live preview: same MarginEngine + FlowCalc CCTV add-ons as {@see store()}, JSON for the create form.
      */
     public function preview(Request $request): JsonResponse
     {
@@ -429,7 +431,7 @@ class CctvQuotationController extends Controller
         }
 
         $equipmentLines = $engineResult['items'];
-        $packed = $this->applyCameraInstallAddons($engineResult);
+        $packed = $this->flowCalc->mergeMarginEngineResultWithCctv($engineResult);
         $result = $packed['result'];
 
         $totalCost = $result['vendor_total'];
@@ -463,61 +465,6 @@ class CctvQuotationController extends Controller
             'margin_pct' => $marginPct,
             'iterations' => (int) ($result['iterations'] ?? 0),
         ], 'Preview ready.');
-    }
-
-    /**
-     * @param  array<string, mixed>  $result  Output of {@see MarginEngine::distribute()}
-     * @return array{result: array<string, mixed>, addon: array{install: float, config: float, camera_count: float}|null}
-     */
-    private function applyCameraInstallAddons(array $result): array
-    {
-        $cameraCount = 0.0;
-        foreach ($result['items'] as $item) {
-            if (stripos((string) $item['name'], 'camera') !== false) {
-                $cameraCount += (float) $item['qty'];
-            }
-        }
-
-        if ($cameraCount <= 0) {
-            return ['result' => $result, 'addon' => null];
-        }
-
-        $installPrice = $cameraCount * 250;
-        $configPrice = 800 + ($cameraCount * 250);
-
-        $result['items'][] = [
-            'name' => 'Camera Installation',
-            'qty' => 1,
-            'vendor_price' => 0.0,
-            'selling_price' => $installPrice,
-            'line_total' => $installPrice,
-            'margin_pct' => 0.0,
-            'market_price' => null,
-            'hist_avg' => null,
-            'price_source' => 'fixed',
-        ];
-        $result['items'][] = [
-            'name' => 'Configuration, Orientation and Testing',
-            'qty' => 1,
-            'vendor_price' => 0.0,
-            'selling_price' => $configPrice,
-            'line_total' => $configPrice,
-            'margin_pct' => 0.0,
-            'market_price' => null,
-            'hist_avg' => null,
-            'price_source' => 'fixed',
-        ];
-        $result['final_total'] += ($installPrice + $configPrice);
-        $result['profit_amount'] += ($installPrice + $configPrice);
-
-        return [
-            'result' => $result,
-            'addon' => [
-                'install' => $installPrice,
-                'config' => $configPrice,
-                'camera_count' => $cameraCount,
-            ],
-        ];
     }
 
     private function resolveGcDivisionId(): int

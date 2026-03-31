@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Services\CpJobViewService;
 use App\Services\FlowchatEmbedService;
+use App\Services\Kairon\Guards\KaironGuardedCpJobViewService;
 use App\Support\EmployeeDashboard;
 use App\Support\FlowchatEmbedPresentation;
 use App\Support\InertiaProps;
@@ -21,7 +22,7 @@ use Inertia\Response as InertiaResponse;
  */
 class CpJobViewController extends Controller
 {
-    public function show(Request $request, int $job, CpJobViewService $cp): InertiaResponse|RedirectResponse
+    public function show(Request $request, int $job, KaironGuardedCpJobViewService $cp): InertiaResponse|RedirectResponse
     {
         /** @var Employee|null $user */
         $user = $request->user();
@@ -51,7 +52,7 @@ class CpJobViewController extends Controller
         return $this->renderCpView($request, $job, $jobRow, $cp);
     }
 
-    public function store(Request $request, int $job, CpJobViewService $cp): RedirectResponse
+    public function store(Request $request, int $job, KaironGuardedCpJobViewService $cp): RedirectResponse
     {
         /** @var Employee|null $user */
         $user = $request->user();
@@ -100,7 +101,7 @@ class CpJobViewController extends Controller
     /**
      * @param  object  $jobRow
      */
-    private function renderCpView(Request $request, int $jobId, $jobRow, CpJobViewService $cp): InertiaResponse
+    private function renderCpView(Request $request, int $jobId, $jobRow, KaironGuardedCpJobViewService $cp): InertiaResponse
     {
         /** @var Employee $user */
         $user = $request->user();

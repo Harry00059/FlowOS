@@ -6,7 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Services\InvoiceDocumentLoader;
 use App\Services\InvoiceListService;
-use App\Services\QuickBillService;
+use App\Services\Kairon\Guards\KaironGuardedQuickBillService;
 use App\Support\AccountantSidebarNav;
 use App\Support\AdminSidebarNav;
 use App\Support\BrandLogo;
@@ -22,7 +22,7 @@ use Inertia\Response;
 class QuickBillController extends Controller
 {
     public function __construct(
-        private readonly QuickBillService $quickBillService,
+        private readonly KaironGuardedQuickBillService $quickBillService,
     ) {}
 
     public function create(Request $request): Response|RedirectResponse

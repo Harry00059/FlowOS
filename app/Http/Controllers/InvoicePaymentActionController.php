@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Http\Requests\InvoicePaymentActionRequest;
-use App\Services\InvoicePaymentService;
+use App\Services\Kairon\Guards\KaironGuardedInvoicePaymentService;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -13,7 +13,7 @@ use Illuminate\Http\JsonResponse;
  */
 class InvoicePaymentActionController extends Controller
 {
-    public function __invoke(InvoicePaymentActionRequest $request, InvoicePaymentService $service): JsonResponse
+    public function __invoke(InvoicePaymentActionRequest $request, KaironGuardedInvoicePaymentService $service): JsonResponse
     {
         return $service($request, $request->validated());
     }
