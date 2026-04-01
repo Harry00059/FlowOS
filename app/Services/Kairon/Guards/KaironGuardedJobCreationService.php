@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Kairon\Guards;
 
 use App\Contracts\CreatesJobs;
+use App\Models\Employee;
+use App\Services\FlowCrew\FlowCrewUiMutationRecorder;
 use App\Services\JobCreationService;
 use App\Services\Kairon\Commands\CreateJobCommand;
 use App\Services\Kairon\KaironExecutionSeal;
@@ -17,6 +19,7 @@ final class KaironGuardedJobCreationService implements CreatesJobs
         private readonly JobCreationService $inner,
         private readonly KaironGate $gate,
         private readonly KaironExecutionSeal $seal,
+        private readonly FlowCrewUiMutationRecorder $uiMutationRecorder,
     ) {}
 
     /**
@@ -25,13 +28,28 @@ final class KaironGuardedJobCreationService implements CreatesJobs
      */
     public function create(Request $request, int $employeeId, array $validated): array
     {
-        $decision = $this->gate->approve(new CreateJobCommand($employeeId, $validated));
+        $cmd = new CreateJobCommand($employeeId, $validated);
+        $decision = $this->gate->approve($cmd);
         if (! $decision->isApproved()) {
             throw new \InvalidArgumentException(
                 $decision->reason !== '' ? $decision->reason : 'Job creation blocked by Kairon.'
             );
         }
 
-        return $this->seal->runAuthorized(fn (): array => $this->inner->create($request, $employeeId, $validated));
+        $result = $this->seal->runAuthorized(fn (): array => $this->inner->create($request, $employeeId, $validated));
+
+        $user = $request->user();
+        if ($user instanceof Employee) {
+            $jobId = (int) ($result['id'] ?? 0);
+            $this->uiMutationRecorder->recordSuccessfulUiMutation(
+                $user,
+                $request,
+                FlowCrewUiMutationRecorder::legacyIntentFromCreateJob($cmd, $jobId),
+                'Job created',
+                ['job_id' => $jobId],
+            );
+        }
+
+        return $result;
     }
 }

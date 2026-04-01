@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\JobChecklistTemplatesController;
 use App\Http\Controllers\Admin\JobsController;
 use App\Http\Controllers\Admin\PasswordResetRequestsController;
 use App\Http\Controllers\Admin\ReportsController;
+use App\Http\Controllers\Api\DashboardAiDigestController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginPageController;
 use App\Http\Controllers\Auth\LogoutController;
@@ -32,10 +33,11 @@ use App\Http\Controllers\Employee\DashboardController as EmployeeDashboardContro
 use App\Http\Controllers\Employee\ExpensesController as EmployeeMyExpensesController;
 use App\Http\Controllers\Employee\InvoiceSoftDeleteController;
 use App\Http\Controllers\Employee\JobsController as EmployeeJobsController;
-use App\Http\Controllers\Api\DashboardAiDigestController;
+use App\Http\Controllers\FlowChatController;
 use App\Http\Controllers\FlowchatEmbedApiController;
 use App\Http\Controllers\FlowchatEmbedSseController;
-use App\Http\Controllers\FlowChatController;
+use App\Http\Controllers\FlowCrewOverviewController;
+use App\Http\Controllers\FlowOracleController;
 use App\Http\Controllers\InvoiceAddAliasController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceExportController;
@@ -108,6 +110,14 @@ Route::post('/login', [AuthController::class, 'login'])
 Route::get('/dashboard', function () {
     return redirect(AuthController::dashboardPathForRole(auth()->user()->role));
 })->middleware('auth');
+
+Route::middleware(['auth', 'idle', 'approved.device', 'role:admin,employee,accountant'])
+    ->get('/flowcrew/overview', [FlowCrewOverviewController::class, 'index'])
+    ->name('flowcrew.overview');
+
+Route::middleware(['auth', 'idle', 'approved.device', 'role:admin,employee,accountant'])
+    ->get('/flowos/oracle', [FlowOracleController::class, 'show'])
+    ->name('flowos.oracle');
 
 Route::middleware(['auth', 'idle', 'approved.device'])->group(function () {
     Route::get('/account/change-password', [ChangePasswordController::class, 'edit'])->name('account.password.edit');

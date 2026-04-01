@@ -1,6 +1,7 @@
 <?php
 
 use App\Helpers\ApiResponse;
+use App\Helpers\FlowOsInternalApiResponse;
 use App\Http\Middleware\CheckIdleTimeout;
 use App\Http\Middleware\EnforceApprovedDevice;
 use App\Http\Middleware\EnsureCctvAccess;
@@ -9,6 +10,7 @@ use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogRequestTiming;
 use App\Http\Middleware\MergeLegacyCsrfField;
+use App\Http\Middleware\VerifyFlowOSInternalApi;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -41,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserHasRole::class,
             'cctv' => EnsureCctvAccess::class,
             'approved.device' => EnforceApprovedDevice::class,
+            'flowos.internal-api' => VerifyFlowOSInternalApi::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -53,6 +56,19 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (ValidationException $e, Request $request) {
+            if ($request->routeIs(
+                'api.flowos.v1.customers.store',
+                'api.flowos.v1.jobs.store',
+                'api.flowos.v1.jobs.status',
+            )) {
+                $msg = collect($e->errors())->flatten()->first();
+
+                return FlowOsInternalApiResponse::error(
+                    is_string($msg) && $msg !== '' ? $msg : 'Validation failed.',
+                    422,
+                );
+            }
+
             if ($request->is('api/*') || $request->expectsJson()) {
                 return ApiResponse::error('Validation failed', 422, ['errors' => $e->errors()]);
             }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Employee;
 use App\Http\Controllers\Controller;
 use App\Support\EmployeeDashboard;
 use App\Support\EmployeeSidebarNav;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -88,14 +89,7 @@ class DashboardController extends Controller
             })
             ->orderByDesc('j.created_at')
             ->limit(10)
-            ->select([
-                'j.*',
-                'c.name as customer_name',
-                'c.mobile',
-                'c.mobile2',
-                'c.area',
-                'd.short_code',
-            ])
+            ->select($this->jobListCustomerSelect())
             ->get();
 
         $todayJobsQuery = DB::table('jobs as j')
@@ -114,14 +108,7 @@ class DashboardController extends Controller
         $todayJobs = $todayJobsQuery
             ->orderByDesc('j.created_at')
             ->limit(10)
-            ->select([
-                'j.*',
-                'c.name as customer_name',
-                'c.mobile',
-                'c.mobile2',
-                'c.area',
-                'd.short_code',
-            ])
+            ->select($this->jobListCustomerSelect())
             ->get();
 
         $aggRow = DB::table('jobs')
@@ -184,14 +171,7 @@ class DashboardController extends Controller
             ->orderByRaw('j.status = ? DESC', [EmployeeDashboard::STATUS_IN_PROGRESS])
             ->orderBy('j.created_at')
             ->limit(1)
-            ->select([
-                'j.*',
-                'c.name as customer_name',
-                'c.mobile',
-                'c.mobile2',
-                'c.area',
-                'd.short_code',
-            ])
+            ->select($this->jobListCustomerSelect())
             ->first();
 
         $doneYesterday = (int) DB::table('jobs')
@@ -394,5 +374,30 @@ class DashboardController extends Controller
         } catch (\Throwable) {
             return collect();
         }
+    }
+
+    /**
+     * @return list<string|Expression>
+     */
+    private function jobListCustomerSelect(): array
+    {
+        $select = [
+            'j.*',
+            'c.name as customer_name',
+            'c.mobile',
+        ];
+        if (Schema::hasColumn('customers', 'mobile2')) {
+            $select[] = 'c.mobile2';
+        } else {
+            $select[] = DB::raw('NULL as mobile2');
+        }
+        if (Schema::hasColumn('customers', 'area')) {
+            $select[] = 'c.area';
+        } else {
+            $select[] = DB::raw('NULL as area');
+        }
+        $select[] = 'd.short_code';
+
+        return $select;
     }
 }

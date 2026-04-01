@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Support\Smoke;
 
+use App\Services\Kairon\KaironDecisionLogger;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 
 /**
- * Read-only tap on {@see \App\Services\Kairon\KaironDecisionLogger} without modifying Kairon code.
+ * Read-only tap on {@see KaironDecisionLogger} without modifying Kairon code.
  */
 final class KaironDecisionCapture
 {

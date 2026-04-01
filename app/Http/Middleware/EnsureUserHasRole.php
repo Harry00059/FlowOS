@@ -9,12 +9,15 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureUserHasRole
 {
     /**
-     * Restrict route to authenticated users whose role is in the comma-separated list.
-     * Usage: middleware('role:admin,employee')
+     * Restrict route to authenticated users whose role is in the list.
+     *
+     * Laravel splits comma-separated middleware arguments into separate parameters, so
+     * role:admin,employee invokes handle(..., 'admin', 'employee'), not a single string.
      *
      * @param  Closure(Request): (Response)  $next
+     * @param  string  ...$roles
      */
-    public function handle(Request $request, Closure $next, string $roles = ''): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user();
 
@@ -22,7 +25,7 @@ class EnsureUserHasRole
             return redirect()->route('login');
         }
 
-        $allowed = array_values(array_filter(array_map('trim', explode(',', $roles))));
+        $allowed = array_values(array_filter(array_map('trim', $roles)));
 
         if ($allowed === []) {
             return $next($request);

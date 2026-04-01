@@ -184,4 +184,3 @@ final class FlowConductorTest extends TestCase
         $this->assertSame('Missing payment amount', $r['data']['reason'] ?? null);
     }
 }
-

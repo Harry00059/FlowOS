@@ -22,7 +22,7 @@ final class FlowLogosParserTest extends TestCase
 
     private function parser(): FlowLogosParser
     {
-        return new FlowLogosParser();
+        return new FlowLogosParser;
     }
 
     public function test_requires_session_and_sender_meta(): void
@@ -116,7 +116,8 @@ final class FlowLogosParserTest extends TestCase
 
     public function test_normalize_tokens_uses_ai_candidate_after_dictionary(): void
     {
-        $repo = new class implements FlowLogosCandidateRepository {
+        $repo = new class implements FlowLogosCandidateRepository
+        {
             public function getCanonicalCandidate(string $token): ?string
             {
                 return match ($token) {

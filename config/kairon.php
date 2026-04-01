@@ -32,7 +32,7 @@ return [
     'log_channel' => env('KAIRON_LOG_CHANNEL', 'stack'),
 
     /** Max attempts per window for rate limiting (per user + command class). */
-    'rate_limit_max_attempts' => (int) env('KAIRON_RATE_LIMIT_MAX', 60),
+    'rate_limit_max_attempts' => (int) env('KAIRON_RATE_LIMIT_MAX', 600),
 
     /** Rate limit decay minutes. */
     'rate_limit_decay_minutes' => (int) env('KAIRON_RATE_LIMIT_DECAY', 1),

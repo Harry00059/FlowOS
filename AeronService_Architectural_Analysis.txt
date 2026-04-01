@@ -1,0 +1,234 @@
+================================================================================
+AeronService — Architectural Analysis (FlowOS / Laravel)
+================================================================================
+Generated for safe redesign. Code-verified; no code was modified for this audit.
+
+================================================================================
+1. CURRENT ROLE OF AERON
+================================================================================
+
+AeronService is a thin intent-name-to-executor router after policy gates (Kairon
++ seal) for mutating FlowChat paths, and after read pre-guard + seal for
+GET_ORDERS / GET_PENDING. It does NOT enforce Kairon, validate domain rules, or
+stamp seals; it only dispatches to one of three executors and returns a
+FlowChat-shaped response: type, text, data, actions.
+
+Source: app/Services/Flow/AeronService.php — method route()
+
+================================================================================
+2. DATA CONTRACT
+================================================================================
+
+2.1 $intent (first argument)
+   Documented expectation:
+   - intent (string) — dispatch key
+   - entity (string)
+   - entity_id (int|null)
+   - payload (array) — must be able to hold payload['_seal'] after stamping
+   - confidence (float)
+
+   AeronService itself only requires that $intent['intent'] is readable as a
+   string. If missing, it becomes '' and hits the default branch. It does NOT
+   validate entity, entity_id, or payload.
+
+2.2 $data (second argument)
+   - data['user'] must be App\Models\Employee
+   - data['request'] must be Illuminate\Http\Request
+   Otherwise: InvalidArgumentException (hard failure, not structured FlowChat).
+
+2.3 _seal
+   Aeron does NOT read _seal. Stamping: KaironExecutionSeal::stampLegacyIntentForExecution
+   immediately before route() inside FlowChatExecutionPipeline. Enforcement:
+   ExecutionSealAssertion::assertPayloadSealApproved in each executor.
+
+================================================================================
+3. EXECUTION FLOW MAPPING (CALL CHAIN)
+================================================================================
+
+Primary HTTP path:
+  FlowChatController::handle -> handleInterpretationTurn
+    -> (after parsing, resolver, IntentValidator)
+    -> FlowCrewOrchestrator::handle
+    -> flowAegis->beginAssessment, preIntent
+    -> FlowChatExecutionPipeline::run
+    -> (read short-circuit OR full Conductor -> Kairon -> seal -> Aeron)
+    -> AeronService::route($legacyIntent, ['user' => $user, 'request' => $request])
+
+Exact Aeron invocation: FlowChatExecutionPipeline::run
+  - Read path: ~lines 198-203 ($this->aeronService->route inside seal->runAuthorized)
+  - Approved mutation path: ~lines 246-251
+
+DI / entry points:
+  - Only production caller of AeronService::route is FlowChatExecutionPipeline.
+  - Wired in AppServiceProvider when constructing FlowChatExecutionPipeline singleton.
+  - FlowMultiIntentExecutor calls FlowCrewOrchestrator::handle, not Aeron directly.
+
+================================================================================
+4. INTENT -> EXECUTOR MAPPING
+================================================================================
+
+GET_ORDERS       -> QueryExecutor     -> getOrders -> JobService::employeeIndexPayload
+                                           Operation: read / list
+
+GET_PENDING      -> QueryExecutor     -> getPending (clone request status=Pending)
+                                           Operation: read / list
+
+UPDATE_STATUS    -> FlowOpsExecutor   -> updateStatus -> EmployeeJobEditService::updateStatus
+                                           Operation: WRITE (job status)
+
+PAYMENT_UPDATE   -> FlowApexExecutor  -> Fixed message only; no billing change from chat
+                                           Operation: no financial write in chat
+
+FLOW_DOMAIN_ACTION -> FlowApexExecutor -> Stub message + echoes normalized_action in data
+                                           Operation: no domain write in current code
+
+(any other)      -> default branch    -> type error, "Unsupported command."
+                                           No exception from Aeron
+
+================================================================================
+5. EXECUTOR INTERNALS / ASSUMPTIONS / FAILURE MODES
+================================================================================
+
+5.1 Shared: ExecutionSealAssertion::assertPayloadSealApproved($intent) first.
+   - If payload._seal.approved truthy -> continue.
+   - If not and config('flow Crew.strict_mode', true) -> UnauthorizedExecutionPathException
+   - If strict off -> log warning and continue.
+
+5.2 QueryExecutor
+   - DB: indirect read via JobService::employeeIndexPayload
+   - Does NOT call KaironExecutionSeal::assertAuthorizedExecution()
+   - Inner match on intent; unknown sub-intent -> structured error
+
+5.3 FlowOpsExecutor
+   - payload['status'] defaults to 'Pending' if missing (coupling risk).
+   - entity_id / job load failure -> structured error.
+   - Before DB mutation: kaironSeal->assertAuthorizedExecution() (seal DEPTH, not just payload).
+
+5.4 FlowApexExecutor
+   - No DB / external calls; stub responses only.
+   - No assertAuthorizedExecution().
+
+5.5 Wrong data if Aeron mis-routes
+   - UPDATE_STATUS to QueryExecutor: inner match returns unsupported -> no DB write.
+   - UPDATE_STATUS with bad entity_id: error path from loadEditableJob.
+
+================================================================================
+6. SEAL ENFORCEMENT
+================================================================================
+
+KaironExecutionSeal::runAuthorized     — re-entrancy; arms depth for assertAuthorizedExecution()
+KaironExecutionSeal::stampLegacyIntentForExecution — writes payload['_seal']
+ExecutionSealAssertion               — payload must have approved _seal (unless strict off)
+FlowOpsExecutor::updateStatus          — payload seal AND assertAuthorizedExecution()
+AeronService                         — enforces NOTHING
+
+Can Aeron run without seal?
+  Intended pipeline: no — stamp happens before route().
+  Direct route() without stamp: executors throw (strict) or log+continue (non-strict).
+
+================================================================================
+7. READ-ONLY BYPASS (GET_ORDERS / GET_PENDING)
+================================================================================
+
+FlowChatExecutionPipeline::run for these intents:
+  SKIPS: FlowConductorIonBridge::handle, KaironGate::decide, pipeline postIona,
+         pipeline preExecutionGuard.
+  STILL RUNS: FlowCrewOrchestrator beginAssessment + preIntent (Aegis);
+             flowAegis->preReadGuard; seal + stamp + Aeron + postExecution;
+             orchestrator finalize.
+
+preflightDecision: returns approved('read_only_skip_kairon_preflight') for reads.
+
+Kairon: skipped for reads.
+Aegis: not fully skipped.
+
+Risks if more "read" intents bypass Conductor/Kairon: drift from normalized/IONA
+truth unless guards are replicated per intent.
+
+================================================================================
+8. DEFAULT / FAILURE (UNSUPPORTED INTENT)
+================================================================================
+
+Aeron default: type => error, text "Unsupported command.", empty data/actions.
+Structured, no exception from Aeron.
+
+HTTP: FlowCrewOrchestrator buildFlowAegisMetaForFinalize uses 400 when Aeron ran
+and payload type is error.
+
+================================================================================
+9. END-TO-END EXAMPLE: "mark job 102 as printing"
+================================================================================
+
+(Parser/normalization detail may vary; StatusIntentNormalizer maps colloquial
+"printing" token to system status "In Progress" in TOKEN_TO_SYSTEM.)
+
+1. FlowIntentService builds pack; intentRowToLegacy for UPDATE_STATUS builds payload.status.
+2. EntityResolver -> entity_id 102. IntentValidator: entity order, job loadable,
+   status in sst_job_allowed_statuses().
+3. FlowCrewOrchestrator::handle -> pipeline::run full path.
+4. buildBridgeInput, FlowConductorIonBridge::handle, applyIntentAuthorityLock,
+   postIona, preExecutionGuard, ConversationExecuteCommand, DefaultKaironGate.
+5. If approved: KaironExecutionSeal::runAuthorized -> stamp -> AeronService::route
+   -> UPDATE_STATUS -> FlowOpsExecutor -> EmployeeJobEditService::updateStatus.
+6. Response merged with Aegis in controller.
+
+================================================================================
+10. HIDDEN COUPLING
+================================================================================
+
+- Intent strings must align: IntentValidator, AeronService match, DefaultKaironGate
+  legacyIntentToFragment (UPDATE_STATUS/PAYMENT_UPDATE only; FLOW_DOMAIN_ACTION
+  leans on bridge normalized intent), Aegis lists for high-impact / DB guard,
+  config/flowlogos.php comment.
+- Renaming intents without coordinated updates -> block, validator fail, or Aeron default.
+- New Aeron arm alone -> Kairon/validator/Aegis may not recognize intent.
+- FlowOpsExecutor default Pending on missing status is implicit coupling.
+- GET_* skips IONA/Kairon but still IntentValidator + preReadGuard + payload seal.
+
+================================================================================
+11. SYSTEM COLLAPSE SCENARIOS
+================================================================================
+
+- Broken match arms -> wrong executor or default error; possible wrong mutation class.
+- Business logic inside Aeron -> duplicates Kairon/Aegis/validator; two sources of truth.
+- Skip Aeron and call domain services from chat -> inconsistent trace/Aegis unless replicated.
+- Call executors without stamp -> UnauthorizedExecutionPathException or warn-only weak path.
+- Call FlowOpsExecutor without runAuthorized depth -> assertAuthorizedExecution throws.
+- Change intent strings only in Aeron -> desync with Kairon/validator.
+- default throws instead of structured error -> 500s, breaks client contract.
+
+================================================================================
+12. SAFE EVOLUTION
+================================================================================
+
+NON-NEGOTIABLE:
+  - Preserve $data contract (Employee + Request) at route() or update sole call site.
+  - Preserve stamp + runAuthorized before ops that use assertAuthorizedExecution.
+  - Keep intent names synchronized with IntentValidator, Kairon, Aegis.
+  - Preserve structured default for unknown intents (or explicit handlers).
+
+SAFER IMPROVEMENTS:
+  - Registry map refactoring: OK if keys and executors unchanged; test each intent.
+  - Middleware around route(): OK for logging/metrics; avoid policy duplication.
+  - Stricter Aeron validation only if single source of truth is agreed (today:
+    IntentValidator + Kairon + Aegis overlap).
+  - FlowOpsExecutor: reject missing payload['status'] instead of default Pending.
+
+Where validation should live:
+  - Domain allowlists: IntentValidator + services.
+  - Policy/risk: Kairon + FlowAegis.
+  - Aeron: remain thin router.
+
+================================================================================
+QUICK REFERENCE
+================================================================================
+
+Who calls Aeron?     FlowChatExecutionPipeline::run only.
+Aeron enforces seal? No — executors do (payload + depth for ops).
+Read path skips Kairon? Yes.
+Read path skips Aegis entirely? No.
+Financial writes in FlowApexExecutor? None in current code.
+
+================================================================================
+END OF DOCUMENT
+================================================================================

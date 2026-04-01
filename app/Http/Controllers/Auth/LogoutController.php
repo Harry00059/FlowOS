@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\Lyra\LyraWorkforceRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -11,9 +12,21 @@ use Illuminate\Support\Facades\Schema;
 
 class LogoutController extends Controller
 {
+    public function __construct(
+        private readonly LyraWorkforceRecorder $lyraWorkforce,
+    ) {}
+
     public function __invoke(Request $request): RedirectResponse
     {
         $employeeId = Auth::id();
+
+        if ($employeeId !== null) {
+            try {
+                $this->lyraWorkforce->recordEmployeeLogout((int) $employeeId);
+            } catch (\Throwable) {
+                //
+            }
+        }
 
         if ($employeeId !== null && Schema::hasTable('activity_log')) {
             try {

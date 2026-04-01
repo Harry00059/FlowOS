@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Flow;
 
+use App\Console\Commands\FlowLearningCycleCommand;
 use App\Support\Smoke\KaironSmokeTestRunner;
 use Illuminate\Support\Facades\File;
 use JsonException;
@@ -12,7 +13,7 @@ use Throwable;
 
 /**
  * Console-only: after DB learning thresholds → UPDATE aliases → SMOKE → VERIFY → accept or rollback.
- * Not part of HTTP FlowChat; use {@see \App\Console\Commands\FlowLearningCycleCommand}.
+ * Not part of HTTP FlowChat; use {@see FlowLearningCycleCommand}.
  */
 final class FlowLearningCycle
 {
@@ -25,7 +26,7 @@ final class FlowLearningCycle
 
     /**
      * Console only: promote safe aliases, run smoke harness, rollback on critical failures.
-     * Invoke via {@see \App\Console\Commands\FlowLearningCycleCommand}; never from HTTP.
+     * Invoke via {@see FlowLearningCycleCommand}; never from HTTP.
      */
     public function runPromoteAndVerify(): void
     {

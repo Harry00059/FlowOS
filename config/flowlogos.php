@@ -80,6 +80,16 @@ return [
         'open pending',
     ],
 
+    'flowchat_list_invoices' => [
+        'show invoices',
+        'list invoices',
+        'my invoices',
+        'view invoices',
+        'recent invoices',
+        'open invoices',
+        'what invoices',
+    ],
+
     'flowchat_update_verbs' => [
         'mark',
         'set',

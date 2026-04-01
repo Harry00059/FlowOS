@@ -49,12 +49,14 @@ final class FlowLogosParser
             $t = (string) $token;
             if (isset($this->canonicalMap[$t])) {
                 $out[] = $this->canonicalMap[$t];
+
                 continue;
             }
             if ($this->candidates !== null) {
                 $candidate = $this->candidates->getCanonicalCandidate($t);
                 if ($candidate !== null && $candidate !== '') {
                     $out[] = $candidate;
+
                     continue;
                 }
             }

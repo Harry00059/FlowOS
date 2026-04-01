@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Flow;
 
 use App\Services\IONA\IONAService;
+use App\Services\Kairon\FlowChatExecutionPipeline;
 
 /**
  * Post-processor around FlowConductor: IONA recovery (suggest + Low confidence only) and enrichment (execute only).
@@ -12,6 +13,9 @@ use App\Services\IONA\IONAService;
  * Does not modify FlowConductor; duplicates engine ordering only for IONA-verified manual pipeline runs.
  * After enrichment, IONA merged_normalized (see IONAService::finalize) replaces data.normalized so
  * DefaultKaironGate::decideConversation uses that contract as authoritative.
+ *
+ * Intent authority lock (IONA/top-level {@code intent} vs legacy FlowChat intent) is enforced immediately
+ * after the bridge returns in {@see FlowChatExecutionPipeline::applyIntentAuthorityLock()}.
  */
 final class FlowConductorIonBridge
 {
@@ -22,6 +26,8 @@ final class FlowConductorIonBridge
      */
     private const FLOW_KEY_ENGINES = [
         'create_invoice' => ['IONA', 'Kairon', 'Aeron', 'FlowApex'],
+        'create_customer' => ['IONA', 'Kairon', 'Aeron', 'FlowApex'],
+        'create_job' => ['IONA', 'Kairon', 'Aeron', 'FlowOps'],
         'record_payment' => ['Kairon', 'Aeron', 'FlowApex'],
         'update_status' => ['Kairon', 'Aeron', 'FlowOps'],
     ];
@@ -34,6 +40,8 @@ final class FlowConductorIonBridge
     private const FRAGMENT_TO_FLOW_KEY = [
         'create_invoice' => 'create_invoice',
         'invoice' => 'create_invoice',
+        'create_customer' => 'create_customer',
+        'create_job' => 'create_job',
         'record_payment' => 'record_payment',
         'payment_update' => 'record_payment',
         'payment' => 'record_payment',
@@ -181,7 +189,7 @@ final class FlowConductorIonBridge
     /**
      * @param  array<string, mixed>  $result
      * @param  array<string, mixed>  $normalizedRow
-     * @param  array<string, mixed>  $fullInput       Original bridge input (for enrichment fallback only)
+     * @param  array<string, mixed>  $fullInput  Original bridge input (for enrichment fallback only)
      */
     private function processAfterConductor(
         array $result,

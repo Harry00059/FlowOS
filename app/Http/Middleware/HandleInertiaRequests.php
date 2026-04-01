@@ -51,7 +51,7 @@ class HandleInertiaRequests extends Middleware
                 'uiPreferencesUrl' => $user ? route('internal.ui-preferences') : null,
                 'logoutUrl' => route('logout'),
                 'homeUrl' => $user ? RoleLayout::homeDashboardUrl($role) : url('/'),
-                'brandTitle' => 'SST Ventures OS',
+                'brandTitle' => 'FlowOS',
                 /** Sidebar quick actions (PrimeVue-style dock). */
                 'accountUrl' => $user ? route('account.password.edit') : null,
                 /** Sidebar Chat quick action: jobs for admin/employee, home hub for accountant/HR. */

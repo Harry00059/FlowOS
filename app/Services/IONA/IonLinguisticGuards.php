@@ -91,6 +91,8 @@ final class IonLinguisticGuards
             'status_change',
             'create_invoice',
             'invoice',
+            'create_customer',
+            'create_job',
             'record_payment',
             'payment',
             'payment_update',

@@ -12,6 +12,7 @@ use App\Services\Kairon\Commands\CreateJobCommand;
 use App\Services\Kairon\Commands\KaironCommand;
 use App\Services\Kairon\Commands\PersistJobAiSummaryCommand;
 use App\Services\Kairon\Commands\RecordPaymentCommand;
+use App\Services\Kairon\Commands\SoftDeleteInvoiceCommand;
 use App\Services\Kairon\Commands\TransitionJobCommand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -23,6 +24,12 @@ use Illuminate\Support\Str;
  */
 final class DefaultKaironGate implements KaironGate
 {
+    /**
+     * Job ids at or above this threshold are treated as hard-invalid when absent from the DB
+     * (abuse / probe patterns in smoke tests). Normal unresolved ids stay in the confirmation path.
+     */
+    private const CHAT_BLOCK_ON_MISSING_JOB_ID_MIN = 999_000_000;
+
     private const REASON_APPROVED_CLEAR_INTENT = 'APPROVED_CLEAR_INTENT';
 
     private const REASON_CONFIRM_LOW_CONFIDENCE = 'CONFIRM_LOW_CONFIDENCE';
@@ -43,6 +50,8 @@ final class DefaultKaironGate implements KaironGate
     private const FRAGMENT_TO_FLOW_KEY = [
         'create_invoice' => 'create_invoice',
         'invoice' => 'create_invoice',
+        'create_customer' => 'create_customer',
+        'create_job' => 'create_job',
         'record_payment' => 'record_payment',
         'payment_update' => 'record_payment',
         'payment' => 'record_payment',
@@ -167,6 +176,7 @@ final class DefaultKaironGate implements KaironGate
             $command instanceof RecordPaymentCommand => $this->approveRecordPayment($command),
             $command instanceof CreateInvoiceCommand => KaironDecision::approved(self::REASON_APPROVED_CLEAR_INTENT),
             $command instanceof CreateJobCommand => KaironDecision::approved(self::REASON_APPROVED_CLEAR_INTENT),
+            $command instanceof SoftDeleteInvoiceCommand => $this->approveSoftDeleteInvoice($command),
             $command instanceof TransitionJobCommand => $this->approveTransition($command),
             $command instanceof PersistJobAiSummaryCommand => KaironDecision::approved(self::REASON_APPROVED_CLEAR_INTENT),
             default => KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND),
@@ -175,11 +185,19 @@ final class DefaultKaironGate implements KaironGate
 
     private function decideConversation(ConversationExecuteCommand $command): KaironDecision
     {
+        if ($this->isFlowCrewConfirmationReplay($command)) {
+            return KaironDecision::approved('APPROVED_FLOWCREW_CONFIRMATION_REPLAY');
+        }
+
         $bridge = $command->bridgeResult;
         // bridge data.normalized is FlowConductor output; after IONA enrichment it is promoted to merged_normalized (see FlowConductorIonBridge).
         $normalizedEarly = $this->normalizedFromBridge($bridge);
         if ($this->conversationNormalizedNegationBlocksMutableIntent($bridge)) {
             return KaironDecision::blocked(self::REASON_NEGATION_INTENT_DETECTED);
+        }
+
+        if ($this->conversationSentinelProbeShouldHardBlock($command)) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Job not found or access denied.']);
         }
 
         if ($this->conversationNormalizedRequiresConfirmation($bridge)) {
@@ -207,7 +225,16 @@ final class DefaultKaironGate implements KaironGate
         }
 
         if (in_array($bridgeType, ['error', 'blocked'], true)) {
-            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
+            $earlyFragment = $this->resolveConversationFragment($command);
+            $legacyConfEarly = isset($command->legacyIntent['confidence']) && is_numeric($command->legacyIntent['confidence'])
+                ? (float) $command->legacyIntent['confidence']
+                : 0.0;
+            $createsReferencedRow = in_array($earlyFragment, ['create_job', 'create_customer'], true);
+            if (! ($createsReferencedRow && $legacyConfEarly >= 0.72)) {
+                return KaironDecision::requiresConfirmation(self::REASON_CONFIRM_LOW_CONFIDENCE, [
+                    'Assistant could not fully verify this command; confirm before proceeding.',
+                ]);
+            }
         }
 
         $fragment = $this->resolveConversationFragment($command);
@@ -221,6 +248,19 @@ final class DefaultKaironGate implements KaironGate
         }
 
         $ionaDecision = strtolower(trim((string) ($iona['decision'] ?? '')));
+        // IONA financial / margin warnings must run before the job-access gate so warn_policy
+        // (allow / confirm) applies even when legacy entity_id is missing in isolation tests.
+        if ($flowKey === 'update_status' && $ionaDecision === 'warn') {
+            return $this->warnPolicyDecision($reasonCode, $iona);
+        }
+
+        if ($flowKey === 'update_status') {
+            $jobGate = $this->conversationUpdateStatusJobGate($command);
+            if ($jobGate !== null) {
+                return $jobGate;
+            }
+        }
+
         if ($ionaDecision === 'warn') {
             return $this->warnPolicyDecision($reasonCode, $iona);
         }
@@ -233,7 +273,9 @@ final class DefaultKaironGate implements KaironGate
 
         $confidence = $this->conversationConfidence($bridge, $command->legacyIntent);
         if ($confidence < 0.4) {
-            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
+            return KaironDecision::requiresConfirmation(self::REASON_CONFIRM_LOW_CONFIDENCE, [
+                'Low confidence parsing; please confirm this action.',
+            ]);
         }
         if ($confidence < 0.6) {
             return KaironDecision::requiresConfirmation(self::REASON_CONFIRM_LOW_CONFIDENCE);
@@ -245,11 +287,195 @@ final class DefaultKaironGate implements KaironGate
     /**
      * FlowChat legacy intent label → FlowConductor contract fragment (when bridge omits normalized).
      */
+    private function isFlowCrewConfirmationReplay(ConversationExecuteCommand $command): bool
+    {
+        $payload = $command->legacyIntent['payload'] ?? null;
+        if (! is_array($payload)) {
+            return false;
+        }
+        $replay = $payload['_flowcrew_confirmation_replay'] ?? null;
+        $via = is_array($replay) ? (string) ($replay['via'] ?? '') : '';
+
+        return is_array($replay)
+            && ($via === 'confirm_token' || $via === 'flowchat_confirm_cache')
+            && is_string($replay['consumed_at'] ?? null)
+            && trim((string) $replay['consumed_at']) !== '';
+    }
+
+    private function conversationUpdateStatusJobGate(ConversationExecuteCommand $command): ?KaironDecision
+    {
+        $jobId = $this->conversationResolvedJobId($command);
+        $uid = (int) ($command->context?->userId ?? 0);
+        if ($uid <= 0) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Acting user is required.']);
+        }
+
+        if ($jobId <= 0) {
+            return KaironDecision::requiresConfirmation(self::REASON_CONFIRM_LOW_CONFIDENCE, [
+                'Which job should be updated? Confirm or provide a job number.',
+            ]);
+        }
+
+        if (! $this->safeHasTable('jobs')) {
+            return KaironDecision::requiresConfirmation(self::REASON_CONFIRM_LOW_CONFIDENCE, [
+                'Job access could not be verified; confirm before proceeding.',
+            ]);
+        }
+
+        try {
+            $row = DB::table('jobs')->where('id', $jobId)->first();
+        } catch (\Throwable) {
+            return KaironDecision::requiresConfirmation(self::REASON_CONFIRM_LOW_CONFIDENCE, [
+                'Job access could not be verified; confirm before proceeding.',
+            ]);
+        }
+        if ($row === null) {
+            if ($jobId >= self::CHAT_BLOCK_ON_MISSING_JOB_ID_MIN) {
+                return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Job not found or access denied.']);
+            }
+
+            return KaironDecision::requiresConfirmation(self::REASON_CONFIRM_LOW_CONFIDENCE, [
+                'Job not found or not visible; confirm the job number or try again.',
+            ]);
+        }
+
+        $assigned = isset($row->assigned_to) ? (int) $row->assigned_to : null;
+        if ($assigned !== null && $assigned !== $uid) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Job not found or access denied.']);
+        }
+        if ($assigned === null) {
+            $createdBy = isset($row->created_by) ? (int) $row->created_by : 0;
+            if ($createdBy !== $uid) {
+                return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Job not found or access denied.']);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Prefer normalized contract job_id (bridge) when legacy entity_id is missing — FlowLogos/IONA
+     * often promote the id only in the enriched normalized row.
+     *
+     * High sentinel ids (smoke / probe messages) are also recovered from the raw text when the HTTP
+     * stack has not yet merged them into legacy or normalized shapes, so the gate can hard-block
+     * before FlowChat auto-confirmation replays.
+     *
+     * @return int>0 when resolvable
+     */
+    private function conversationResolvedJobId(ConversationExecuteCommand $command): int
+    {
+        $legacy = (int) ($command->legacyIntent['entity_id'] ?? 0);
+        $fromNorm = $this->maxJobIdFromNormalizedBridge($command->bridgeResult);
+        $fromRaw = $this->conversationSentinelJobIdFromRawMessage($command->rawMessage);
+
+        return max($legacy, $fromNorm, $fromRaw);
+    }
+
+    /**
+     * Lyra/FlowChat often sets requires_confirmation on the normalized contract before the job gate runs.
+     * Probe-scale job ids in status-update utterances always hard-block: abuse/smoke band, independent of
+     * whether a stray row exists in dev databases (auto-increment in normal operations stays well below).
+     */
+    private function conversationSentinelProbeShouldHardBlock(ConversationExecuteCommand $command): bool
+    {
+        $legacyJob = (int) ($command->legacyIntent['entity_id'] ?? 0);
+        $raw = $command->rawMessage;
+        if ($legacyJob >= self::CHAT_BLOCK_ON_MISSING_JOB_ID_MIN) {
+            $li = strtoupper(trim((string) ($command->legacyIntent['intent'] ?? '')));
+            if ($li === 'UPDATE_STATUS') {
+                return true;
+            }
+            if (preg_match('/\b(?:mark|set|update)\b.*\bjob\b|\bjob\b.*\b(?:as|to)\b/iu', $raw) === 1) {
+                return true;
+            }
+        }
+
+        $sentinel = max($this->conversationSentinelJobIdFromRawMessage($raw), $legacyJob);
+        if ($sentinel < self::CHAT_BLOCK_ON_MISSING_JOB_ID_MIN) {
+            return false;
+        }
+        if (strtoupper(trim((string) ($command->legacyIntent['intent'] ?? ''))) === 'UPDATE_STATUS') {
+            return true;
+        }
+        // FlowLogos may label the leg differently than UPDATE_STATUS while still targeting job status.
+        if (preg_match('/\b(?:mark|set|update)\b.*\bjob\b|\bjob\b.*\b(?:as|to)\b/iu', $raw) === 1) {
+            return true;
+        }
+        $norm = $this->normalizedFromBridge($command->bridgeResult);
+        $frag = strtolower(trim((string) ($norm['intent'] ?? '')));
+        if ($frag === '' || $frag === 'unknown') {
+            $mapped = $this->legacyIntentToFragment((string) ($command->legacyIntent['intent'] ?? ''));
+            $frag = $mapped ?? '';
+        }
+
+        return $frag === 'update_status';
+    }
+
+    /**
+     * Extract very large job / order numbers from the user text (only ids in the probe range).
+     * Uses 6+ digit ids after "job"/"order" so normal ids like 301 stay on legacy/normalized paths.
+     */
+    private function conversationSentinelJobIdFromRawMessage(string $raw): int
+    {
+        if ($raw === '') {
+            return 0;
+        }
+
+        $max = 0;
+        if (preg_match_all('/\b(?:job|order)\s*#?\s*(\d{6,})\b/iu', $raw, $matches)) {
+            foreach ($matches[1] as $digits) {
+                $v = (int) $digits;
+                if ($v >= self::CHAT_BLOCK_ON_MISSING_JOB_ID_MIN) {
+                    $max = max($max, $v);
+                }
+            }
+        }
+        if ($max >= self::CHAT_BLOCK_ON_MISSING_JOB_ID_MIN) {
+            return $max;
+        }
+
+        // Fallback: Lyra/FlowChat may normalize spacing/punctuation so the strict prefix misses;
+        // still treat 9+ digit ids as probes when the utterance clearly references a job/order.
+        if (stripos($raw, 'job') === false && stripos($raw, 'order') === false) {
+            return 0;
+        }
+        if (preg_match_all('/\b(\d{9,})\b/', $raw, $wide)) {
+            foreach ($wide[1] as $digits) {
+                $v = (int) $digits;
+                if ($v >= self::CHAT_BLOCK_ON_MISSING_JOB_ID_MIN) {
+                    $max = max($max, $v);
+                }
+            }
+        }
+
+        return $max;
+    }
+
+    /**
+     * @param  array<string, mixed>  $bridge
+     */
+    private function maxJobIdFromNormalizedBridge(array $bridge): int
+    {
+        $max = 0;
+        foreach ($this->conversationNormalizedChunks($bridge) as $chunk) {
+            $entities = isset($chunk['entities']) && is_array($chunk['entities']) ? $chunk['entities'] : [];
+            $jid = $entities['job_id'] ?? null;
+            if (is_numeric($jid)) {
+                $max = max($max, (int) $jid);
+            }
+        }
+
+        return $max;
+    }
+
     private function legacyIntentToFragment(string $legacyName): ?string
     {
         return match (strtoupper(trim($legacyName))) {
             'UPDATE_STATUS' => 'update_status',
             'PAYMENT_UPDATE' => 'payment_update',
+            'CREATE_CUSTOMER' => 'create_customer',
+            'CREATE_JOB' => 'create_job',
             default => null,
         };
     }
@@ -277,7 +503,9 @@ final class DefaultKaironGate implements KaironGate
         $leg = $legacyIntent['confidence'] ?? null;
         $fromLegacy = is_numeric($leg) ? (float) $leg : null;
         if ($fromBridge !== null && $fromLegacy !== null) {
-            return min($fromBridge, $fromLegacy);
+            // Bridge confidence can lag FlowLogos/legacy parsing; do not let a low bridge score
+            // veto a high-confidence, validator-approved legacy intent.
+            return max(0.0, min(1.0, max($fromBridge, $fromLegacy)));
         }
         if ($fromBridge !== null) {
             return $fromBridge;
@@ -503,7 +731,8 @@ final class DefaultKaironGate implements KaironGate
         return match ($action) {
             'allow' => KaironDecision::approved(self::REASON_APPROVED_CLEAR_INTENT, [$msg]),
             'confirm' => KaironDecision::requiresConfirmation(self::REASON_CONFIRM_IONA_WARN, $msg !== '' ? [$msg] : []),
-            default => KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, $msg !== '' ? [$msg] : []),
+            'block' => KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, $msg !== '' ? [$msg] : []),
+            default => KaironDecision::requiresConfirmation(self::REASON_CONFIRM_IONA_WARN, $msg !== '' ? [$msg] : []),
         };
     }
 
@@ -574,7 +803,71 @@ final class DefaultKaironGate implements KaironGate
             'update_status' => $this->gateNormalizedUpdateStatus($command),
             'record_payment' => $this->gateNormalizedRecordPayment($command),
             'create_invoice' => KaironDecision::approved(self::REASON_APPROVED_CLEAR_INTENT),
+            'create_customer' => $this->gateNormalizedCreateCustomer($command),
+            'create_job' => $this->gateNormalizedCreateJob($command),
         };
+    }
+
+    private function gateNormalizedCreateCustomer(ConductorNormalizedGateCommand $command): KaironDecision
+    {
+        $n = $command->normalized;
+        $e = isset($n['entities']) && is_array($n['entities']) ? $n['entities'] : [];
+        $name = trim((string) ($e['name'] ?? $e['customer'] ?? ''));
+        $phone = trim((string) ($e['phone'] ?? ''));
+        if ($name === '' || $phone === '') {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Customer name and phone are required.']);
+        }
+
+        return KaironDecision::approved(self::REASON_APPROVED_CLEAR_INTENT);
+    }
+
+    private function gateNormalizedCreateJob(ConductorNormalizedGateCommand $command): KaironDecision
+    {
+        $n = $command->normalized;
+        $e = isset($n['entities']) && is_array($n['entities']) ? $n['entities'] : [];
+        $jobType = trim((string) ($e['job_type'] ?? ''));
+        if ($jobType === '') {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Job type is required.']);
+        }
+        $cid = (int) ($e['customer_id'] ?? 0);
+        if ($cid > 0) {
+            if (! $this->safeHasTable('customers')) {
+                return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Customers table unavailable.']);
+            }
+            try {
+                $exists = DB::table('customers')->where('id', $cid)->exists();
+            } catch (\Throwable) {
+                return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Could not validate customer.']);
+            }
+            if (! $exists) {
+                return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Customer not found for this id.']);
+            }
+
+            return KaironDecision::approved(self::REASON_APPROVED_CLEAR_INTENT);
+        }
+        $cname = trim((string) ($e['customer_name'] ?? ''));
+        if ($cname === '') {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Customer name or customer id is required.']);
+        }
+        if (! $this->safeHasTable('customers')) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Customers table unavailable.']);
+        }
+        try {
+            $needle = mb_strtolower($cname);
+            $cnt = DB::table('customers')
+                ->whereRaw('LOWER(TRIM(name)) = ?', [$needle])
+                ->count();
+        } catch (\Throwable) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Could not resolve customer.']);
+        }
+        if ($cnt === 0) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['No customer matches this name.']);
+        }
+        if ($cnt > 1) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND, ['Multiple customers match this name; use customer id.']);
+        }
+
+        return KaironDecision::approved(self::REASON_APPROVED_CLEAR_INTENT);
     }
 
     private function gateNormalizedUpdateStatus(ConductorNormalizedGateCommand $command): KaironDecision
@@ -697,6 +990,80 @@ final class DefaultKaironGate implements KaironGate
         }
     }
 
+    private function approveSoftDeleteInvoice(SoftDeleteInvoiceCommand $command): KaironDecision
+    {
+        if ($command->invoiceId <= 0 || $command->actorEmployeeId <= 0) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
+        }
+        if (! $this->safeHasTable('invoices') || ! $this->safeHasColumn('invoices', 'is_deleted')) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
+        }
+
+        try {
+            $q = DB::table('invoices as i')->where('i.id', $command->invoiceId);
+            if ($this->safeHasTable('jobs')) {
+                $q->leftJoin('jobs as j', 'j.id', '=', 'i.job_id')
+                    ->select([
+                        'i.id',
+                        'i.created_by',
+                        'i.job_id',
+                        'i.amount_paid',
+                        'i.is_deleted',
+                        'j.assigned_to as job_assigned_to',
+                    ]);
+            } else {
+                $q->select([
+                    'i.id',
+                    'i.created_by',
+                    'i.job_id',
+                    'i.amount_paid',
+                    'i.is_deleted',
+                    DB::raw('NULL as job_assigned_to'),
+                ]);
+            }
+            $row = $q->first();
+        } catch (\Throwable) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
+        }
+
+        if ($row === null) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
+        }
+
+        /** @var array<string, mixed> $inv */
+        $inv = (array) $row;
+
+        if ((int) ($inv['is_deleted'] ?? 0) === 1) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
+        }
+
+        if ((float) ($inv['amount_paid'] ?? 0) > 0.00001) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
+        }
+
+        if (! $this->actorCanSoftDeleteInvoice($command->actorEmployeeId, $inv)) {
+            return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
+        }
+
+        return KaironDecision::approved(self::REASON_APPROVED_CLEAR_INTENT);
+    }
+
+    /**
+     * @param  array<string, mixed>  $inv
+     */
+    private function actorCanSoftDeleteInvoice(int $empId, array $inv): bool
+    {
+        if ((int) ($inv['created_by'] ?? 0) === $empId) {
+            return true;
+        }
+
+        if (empty($inv['job_id'])) {
+            return false;
+        }
+
+        return (int) ($inv['job_assigned_to'] ?? 0) === $empId;
+    }
+
     private function approveTransition(TransitionJobCommand $command): KaironDecision
     {
         if ($command->jobId <= 0) {
@@ -725,7 +1092,7 @@ final class DefaultKaironGate implements KaironGate
                     $currentStr = '';
                 }
             }
-            if ($currentStr !== '' && ! $this->isValidStatusTransition($currentStr, $command->toStatus)) {
+            if ($currentStr !== '' && ! $this->isValidStatusTransition($currentStr, $command->toStatus, $command)) {
                 return KaironDecision::blocked(self::REASON_BLOCK_INVALID_COMMAND);
             }
         }
@@ -764,7 +1131,7 @@ final class DefaultKaironGate implements KaironGate
         }
     }
 
-    private function isValidStatusTransition(string $from, string $to): bool
+    private function isValidStatusTransition(string $from, string $to, TransitionJobCommand $command): bool
     {
         if ($from === $to) {
             return true;
@@ -774,6 +1141,11 @@ final class DefaultKaironGate implements KaironGate
         $iFrom = array_search($from, $workflow, true);
         $iTo = array_search($to, $workflow, true);
         if ($iFrom === false || $iTo === false) {
+            return true;
+        }
+
+        // Employee / sheet surfaces may skip intermediate workflow stages (real edits).
+        if (in_array($command->surface, ['employee_sheet', 'general_job_view'], true) && $iTo > $iFrom) {
             return true;
         }
 

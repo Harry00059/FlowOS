@@ -53,6 +53,15 @@ final class FlowConductorLockTest extends TestCase
         $this->assertMatchesRegularExpression('/^flow_\d+_[0-9a-f]{4}$/', (string) $r['flow_trace_id']);
     }
 
+    public function test_create_invoice_for_named_customer_without_amount_is_routable(): void
+    {
+        $r = $this->handlePack($this->pack('create invoice for Raja'));
+        $this->assertContains($r['type'] ?? null, ['execute', 'confirm'], 'Invoice + customer must stay on conductor rails.');
+        $this->assertSame('create_invoice', $r['intent']);
+        $this->assertSame('Raja', (string) ($r['data']['normalized']['entities']['customer'] ?? ''));
+        $this->assertGreaterThanOrEqual(0.5, (float) ($r['data']['normalized']['confidence'] ?? 0));
+    }
+
     public function test_received_partial_payment_executes(): void
     {
         $r = $this->handlePack($this->pack('received 2000 from Ravi'));

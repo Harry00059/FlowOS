@@ -6,6 +6,7 @@ use App\Helpers\ApiResponse;
 use App\Jobs\RecordActivityLogJob;
 use App\Models\Employee;
 use App\Services\EmployeeAuthService;
+use App\Services\Lyra\LyraWorkforceRecorder;
 use App\Services\Security\LoginRiskService;
 use App\Support\LegacyEmployeeSession;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class AuthController extends Controller
     public function __construct(
         private readonly EmployeeAuthService $employeeAuth,
         private readonly LoginRiskService $loginRiskService,
+        private readonly LyraWorkforceRecorder $lyraWorkforce,
     ) {}
 
     /**
@@ -150,6 +152,12 @@ class AuthController extends Controller
             } catch (\Throwable) {
                 //
             }
+        }
+
+        try {
+            $this->lyraWorkforce->recordEmployeeLogin($user);
+        } catch (\Throwable) {
+            //
         }
 
         if (Schema::hasTable('activity_log')) {

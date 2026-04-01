@@ -22,6 +22,7 @@ class Employee extends Authenticatable
     protected $fillable = [
         'name',
         'username',
+        'password',
         'role',
         'status',
         'mobile',

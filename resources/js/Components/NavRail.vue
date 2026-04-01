@@ -380,28 +380,14 @@ const longestAiPath = computed(() => longestActiveNavPath(aiRows.value, navPathn
             </details>
         </template>
 
-        <div
-            class="flowos-nav-ai-block"
-            :class="{ 'flowos-nav-ai-block--empty': aiRows.length === 0 }"
-        >
+        <div v-if="aiRows.length > 0" class="flowos-nav-ai-block">
             <div class="flowos-nav-section-rule" role="presentation" aria-hidden="true" />
 
             <span class="menu-child-category flowos-menu-child-category flowos-sidebar-ai-head">
                 <span class="flowos-sidebar-ai-head__brand">FlowOS</span><span class="flowos-sidebar-ai-head__accent"> AI</span>
             </span>
 
-            <p
-                v-if="aiRows.length === 0 && !isRail"
-                class="flowos-nav-ai-empty"
-            >
-                Shortcuts for AI-assisted workflows will show here when enabled for your workspace.
-            </p>
-
-            <ol
-                v-if="aiRows.length"
-                class="layout-menu layout-menu--flowos-ai"
-                aria-label="FlowOS AI"
-            >
+            <ol class="layout-menu layout-menu--flowos-ai" aria-label="FlowOS AI">
                 <li v-for="(item, idx) in aiRows" :key="'ai-' + idx">
                     <Link
                         :href="item.href"

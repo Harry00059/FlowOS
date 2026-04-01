@@ -40,4 +40,8 @@ return [
         'model' => env('OPENAI_CHAT_MODEL', 'gpt-4o-mini'),
     ],
 
+    'flowos' => [
+        'internal_api_token' => env('FLOWOS_INTERNAL_TOKEN'),
+    ],
+
 ];

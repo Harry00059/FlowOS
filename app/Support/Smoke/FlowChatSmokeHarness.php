@@ -6,8 +6,8 @@ namespace App\Support\Smoke;
 
 use App\Http\Controllers\FlowChatController;
 use App\Models\Employee;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\RateLimiter;
@@ -25,12 +25,46 @@ final class FlowChatSmokeHarness
     /**
      * @return array{payload: array<string, mixed>, http_status: int, raw_body: string, throwable: ?Throwable}
      */
-    public function runMessage(Employee $employee, string $message): array
+    public function runMessage(Employee $employee, string $message, bool $autoConfirmPitch = true): array
     {
         Config::set('flowchat.enabled', true);
         RateLimiter::clear(sprintf('flowchat:command:%d', (int) $employee->id));
 
-        $request = Request::create('/employee/flowchat/command', 'POST', ['message' => $message]);
+        $result = $this->dispatch($employee, $message, null);
+
+        if (
+            $autoConfirmPitch
+            && $result['throwable'] === null
+            && ($result['payload']['type'] ?? '') === 'confirmation'
+        ) {
+            $token = trim((string) ($result['payload']['confirm_token'] ?? ''));
+            if ($token === '') {
+                $data = $result['payload']['data'] ?? [];
+                if (is_array($data)) {
+                    $token = trim((string) ($data['confirm_token'] ?? ''));
+                }
+            }
+            if ($token !== '') {
+                RateLimiter::clear(sprintf('flowchat:command:%d', (int) $employee->id));
+
+                return $this->dispatch($employee, $message, $token);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array{payload: array<string, mixed>, http_status: int, raw_body: string, throwable: ?Throwable}
+     */
+    private function dispatch(Employee $employee, string $message, ?string $confirmToken): array
+    {
+        $post = ['message' => $message];
+        if ($confirmToken !== null && $confirmToken !== '') {
+            $post['confirm_token'] = $confirmToken;
+        }
+
+        $request = Request::create('/employee/flowchat/command', 'POST', $post);
         $request->headers->set('Accept', 'application/json');
         $request->setUserResolver(static fn (): Employee => $employee);
 

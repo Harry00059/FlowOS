@@ -8,10 +8,10 @@ use App\Models\Employee;
 use App\Services\Flow\FlowConductorIonBridge;
 use App\Services\Flow\FlowIntentService;
 use App\Services\Kairon\Commands\ConversationExecuteCommand;
+use App\Services\Kairon\FlowChatExecutionPipeline;
 use App\Services\Kairon\KaironCommandContext;
 use App\Services\Kairon\KaironDecision;
 use App\Services\Kairon\KaironGate;
-use App\Services\Kairon\FlowChatExecutionPipeline;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -404,7 +404,7 @@ final class FlowChatIonKaironPipelineScenarioTest extends TestCase
         ];
     }
 
-    /** Ensures pipeline wiring still runs through FlowChatExecutionPipeline preflight (parity with production). */
+    /** Ensures gate wiring still runs through FlowChatExecutionPipeline preflight (FlowCrewOrchestrator::preflight delegates here). */
     public function test_preflight_matches_direct_conversation_command(): void
     {
         $employee = $this->employee();

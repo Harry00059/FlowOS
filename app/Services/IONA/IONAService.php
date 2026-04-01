@@ -11,6 +11,7 @@ final class IONAService
         private readonly ContextBuilder $context,
         private readonly DecisionEngine $decision,
         private readonly IonFlowCalcAdvisor $flowCalcAdvisor,
+        private readonly IonCustomerJobSlotExtractor $customerJobSlots,
     ) {}
 
     /**
@@ -30,7 +31,7 @@ final class IONAService
         $detectedMode = $this->detectExecutionModeKeyword($rawMessage);
 
         if ($mode === 'enrichment') {
-            $merged = $conductorNormalized;
+            $merged = $this->customerJobSlots->enrich($conductorNormalized, $rawMessage);
             $advisor = $this->flowCalcAdvisor->analyze($merged, mb_strtolower($rawMessage), $options);
             $row = $this->decision->decideEnrichment();
             $intent = (string) ($conductorResult['intent'] ?? '');
@@ -40,6 +41,7 @@ final class IONAService
 
         $recovery = $this->recovery->recover($rawMessage, $conductorNormalized);
         $merged = $this->mergeFromRecovery($conductorNormalized, $recovery);
+        $merged = $this->customerJobSlots->enrich($merged, $rawMessage);
 
         $ctx = $this->context->build($merged, (bool) ($recovery['has_negation_raw'] ?? false), $rawMessage);
         $ctx['execution_mode'] = $detectedMode;

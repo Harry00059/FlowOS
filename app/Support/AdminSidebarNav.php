@@ -8,7 +8,7 @@ namespace App\Support;
 class AdminSidebarNav
 {
     /**
-     * @param  'dashboard'|'customers'|'employees'|'password-resets'|'expenses'|'invoices'|'jobs'|'approve-day'|'checklists'|'reports'|'settings'|null  $active
+     * @param  'dashboard'|'flowos'|'customers'|'employees'|'password-resets'|'expenses'|'invoices'|'jobs'|'approve-day'|'checklists'|'reports'|'settings'|null  $active
      * @return list<array{href: string, label: string, active: bool, icon: string}>
      */
     public static function items(?string $active = null): array
@@ -19,6 +19,12 @@ class AdminSidebarNav
                 'label' => 'Dashboard',
                 'active' => $active === 'dashboard',
                 'icon' => 'dashboard',
+            ],
+            [
+                'href' => route('flowos.oracle'),
+                'label' => 'Flow OS',
+                'active' => $active === 'flowos',
+                'icon' => 'oracle',
             ],
             [
                 'href' => route('admin.jobs.index'),

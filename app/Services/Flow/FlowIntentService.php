@@ -536,7 +536,10 @@ final class FlowIntentService
         $type = match ($intentKey) {
             'GET_ORDERS' => 'GET_ORDERS',
             'GET_PENDING' => 'GET_PENDING',
+            'GET_INVOICES' => 'GET_INVOICES',
             'UPDATE_STATUS' => 'UPDATE_STATUS',
+            'CREATE_CUSTOMER' => 'CREATE_CUSTOMER',
+            'CREATE_JOB' => 'CREATE_JOB',
             default => 'UNKNOWN',
         };
 
@@ -550,6 +553,17 @@ final class FlowIntentService
                 'status' => (string) ($payload['status'] ?? ''),
                 'entity_id' => (int) ($legacy['entity_id'] ?? 0),
             ],
+            'CREATE_CUSTOMER' => [
+                'name' => (string) ($payload['name'] ?? ''),
+                'phone' => (string) ($payload['phone'] ?? ''),
+                'address' => (string) ($payload['address'] ?? ''),
+            ],
+            'CREATE_JOB' => array_filter([
+                'customer_id' => isset($payload['customer_id']) ? (int) $payload['customer_id'] : null,
+                'customer_name' => (string) ($payload['customer_name'] ?? ''),
+                'job_type' => (string) ($payload['job_type'] ?? ''),
+                'event_date' => (string) ($payload['event_date'] ?? ''),
+            ], static fn (mixed $v): bool => $v !== null && $v !== ''),
             default => [],
         };
 
@@ -601,6 +615,13 @@ final class FlowIntentService
                 'payload' => [],
                 'confidence' => (float) ($intent['confidence'] ?? 0.0),
             ],
+            'GET_INVOICES' => [
+                'intent' => 'GET_INVOICES',
+                'entity' => 'invoice',
+                'entity_id' => null,
+                'payload' => [],
+                'confidence' => (float) ($intent['confidence'] ?? 0.0),
+            ],
             'UPDATE_STATUS' => [
                 'intent' => 'UPDATE_STATUS',
                 'entity' => 'order',
@@ -617,6 +638,29 @@ final class FlowIntentService
                     'mode' => $data['mode'] ?? null,
                     'amount' => $data['amount'] ?? null,
                 ],
+                'confidence' => (float) ($intent['confidence'] ?? 0.0),
+            ],
+            'CREATE_CUSTOMER' => [
+                'intent' => 'CREATE_CUSTOMER',
+                'entity' => 'customer',
+                'entity_id' => null,
+                'payload' => array_filter([
+                    'name' => (string) ($data['name'] ?? ''),
+                    'phone' => (string) ($data['phone'] ?? ''),
+                    'address' => (string) ($data['address'] ?? ''),
+                ], static fn (string $v): bool => trim($v) !== ''),
+                'confidence' => (float) ($intent['confidence'] ?? 0.0),
+            ],
+            'CREATE_JOB' => [
+                'intent' => 'CREATE_JOB',
+                'entity' => 'job',
+                'entity_id' => (int) ($data['customer_id'] ?? 0) > 0 ? (int) $data['customer_id'] : null,
+                'payload' => array_filter([
+                    'customer_id' => (int) ($data['customer_id'] ?? 0) > 0 ? (int) $data['customer_id'] : null,
+                    'customer_name' => (string) ($data['customer_name'] ?? ''),
+                    'job_type' => (string) ($data['job_type'] ?? ''),
+                    'event_date' => (string) ($data['event_date'] ?? ''),
+                ], static fn (mixed $v): bool => $v !== null && $v !== ''),
                 'confidence' => (float) ($intent['confidence'] ?? 0.0),
             ],
             default => null,

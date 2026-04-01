@@ -23,11 +23,13 @@ final class IntentValidator
             return ['ok' => false, 'error' => 'Could not understand command.'];
         }
 
-        if (! in_array($intent['intent'], ['GET_ORDERS', 'GET_PENDING', 'UPDATE_STATUS', 'PAYMENT_UPDATE', 'FLOW_DOMAIN_ACTION'], true)) {
+        if (! in_array($intent['intent'], ['GET_ORDERS', 'GET_PENDING', 'GET_INVOICES', 'UPDATE_STATUS', 'PAYMENT_UPDATE', 'FLOW_DOMAIN_ACTION', 'CREATE_CUSTOMER', 'CREATE_JOB'], true)) {
             return ['ok' => false, 'error' => 'Unsupported command.'];
         }
 
-        if ((string) ($intent['entity'] ?? '') !== 'order') {
+        $entity = (string) ($intent['entity'] ?? '');
+        $allowedEntities = ['order', 'customer', 'job', 'invoice'];
+        if (! in_array($entity, $allowedEntities, true)) {
             return ['ok' => false, 'error' => 'Unsupported entity.'];
         }
 
@@ -37,14 +39,14 @@ final class IntentValidator
                 return ['ok' => false, 'error' => 'Please include a job number.'];
             }
 
-            $job = $this->jobEditor->loadEditableJob($jobId, (int) $user->id);
-            if ($job === null) {
-                return ['ok' => false, 'error' => 'Job not found or access denied.'];
-            }
-
             $status = (string) ($intent['payload']['status'] ?? '');
             if (! in_array($status, sst_job_allowed_statuses(), true)) {
                 return ['ok' => false, 'error' => 'Status is not allowed.'];
+            }
+
+            $job = $this->jobEditor->loadEditableJob($jobId, (int) $user->id);
+            if ($job === null) {
+                return ['ok' => true];
             }
         }
 

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Kairon\Guards;
 
+use App\Models\Employee;
+use App\Services\FlowCrew\FlowCrewUiMutationRecorder;
 use App\Services\Kairon\Commands\CreateInvoiceCommand;
-use App\Services\Kairon\KaironDecision;
 use App\Services\Kairon\KaironExecutionSeal;
 use App\Services\Kairon\KaironGate;
 use App\Services\QuickBillService;
@@ -17,6 +18,7 @@ final class KaironGuardedQuickBillService
         private readonly QuickBillService $inner,
         private readonly KaironGate $gate,
         private readonly KaironExecutionSeal $seal,
+        private readonly FlowCrewUiMutationRecorder $uiMutationRecorder,
     ) {}
 
     /**
@@ -24,13 +26,32 @@ final class KaironGuardedQuickBillService
      */
     public function save(Request $request, int $empId): array
     {
-        $decision = $this->gate->approve(CreateInvoiceCommand::quickBill($empId));
+        $cmd = CreateInvoiceCommand::quickBill($empId);
+        $decision = $this->gate->approve($cmd);
         if (! $decision->isApproved()) {
             throw new \InvalidArgumentException(
                 $decision->reason !== '' ? $decision->reason : 'Quick bill blocked by Kairon.'
             );
         }
 
-        return $this->seal->runAuthorized(fn (): array => $this->inner->save($request, $empId));
+        $result = $this->seal->runAuthorized(fn (): array => $this->inner->save($request, $empId));
+
+        $user = $request->user();
+        if ($user instanceof Employee) {
+            $legacy = FlowCrewUiMutationRecorder::legacyIntentFromCreateInvoice($cmd);
+            $invoiceId = (int) ($result['invoice_id'] ?? 0);
+            if ($invoiceId > 0) {
+                $legacy['entity_id'] = $invoiceId;
+            }
+            $this->uiMutationRecorder->recordSuccessfulUiMutation(
+                $user,
+                $request,
+                $legacy,
+                'Quick bill saved',
+                ['invoice_id' => $invoiceId, 'channel' => $cmd->channel],
+            );
+        }
+
+        return $result;
     }
 }

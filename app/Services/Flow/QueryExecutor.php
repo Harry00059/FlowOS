@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Flow;
 
 use App\Models\Employee;
+use App\Services\InvoiceListService;
 use App\Services\JobService;
 use Illuminate\Http\Request;
 
@@ -15,6 +16,7 @@ final class QueryExecutor
 {
     public function __construct(
         private readonly JobService $jobs,
+        private readonly InvoiceListService $invoiceList,
     ) {}
 
     /**
@@ -23,9 +25,12 @@ final class QueryExecutor
      */
     public function execute(Employee $user, array $intent, Request $request): array
     {
+        ExecutionSealAssertion::assertPayloadSealApproved($intent);
+
         return match ($intent['intent']) {
             'GET_ORDERS' => $this->getOrders($request),
             'GET_PENDING' => $this->getPending($request),
+            'GET_INVOICES' => $this->getInvoices($request),
             default => [
                 'type' => 'error',
                 'text' => 'Unsupported command.',
@@ -42,7 +47,7 @@ final class QueryExecutor
         $rows = collect($payload['jobs'] ?? [])->take(5)->values()->all();
 
         return [
-            'type' => 'message',
+            'type' => 'success',
             'text' => 'Here are your latest orders.',
             'data' => [
                 'jobs' => $rows,
@@ -58,6 +63,32 @@ final class QueryExecutor
     }
 
     /** @return array{type:string,text:string,data:array<string,mixed>,actions:array<int,array<string,mixed>>} */
+    private function getInvoices(Request $request): array
+    {
+        $payload = $this->invoiceList->indexPayload($request);
+        $inv = $payload['invoices'] ?? [];
+        $rows = is_array($inv) && isset($inv['data']) && is_array($inv['data'])
+            ? array_slice(array_values($inv['data']), 0, 5)
+            : [];
+        $total = is_array($inv) ? (int) ($inv['total'] ?? count($rows)) : count($rows);
+
+        return [
+            'type' => 'success',
+            'text' => 'Here are recent invoices.',
+            'data' => [
+                'invoices' => $rows,
+                'count' => $total,
+            ],
+            'actions' => [
+                [
+                    'label' => 'Open invoices',
+                    'href' => route('invoices.index'),
+                ],
+            ],
+        ];
+    }
+
+    /** @return array{type:string,text:string,data:array<string,mixed>,actions:array<int,array<string,mixed>>} */
     private function getPending(Request $request): array
     {
         $clone = Request::create($request->path(), 'GET', array_merge($request->query(), ['status' => 'Pending']));
@@ -66,7 +97,7 @@ final class QueryExecutor
         $rows = collect($payload['jobs'] ?? [])->take(5)->values()->all();
 
         return [
-            'type' => 'message',
+            'type' => 'success',
             'text' => 'Here are your pending orders.',
             'data' => [
                 'jobs' => $rows,

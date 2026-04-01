@@ -142,6 +142,18 @@ defineProps({
         <path d="M16 3.13a4 4 0 010 7.75" />
     </svg>
     <svg
+        v-else-if="name === 'oracle'"
+        class="mob-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
+    >
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+    </svg>
+    <svg
         v-else-if="name === 'grid'"
         class="mob-icon"
         viewBox="0 0 24 24"

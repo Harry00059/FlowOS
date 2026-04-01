@@ -64,6 +64,40 @@ final class KaironHardeningTest extends TestCase
         $this->assertSame(KaironDecision::STATUS_REQUIRES_CONFIRMATION, $d->status);
     }
 
+    public function test_probe_scale_job_id_blocks_before_normalized_soft_confirm(): void
+    {
+        $bridge = [
+            'type' => 'execute',
+            'data' => [
+                'normalized' => [
+                    'intent' => 'update_status',
+                    'requires_confirmation' => true,
+                    'confidence' => 0.92,
+                    'status' => 'Diagnosing',
+                    'entities' => ['job_id' => '999999999'],
+                    'payment' => ['status' => null, 'amount' => null, 'mode' => null],
+                    'flags' => [],
+                    'unknown_tokens' => [],
+                ],
+                'iona' => [
+                    'decision' => 'ok',
+                    'reason_code' => 'enrichment',
+                    'messages' => [],
+                ],
+            ],
+        ];
+        $legacy = [
+            'intent' => 'UPDATE_STATUS',
+            'entity' => 'order',
+            'entity_id' => 999999999,
+            'payload' => [],
+            'confidence' => 0.92,
+        ];
+        $cmd = new ConversationExecuteCommand($bridge, $legacy, 'Mark job 999999999 as Diagnosing', null);
+        $d = $this->makeGate()->decide($cmd);
+        $this->assertSame(KaironDecision::STATUS_BLOCKED, $d->status);
+    }
+
     public function test_iona_warn_low_margin_allowed(): void
     {
         Config::set('kairon.warn_policy.low_margin', 'allow');

@@ -18,3 +18,5 @@ $followupAt = (string) config('flow.followup_reminders_at', '09:15');
 Schedule::command('flowchat:followup-reminders')->dailyAt($followupAt);
 
 Schedule::command('flowlogos:ingest-messages --limit=200')->everyMinute()->withoutOverlapping();
+
+Schedule::command('lyra:detect-idle')->everyFifteenMinutes()->withoutOverlapping();

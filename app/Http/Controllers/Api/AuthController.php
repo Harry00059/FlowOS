@@ -7,6 +7,7 @@ use App\Http\Controllers\AuthController as WebAuthController;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Services\EmployeeAuthService;
+use App\Services\Lyra\LyraWorkforceRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,6 +15,7 @@ class AuthController extends Controller
 {
     public function __construct(
         private readonly EmployeeAuthService $employeeAuth,
+        private readonly LyraWorkforceRecorder $lyraWorkforce,
     ) {}
 
     public function login(Request $request): JsonResponse
@@ -34,6 +36,12 @@ class AuthController extends Controller
                 : 'Invalid username or password.';
 
             return ApiResponse::error($message, 401);
+        }
+
+        try {
+            $this->lyraWorkforce->recordEmployeeLogin($user);
+        } catch (\Throwable) {
+            //
         }
 
         $tokenName = 'api';
@@ -58,6 +66,11 @@ class AuthController extends Controller
     {
         $user = $request->user();
         if ($user instanceof Employee) {
+            try {
+                $this->lyraWorkforce->recordEmployeeLogout((int) $user->id);
+            } catch (\Throwable) {
+                //
+            }
             $user->currentAccessToken()?->delete();
         }
 
@@ -68,6 +81,11 @@ class AuthController extends Controller
     {
         $user = $request->user();
         if ($user instanceof Employee) {
+            try {
+                $this->lyraWorkforce->recordEmployeeLogout((int) $user->id);
+            } catch (\Throwable) {
+                //
+            }
             $user->tokens()->delete();
         }
 

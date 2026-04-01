@@ -9,6 +9,14 @@ namespace App\DTOs\Flow;
  */
 final class FlowIntentResult
 {
+    /** @var list<string> */
+    public const MUTATING_INTENT_TYPES = [
+        'UPDATE_STATUS',
+        'PAYMENT_UPDATE',
+        'CREATE_CUSTOMER',
+        'CREATE_JOB',
+    ];
+
     /**
      * @param  list<IntentRow>  $intents
      * @param  array<string, mixed>  $raw
@@ -23,11 +31,16 @@ final class FlowIntentResult
     /**
      * @return list<IntentRow>
      */
+    public static function isMutatingIntentType(string $type): bool
+    {
+        return in_array($type, self::MUTATING_INTENT_TYPES, true);
+    }
+
     public function mutatingIntents(): array
     {
         $out = [];
         foreach ($this->intents as $intent) {
-            if (in_array($intent['type'], ['UPDATE_STATUS', 'PAYMENT_UPDATE'], true)) {
+            if (self::isMutatingIntentType((string) ($intent['type'] ?? ''))) {
                 $out[] = $intent;
             }
         }
@@ -42,7 +55,7 @@ final class FlowIntentResult
     {
         $out = [];
         foreach ($this->intents as $intent) {
-            if (in_array($intent['type'], ['GET_ORDERS', 'GET_PENDING'], true)) {
+            if (in_array($intent['type'], ['GET_ORDERS', 'GET_PENDING', 'GET_INVOICES'], true)) {
                 $out[] = $intent;
             }
         }
@@ -100,6 +113,12 @@ final class FlowIntentResult
                 $out[] = [
                     'label' => 'Show pending orders',
                     'intent_type' => 'GET_PENDING',
+                    'data' => [],
+                ];
+            } elseif ($type === 'GET_INVOICES') {
+                $out[] = [
+                    'label' => 'Show invoices',
+                    'intent_type' => 'GET_INVOICES',
                     'data' => [],
                 ];
             }

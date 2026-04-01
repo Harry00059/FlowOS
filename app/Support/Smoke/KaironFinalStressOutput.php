@@ -14,8 +14,7 @@ final class KaironFinalStressOutput
     /**
      * @param  array<string, mixed>  $builderRow  {@see KaironSmokeRecordBuilder::build}
      * @param  array<string, mixed>  $stressMeta  index, category, employee key
-     * @param  array<string, mixed>  $payload     FlowChat JSON payload
-     * @param  int  $httpStatus
+     * @param  array<string, mixed>  $payload  FlowChat JSON payload
      */
     public static function buildRow(
         Employee $employee,

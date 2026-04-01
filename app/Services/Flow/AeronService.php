@@ -33,15 +33,21 @@ final class AeronService
         }
 
         $name = (string) ($intent['intent'] ?? '');
+        /** @var array<string, string> $map */
+        $map = (array) config('flowos_intents', []);
+        $bucket = $map[$name] ?? null;
 
-        return match ($name) {
-            'GET_ORDERS', 'GET_PENDING' => $this->queryExecutor->execute($user, $intent, $request),
-            'UPDATE_STATUS' => $this->flowOpsExecutor->execute($user, $intent, $request),
-            'PAYMENT_UPDATE', 'FLOW_DOMAIN_ACTION' => $this->flowApexExecutor->execute($user, $intent, $request),
+        return match ($bucket) {
+            'query' => $this->queryExecutor->execute($user, $intent, $request),
+            'ops' => $this->flowOpsExecutor->execute($user, $intent, $request),
+            'apex' => $this->flowApexExecutor->execute($user, $intent, $request),
             default => [
                 'type' => 'error',
                 'text' => 'Unsupported command.',
-                'data' => [],
+                'data' => [
+                    'intent' => $name,
+                    'routing' => 'unmapped',
+                ],
                 'actions' => [],
             ],
         };

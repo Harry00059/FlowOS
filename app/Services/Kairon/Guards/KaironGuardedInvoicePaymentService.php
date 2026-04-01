@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Kairon\Guards;
 
 use App\Helpers\ApiResponse;
+use App\Models\Employee;
+use App\Services\FlowCrew\FlowCrewUiMutationRecorder;
 use App\Services\InvoicePaymentService;
 use App\Services\Kairon\Commands\RecordPaymentCommand;
 use App\Services\Kairon\KaironCommandContext;
@@ -28,6 +30,7 @@ final class KaironGuardedInvoicePaymentService
         private readonly KaironGate $gate,
         private readonly KaironExecutionSeal $seal,
         private readonly KaironIdempotencyService $idempotency,
+        private readonly FlowCrewUiMutationRecorder $uiMutationRecorder,
     ) {}
 
     /**
@@ -81,10 +84,20 @@ final class KaironGuardedInvoicePaymentService
             throw $e;
         }
 
-        return $this->seal->runAuthorized(function () use ($request, $validated, $idemKey): JsonResponse {
+        return $this->seal->runAuthorized(function () use ($request, $validated, $idemKey, $cmd): JsonResponse {
             try {
                 $response = ($this->inner)($request, $validated);
                 $this->idempotency->markCompleted($idemKey);
+                $user = $request->user();
+                if ($user instanceof Employee && $response->getStatusCode() < 400) {
+                    $this->uiMutationRecorder->recordSuccessfulUiMutation(
+                        $user,
+                        $request,
+                        FlowCrewUiMutationRecorder::legacyIntentFromRecordPayment($cmd),
+                        'Invoice payment recorded',
+                        [],
+                    );
+                }
 
                 return $response;
             } catch (\Throwable $e) {

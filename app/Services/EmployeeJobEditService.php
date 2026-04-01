@@ -7,6 +7,7 @@ use App\Support\CredentialEncryption;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -26,21 +27,32 @@ final class EmployeeJobEditService
             return null;
         }
 
-        $row = DB::table('jobs as j')
-            ->leftJoin('customers as c', 'c.id', '=', 'j.customer_id')
-            ->leftJoin('divisions as d', 'd.id', '=', 'j.division_id')
-            ->leftJoin('employees as e', 'e.id', '=', 'j.assigned_to')
-            ->where('j.id', $jobId)
-            ->select([
-                'j.*',
-                'c.name as customer_name',
-                'c.mobile',
-                'c.area',
-                'd.short_code',
-                'd.name as division_name',
-                'e.name as assigned_name',
-            ])
-            ->first();
+        try {
+            $row = DB::table('jobs as j')
+                ->leftJoin('customers as c', 'c.id', '=', 'j.customer_id')
+                ->leftJoin('divisions as d', 'd.id', '=', 'j.division_id')
+                ->leftJoin('employees as e', 'e.id', '=', 'j.assigned_to')
+                ->where('j.id', $jobId)
+                ->select([
+                    'j.*',
+                    'c.name as customer_name',
+                    'c.mobile',
+                    'c.area',
+                    'd.short_code',
+                    'd.name as division_name',
+                    'e.name as assigned_name',
+                ])
+                ->first();
+        } catch (\Throwable $e) {
+            Log::warning('flowos.execution_issue', [
+                'context' => 'EmployeeJobEditService::loadEditableJob',
+                'job_id' => $jobId,
+                'error' => $e->getMessage(),
+                'exception' => $e::class,
+            ]);
+
+            return null;
+        }
 
         if ($row === null) {
             return null;

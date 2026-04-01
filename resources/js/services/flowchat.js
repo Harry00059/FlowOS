@@ -1,5 +1,5 @@
-export async function sendMessage({ message, confirmToken = '' }) {
-    const r = await fetch('/flowchat/command', {
+export async function sendMessage({ message, confirmToken = '', url = '/employee/flowchat/command' }) {
+    const r = await fetch(url, {
         method: 'POST',
         credentials: 'same-origin',
         headers: {

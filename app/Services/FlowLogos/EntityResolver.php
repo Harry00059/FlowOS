@@ -7,6 +7,7 @@ namespace App\Services\FlowLogos;
 use App\Models\Employee;
 use App\Services\JobService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 final class EntityResolver
 {
@@ -21,6 +22,37 @@ final class EntityResolver
     public function resolve(Employee $user, array $intent, Request $request): array
     {
         if (($intent['intent'] ?? '') !== 'UPDATE_STATUS' || (int) ($intent['entity_id'] ?? 0) > 0) {
+            return ['resolved' => true, 'intent' => $intent];
+        }
+
+        $originalMessage = trim((string) $request->attributes->get('_flowchat_original_message', ''));
+        $explicitId = $this->extractExplicitJobIdFromMessage($originalMessage);
+        if ($explicitId !== null) {
+            if ($explicitId <= 0) {
+                Log::warning('flowos.edge_case', [
+                    'case' => 'invalid_job_reference',
+                    'explicit_id' => $explicitId,
+                ]);
+
+                return [
+                    'resolved' => false,
+                    'intent' => $intent,
+                    'blocked' => [
+                        'type' => 'blocked',
+                        'text' => 'Invalid job reference.',
+                        'data' => [
+                            'aegis' => [
+                                'status' => 'blocked',
+                                'reason' => 'Invalid status transition',
+                            ],
+                        ],
+                        'actions' => [],
+                    ],
+                ];
+            }
+
+            $intent['entity_id'] = $explicitId;
+
             return ['resolved' => true, 'intent' => $intent];
         }
 
@@ -53,5 +85,32 @@ final class EntityResolver
                 'actions' => [],
             ],
         ];
+    }
+
+    /**
+     * If the user names a numeric job id in text, return it; otherwise null (ambiguous / missing).
+     */
+    private function extractExplicitJobIdFromMessage(string $message): ?int
+    {
+        if ($message === '') {
+            return null;
+        }
+        if (preg_match('/\bMark\s+job\s+(\d+)\s+/iu', $message, $m) === 1) {
+            return (int) $m[1];
+        }
+        if (preg_match('/(?:order|job)\s*#?\s*(\d+)/iu', $message, $m) === 1) {
+            return (int) $m[1];
+        }
+        if (preg_match('/#\s*(\d+)/u', $message, $m) === 1) {
+            return (int) $m[1];
+        }
+        if (preg_match('/\b(?:mark|set)\s+(?:the\s+)?(?:order|job)\s+(\d+)\b/iu', $message, $m) === 1) {
+            return (int) $m[1];
+        }
+        if (preg_match('/\b(?:order|job)\s+(\d+)\s+(?:as|to)\b/iu', $message, $m) === 1) {
+            return (int) $m[1];
+        }
+
+        return null;
     }
 }

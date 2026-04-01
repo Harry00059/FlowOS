@@ -18,6 +18,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -377,153 +378,163 @@ class JobService
 
         $divMap = $this->divisionCodeToId();
 
-        $query = DB::table('jobs as j')
-            ->leftJoin('customers as c', 'c.id', '=', 'j.customer_id')
-            ->leftJoin('divisions as d', 'd.id', '=', 'j.division_id')
-            ->where(function ($inner) use ($empId): void {
-                $inner->where('j.assigned_to', $empId)->orWhere('j.created_by', $empId);
-            });
+        try {
+            $query = DB::table('jobs as j')
+                ->leftJoin('customers as c', 'c.id', '=', 'j.customer_id')
+                ->leftJoin('divisions as d', 'd.id', '=', 'j.division_id')
+                ->where(function ($inner) use ($empId): void {
+                    $inner->where('j.assigned_to', $empId)->orWhere('j.created_by', $empId);
+                });
 
-        if (Schema::hasTable('job_notes')) {
-            $notesSub = DB::table('job_notes')
-                ->selectRaw("job_id,
+            if (Schema::hasTable('job_notes')) {
+                $notesSub = DB::table('job_notes')
+                    ->selectRaw("job_id,
                     SUM(note_type = 'parts' AND is_resolved = 0) AS parts,
                     SUM(note_type = 'payment' AND is_resolved = 0) AS payment,
                     SUM(note_type = 'followup' AND is_resolved = 0) AS followup")
-                ->groupBy('job_id');
-            $query->leftJoinSub($notesSub, 'notes', function ($join): void {
-                $join->on('notes.job_id', '=', 'j.id');
-            });
-        }
-
-        if ($search !== '') {
-            if (preg_match('/^(GC|CP|DC|AU)-/i', $search) === 1) {
-                $query->where('j.job_number', strtoupper($search));
-            } else {
-                $like = '%'.$search.'%';
-                $query->where(function ($q) use ($like): void {
-                    $q->where('j.job_number', 'like', $like)
-                        ->orWhere('c.name', 'like', $like)
-                        ->orWhere('j.service_type', 'like', $like);
+                    ->groupBy('job_id');
+                $query->leftJoinSub($notesSub, 'notes', function ($join): void {
+                    $join->on('notes.job_id', '=', 'j.id');
                 });
             }
-        }
 
-        if ($status !== '' && in_array($status, sst_job_allowed_statuses(), true)) {
-            $query->where('j.status', $status);
-        }
+            if ($search !== '') {
+                if (preg_match('/^(GC|CP|DC|AU)-/i', $search) === 1) {
+                    $query->where('j.job_number', strtoupper($search));
+                } else {
+                    $like = '%'.$search.'%';
+                    $query->where(function ($q) use ($like): void {
+                        $q->where('j.job_number', 'like', $like)
+                            ->orWhere('c.name', 'like', $like)
+                            ->orWhere('j.service_type', 'like', $like);
+                    });
+                }
+            }
 
-        if ($division !== '' && in_array($division, self::ALLOWED_DIV_CODES, true) && isset($divMap[$division])) {
-            $query->where('j.division_id', $divMap[$division]);
-        }
+            if ($status !== '' && in_array($status, sst_job_allowed_statuses(), true)) {
+                $query->where('j.status', $status);
+            }
 
-        if ($noteType !== '' && Schema::hasTable('job_notes')) {
-            $query->whereExists(function ($q) use ($noteType): void {
-                $q->selectRaw('1')
-                    ->from('job_notes as jn')
-                    ->whereColumn('jn.job_id', 'j.id')
-                    ->where('jn.note_type', $noteType)
-                    ->where('jn.is_resolved', 0);
-            });
-        }
+            if ($division !== '' && in_array($division, self::ALLOWED_DIV_CODES, true) && isset($divMap[$division])) {
+                $query->where('j.division_id', $divMap[$division]);
+            }
 
-        $total = (clone $query)->count('j.id');
+            if ($noteType !== '' && Schema::hasTable('job_notes')) {
+                $query->whereExists(function ($q) use ($noteType): void {
+                    $q->selectRaw('1')
+                        ->from('job_notes as jn')
+                        ->whereColumn('jn.job_id', 'j.id')
+                        ->where('jn.note_type', $noteType)
+                        ->where('jn.is_resolved', 0);
+                });
+            }
 
-        $totalPages = max(1, (int) ceil($total / self::PER_PAGE));
-        $page = min($page, $totalPages);
-        $offset = ($page - 1) * self::PER_PAGE;
+            $total = (clone $query)->count('j.id');
 
-        if (Schema::hasTable('job_notes')) {
-            $query->select([
-                'j.*',
-                'c.name as customer_name',
-                'c.mobile',
-                'c.area',
-                'd.short_code',
-                'd.name as division_name',
-                DB::raw('COALESCE(notes.parts, 0) AS parts'),
-                DB::raw('COALESCE(notes.payment, 0) AS payment'),
-                DB::raw('COALESCE(notes.followup, 0) AS followup'),
+            $totalPages = max(1, (int) ceil($total / self::PER_PAGE));
+            $page = min($page, $totalPages);
+            $offset = ($page - 1) * self::PER_PAGE;
+
+            if (Schema::hasTable('job_notes')) {
+                $query->select([
+                    'j.*',
+                    'c.name as customer_name',
+                    'c.mobile',
+                    'c.area',
+                    'd.short_code',
+                    'd.name as division_name',
+                    DB::raw('COALESCE(notes.parts, 0) AS parts'),
+                    DB::raw('COALESCE(notes.payment, 0) AS payment'),
+                    DB::raw('COALESCE(notes.followup, 0) AS followup'),
+                ]);
+            } else {
+                $query->select([
+                    'j.*',
+                    'c.name as customer_name',
+                    'c.mobile',
+                    'c.area',
+                    'd.short_code',
+                    'd.name as division_name',
+                ]);
+            }
+
+            match ($sort) {
+                'oldest' => $query->orderBy('j.created_at')->orderBy('j.id'),
+                'status' => $query->orderByRaw(
+                    'FIELD(j.status, "Pending", "In Progress", "On Hold", "Completed", "Delivered", "Cancelled")'
+                ),
+                'priority' => $query->orderByRaw('FIELD(j.priority, "urgent", "high", "normal", "low")'),
+                default => $query->orderByDesc('j.created_at')->orderByDesc('j.id'),
+            };
+
+            /** @var Collection<int, object> $jobs */
+            $jobs = $query->offset($offset)->limit(self::PER_PAGE)->get();
+            $this->decorateEmployeeJobsIndexRows($jobs);
+
+            $paginator = new LengthAwarePaginator(
+                $jobs,
+                $total,
+                self::PER_PAGE,
+                $page,
+                [
+                    'path' => $request->url(),
+                    'pageName' => 'page',
+                    'query' => $request->query(),
+                ]
+            );
+
+            $stats = $this->loadMyJobStats($empId);
+
+            $noteTypeLabels = [
+                'customer' => 'Customer notes',
+                'parts' => 'Parts notes',
+                'followup' => 'Follow-up notes',
+                'payment' => 'Payment notes',
+                'access' => 'Access notes',
+            ];
+
+            $panelId = max(0, (int) $request->query('panel', 0));
+            $panelJob = $panelId > 0 ? $this->briefJobForPanel($panelId, $empId) : null;
+
+            $stubId = 999_999_999;
+
+            return array_merge([
+                'shellNav' => $adminNav,
+                'paginator' => $paginator->toArray(),
+                'jobs' => $jobs->map(fn ($j) => (array) json_decode(json_encode($j), true))->values()->all(),
+                'total' => $total,
+                'stats' => $stats,
+                'search' => $search,
+                'status' => $status,
+                'division' => $division,
+                'noteType' => $noteType,
+                'sort' => $sort,
+                'allowedStatuses' => sst_job_allowed_statuses(),
+                'noteTypeLabels' => $noteTypeLabels,
+                'hasMultipleCreate' => $hasMultipleCreate,
+                'canQuickBill' => $canQuickBill,
+                'canCctv' => $canCctv,
+                'canWedding' => $canWedding,
+                'canOtherPrinting' => $canOtherPrinting,
+                'canNormalInvoice' => $canNormalInvoice,
+                'mobileNavActive' => 'jobs',
+                'panelJobId' => $panelId,
+                'panelJob' => $panelJob,
+                'jobShowUrlTpl' => str_replace((string) $stubId, '__ID__', route('employee.jobs.show', ['job' => $stubId])),
+                'features' => [
+                    'jobs_enabled' => true,
+                    'has_approved_at' => Schema::hasColumn('jobs', 'approved_at'),
+                ],
+            ], $this->employeeJobsIndexPresentation($stats, $total, $search, $status, $division, $noteType, $noteTypeLabels, $paginator));
+        } catch (\Throwable $e) {
+            Log::warning('flowos.execution_issue', [
+                'context' => 'JobService::employeeIndexPayload',
+                'error' => $e->getMessage(),
+                'exception' => $e::class,
             ]);
-        } else {
-            $query->select([
-                'j.*',
-                'c.name as customer_name',
-                'c.mobile',
-                'c.area',
-                'd.short_code',
-                'd.name as division_name',
-            ]);
+
+            return $this->emptyPayload($request, $adminNav, $hasMultipleCreate, $canCctv, $canWedding, $canOtherPrinting, $canNormalInvoice, $canQuickBill);
         }
-
-        match ($sort) {
-            'oldest' => $query->orderBy('j.created_at')->orderBy('j.id'),
-            'status' => $query->orderByRaw(
-                'FIELD(j.status, "Pending", "In Progress", "On Hold", "Completed", "Delivered", "Cancelled")'
-            ),
-            'priority' => $query->orderByRaw('FIELD(j.priority, "urgent", "high", "normal", "low")'),
-            default => $query->orderByDesc('j.created_at')->orderByDesc('j.id'),
-        };
-
-        /** @var Collection<int, object> $jobs */
-        $jobs = $query->offset($offset)->limit(self::PER_PAGE)->get();
-        $this->decorateEmployeeJobsIndexRows($jobs);
-
-        $paginator = new LengthAwarePaginator(
-            $jobs,
-            $total,
-            self::PER_PAGE,
-            $page,
-            [
-                'path' => $request->url(),
-                'pageName' => 'page',
-                'query' => $request->query(),
-            ]
-        );
-
-        $stats = $this->loadMyJobStats($empId);
-
-        $noteTypeLabels = [
-            'customer' => 'Customer notes',
-            'parts' => 'Parts notes',
-            'followup' => 'Follow-up notes',
-            'payment' => 'Payment notes',
-            'access' => 'Access notes',
-        ];
-
-        $panelId = max(0, (int) $request->query('panel', 0));
-        $panelJob = $panelId > 0 ? $this->briefJobForPanel($panelId, $empId) : null;
-
-        $stubId = 999_999_999;
-
-        return array_merge([
-            'shellNav' => $adminNav,
-            'paginator' => $paginator->toArray(),
-            'jobs' => $jobs->map(fn ($j) => (array) json_decode(json_encode($j), true))->values()->all(),
-            'total' => $total,
-            'stats' => $stats,
-            'search' => $search,
-            'status' => $status,
-            'division' => $division,
-            'noteType' => $noteType,
-            'sort' => $sort,
-            'allowedStatuses' => sst_job_allowed_statuses(),
-            'noteTypeLabels' => $noteTypeLabels,
-            'hasMultipleCreate' => $hasMultipleCreate,
-            'canQuickBill' => $canQuickBill,
-            'canCctv' => $canCctv,
-            'canWedding' => $canWedding,
-            'canOtherPrinting' => $canOtherPrinting,
-            'canNormalInvoice' => $canNormalInvoice,
-            'mobileNavActive' => 'jobs',
-            'panelJobId' => $panelId,
-            'panelJob' => $panelJob,
-            'jobShowUrlTpl' => str_replace((string) $stubId, '__ID__', route('employee.jobs.show', ['job' => $stubId])),
-            'features' => [
-                'jobs_enabled' => true,
-                'has_approved_at' => Schema::hasColumn('jobs', 'approved_at'),
-            ],
-        ], $this->employeeJobsIndexPresentation($stats, $total, $search, $status, $division, $noteType, $noteTypeLabels, $paginator));
     }
 
     /**

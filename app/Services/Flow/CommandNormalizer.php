@@ -246,6 +246,7 @@ final class CommandNormalizer
 
         $intentStr = $this->deriveIntentLabel($flowIntent, $raw);
         $intentStr = $this->applyContractIntentOverride($message, $entities, $statusContract, $intentStr, $canonicalHint);
+        $entities = $this->mergeCreateIntentSeedsFromFlow($flowIntent, $intentStr, $entities);
 
         $amountOut = null;
         if ($pAmount !== null && $pAmount !== '' && is_numeric($pAmount)) {
@@ -286,6 +287,13 @@ final class CommandNormalizer
                 'customer' => $entities['customer'] ?? null,
                 'amount' => $entities['amount'] ?? null,
                 'job_id' => $entities['job_id'] ?? null,
+                'name' => $entities['name'] ?? null,
+                'phone' => $entities['phone'] ?? null,
+                'address' => $entities['address'] ?? null,
+                'customer_id' => $entities['customer_id'] ?? null,
+                'customer_name' => $entities['customer_name'] ?? null,
+                'job_type' => $entities['job_type'] ?? null,
+                'event_date' => $entities['event_date'] ?? null,
             ], static fn (mixed $v): bool => $v !== null && $v !== ''),
             'status' => $statusContract,
             'normalized_status' => $normalizedStatusEnum,
@@ -381,6 +389,12 @@ final class CommandNormalizer
      */
     private function applyContractIntentOverride(string $message, array $entities, ?string $statusContract, string $intentStr, ?string $canonicalStatusHint): string
     {
+        if (preg_match('/\b(?:add|create)\s+customer\b/iu', $message)) {
+            return 'create_customer';
+        }
+        if (preg_match('/\bcreate\s+job\s+for\b/iu', $message)) {
+            return 'create_job';
+        }
         if (preg_match('/create\s+invoice/iu', $message)) {
             return 'create_invoice';
         }
@@ -409,6 +423,61 @@ final class CommandNormalizer
         }
 
         return $intentStr;
+    }
+
+    /**
+     * Seeds Conductor entities from FlowLogos fallback rows (CREATE_* intents).
+     *
+     * @param  array{customer?: string, amount?: float|int, job_id?: string, name?: string, phone?: string, address?: string, customer_id?: int, customer_name?: string, job_type?: string, event_date?: string}  $entities
+     * @return array{customer?: string, amount?: float|int, job_id?: string, name?: string, phone?: string, address?: string, customer_id?: int, customer_name?: string, job_type?: string, event_date?: string}
+     */
+    private function mergeCreateIntentSeedsFromFlow(FlowIntentResult $flowIntent, string $intentStr, array $entities): array
+    {
+        if ($flowIntent->intents === []) {
+            return $entities;
+        }
+        $row = $flowIntent->intents[0];
+        $type = (string) ($row['type'] ?? '');
+        $data = isset($row['data']) && is_array($row['data']) ? $row['data'] : [];
+
+        if (str_contains($intentStr, 'create_customer') && $type === 'CREATE_CUSTOMER') {
+            $n = trim((string) ($data['name'] ?? ''));
+            if ($n !== '') {
+                $entities['name'] = $n;
+                if (! isset($entities['customer']) || trim((string) $entities['customer']) === '') {
+                    $entities['customer'] = $n;
+                }
+            }
+            $p = trim((string) ($data['phone'] ?? ''));
+            if ($p !== '') {
+                $entities['phone'] = $p;
+            }
+            $a = trim((string) ($data['address'] ?? ''));
+            if ($a !== '') {
+                $entities['address'] = $a;
+            }
+        }
+
+        if (str_contains($intentStr, 'create_job') && $type === 'CREATE_JOB') {
+            $cid = (int) ($data['customer_id'] ?? 0);
+            if ($cid > 0) {
+                $entities['customer_id'] = $cid;
+            }
+            $cn = trim((string) ($data['customer_name'] ?? ''));
+            if ($cn !== '') {
+                $entities['customer_name'] = $cn;
+            }
+            $jt = trim((string) ($data['job_type'] ?? ''));
+            if ($jt !== '') {
+                $entities['job_type'] = $jt;
+            }
+            $ed = trim((string) ($data['event_date'] ?? ''));
+            if ($ed !== '') {
+                $entities['event_date'] = $ed;
+            }
+        }
+
+        return $entities;
     }
 
     /**
@@ -533,6 +602,21 @@ final class CommandNormalizer
             && isset($entities['customer'])
             && trim((string) $entities['customer']) !== '') {
             return max($conf, 0.65);
+        }
+
+        if ($intentStr === 'create_customer'
+            && trim((string) ($entities['name'] ?? '')) !== ''
+            && trim((string) ($entities['phone'] ?? '')) !== '') {
+            return max($conf, 0.9);
+        }
+
+        if ($intentStr === 'create_job'
+            && trim((string) ($entities['job_type'] ?? '')) !== ''
+            && (
+                ((int) ($entities['customer_id'] ?? 0)) > 0
+                || trim((string) ($entities['customer_name'] ?? '')) !== ''
+            )) {
+            return max($conf, 0.9);
         }
 
         if ($intentStr === 'update_status'

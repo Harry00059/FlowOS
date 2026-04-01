@@ -90,13 +90,15 @@ class DashboardController extends Controller
 
     private function countUnapprovedToday(string $today, string $cutoff): int
     {
-        if (! Schema::hasTable('jobs')) {
+        if (! Schema::hasTable('jobs') || ! Schema::hasColumn('jobs', 'admin_approved')) {
             return 0;
         }
 
+        $jobDate = $this->jobBusinessDateForWhere();
+
         return (int) DB::table('jobs')
-            ->whereRaw('DATE(COALESCE(start_time, created_at)) = ?', [$today])
-            ->whereRaw('DATE(COALESCE(start_time, created_at)) >= ?', [$cutoff])
+            ->whereRaw("{$jobDate} = ?", [$today])
+            ->whereRaw("{$jobDate} >= ?", [$cutoff])
             ->whereRaw('COALESCE(admin_approved, 0) = 0')
             ->count();
     }
@@ -149,21 +151,24 @@ class DashboardController extends Controller
         $activeEmployeesToday = 0;
 
         if (Schema::hasTable('jobs')) {
+            $jobDate = $this->jobBusinessDateForWhere();
+            $completedDate = $this->jobCompletedDateForWhere();
+
             $jobsToday = (int) DB::table('jobs')
-                ->whereRaw('DATE(COALESCE(start_time, created_at)) = ?', [$today])
-                ->whereRaw('DATE(COALESCE(start_time, created_at)) >= ?', [$cutoff])
+                ->whereRaw("{$jobDate} = ?", [$today])
+                ->whereRaw("{$jobDate} >= ?", [$cutoff])
                 ->count();
 
             $jobsCompletedWeek = (int) DB::table('jobs')
                 ->whereIn('status', ['Completed', 'Delivered'])
-                ->whereRaw('DATE(COALESCE(start_time, updated_at)) >= ?', [$weekStart])
-                ->whereRaw('DATE(COALESCE(start_time, updated_at)) >= ?', [$cutoff])
+                ->whereRaw("{$completedDate} >= ?", [$weekStart])
+                ->whereRaw("{$completedDate} >= ?", [$cutoff])
                 ->count();
 
             $customersWeek = (int) DB::table('jobs')
                 ->whereNotNull('customer_id')
-                ->whereRaw('DATE(COALESCE(start_time, created_at)) >= ?', [$weekStart])
-                ->whereRaw('DATE(COALESCE(start_time, created_at)) >= ?', [$cutoff])
+                ->whereRaw("{$jobDate} >= ?", [$weekStart])
+                ->whereRaw("{$jobDate} >= ?", [$cutoff])
                 ->selectRaw('COUNT(DISTINCT customer_id) as c')
                 ->value('c');
         }
@@ -187,13 +192,15 @@ class DashboardController extends Controller
             return [];
         }
 
+        $jobDateJ = $this->jobBusinessDateForWhere('j');
+
         $rows = DB::table('divisions as d')
-            ->leftJoin('jobs as j', function ($join) use ($cutoff) {
+            ->leftJoin('jobs as j', function ($join) use ($cutoff, $jobDateJ) {
                 $join->on('j.division_id', '=', 'd.id')
                     ->where('j.status', 'Pending')
-                    ->whereRaw('DATE(COALESCE(j.start_time, j.created_at)) >= ?', [$cutoff]);
+                    ->whereRaw("{$jobDateJ} >= ?", [$cutoff]);
             })
-            ->where('d.status', 'active')
+            ->when(Schema::hasColumn('divisions', 'status'), fn ($q) => $q->where('d.status', 'active'))
             ->groupBy('d.id', 'd.short_code', 'd.name')
             ->orderBy('d.id')
             ->selectRaw('d.short_code, d.name, COUNT(j.id) as pending')
@@ -221,10 +228,13 @@ class DashboardController extends Controller
             return null;
         }
 
+        $jobDateJ = $this->jobBusinessDateForWhere('j');
+
         $row = DB::table('jobs as j')
             ->join('divisions as d', 'j.division_id', '=', 'd.id')
+            ->when(Schema::hasColumn('divisions', 'status'), fn ($q) => $q->where('d.status', 'active'))
             ->where('j.status', 'Pending')
-            ->whereRaw('DATE(COALESCE(j.start_time, j.created_at)) >= ?', [$cutoff])
+            ->whereRaw("{$jobDateJ} >= ?", [$cutoff])
             ->groupBy('j.division_id', 'd.short_code', 'd.name')
             ->orderByRaw('COUNT(*) DESC')
             ->selectRaw('d.short_code, d.name, COUNT(*) as cnt')
@@ -250,7 +260,7 @@ class DashboardController extends Controller
         }
 
         $divisions = DB::table('divisions')
-            ->where('status', 'active')
+            ->when(Schema::hasColumn('divisions', 'status'), fn ($q) => $q->where('status', 'active'))
             ->orderBy('id')
             ->get();
 
@@ -288,7 +298,7 @@ class DashboardController extends Controller
         }
 
         $divisions = DB::table('divisions')
-            ->where('status', 'active')
+            ->when(Schema::hasColumn('divisions', 'status'), fn ($q) => $q->where('status', 'active'))
             ->orderBy('id')
             ->select('id', 'short_code', 'name')
             ->get()
@@ -301,11 +311,13 @@ class DashboardController extends Controller
         $recentByDivision = [];
         foreach ($divisions as $div) {
             $code = strtolower((string) $div->short_code);
+            $orderDate = $this->jobBusinessDatetimeOrderExpr('j');
+
             $jobs = DB::table('jobs as j')
                 ->leftJoin('customers as c', 'j.customer_id', '=', 'c.id')
                 ->leftJoin('divisions as d', 'j.division_id', '=', 'd.id')
                 ->where('j.division_id', $div->id)
-                ->orderByRaw('COALESCE(j.start_time, j.created_at) DESC')
+                ->orderByRaw("{$orderDate} DESC")
                 ->orderByDesc('j.id')
                 ->limit(5)
                 ->select([
@@ -325,5 +337,48 @@ class DashboardController extends Controller
         }
 
         return $recentByDivision;
+    }
+
+    /**
+     * DATE(...) for job "business day" filters — uses start_time only when the column exists.
+     */
+    private function jobBusinessDateForWhere(string $alias = ''): string
+    {
+        $prefix = $alias === '' ? '' : $alias.'.';
+
+        if (Schema::hasColumn('jobs', 'start_time')) {
+            return 'DATE(COALESCE('.$prefix.'start_time, '.$prefix.'created_at))';
+        }
+
+        return 'DATE('.$prefix.'created_at)';
+    }
+
+    /**
+     * DATE(...) for completed-job week filters — uses start_time only when present; falls back if updated_at is missing.
+     */
+    private function jobCompletedDateForWhere(string $alias = ''): string
+    {
+        $prefix = $alias === '' ? '' : $alias.'.';
+
+        if (! Schema::hasColumn('jobs', 'updated_at')) {
+            return 'DATE('.$prefix.'created_at)';
+        }
+
+        if (Schema::hasColumn('jobs', 'start_time')) {
+            return 'DATE(COALESCE('.$prefix.'start_time, '.$prefix.'updated_at))';
+        }
+
+        return 'DATE('.$prefix.'updated_at)';
+    }
+
+    private function jobBusinessDatetimeOrderExpr(string $alias): string
+    {
+        $prefix = $alias.'.';
+
+        if (Schema::hasColumn('jobs', 'start_time')) {
+            return 'COALESCE('.$prefix.'start_time, '.$prefix.'created_at)';
+        }
+
+        return $prefix.'created_at';
     }
 }

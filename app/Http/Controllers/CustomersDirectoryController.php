@@ -143,16 +143,30 @@ class CustomersDirectoryController extends Controller
             default => 'c.name ASC',
         };
 
-        $listQuery = (clone $base)->select([
+        $listSelect = [
             'c.id',
             'c.name',
             'c.mobile',
-            'c.mobile2',
-            'c.email',
-            'c.area',
-            'c.division_id',
-            'c.created_at',
-        ]);
+        ];
+        if (Schema::hasColumn('customers', 'mobile2')) {
+            $listSelect[] = 'c.mobile2';
+        } else {
+            $listSelect[] = DB::raw('NULL as mobile2');
+        }
+        if (Schema::hasColumn('customers', 'email')) {
+            $listSelect[] = 'c.email';
+        } else {
+            $listSelect[] = DB::raw('NULL as email');
+        }
+        if (Schema::hasColumn('customers', 'area')) {
+            $listSelect[] = 'c.area';
+        } else {
+            $listSelect[] = DB::raw('NULL as area');
+        }
+        $listSelect[] = 'c.division_id';
+        $listSelect[] = 'c.created_at';
+
+        $listQuery = (clone $base)->select($listSelect);
 
         if (Schema::hasTable('jobs')) {
             $jobStats = DB::table('jobs')

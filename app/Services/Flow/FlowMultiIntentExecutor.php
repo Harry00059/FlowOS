@@ -7,9 +7,9 @@ namespace App\Services\Flow;
 use App\Models\Employee;
 use App\Models\FlowIntent;
 use App\Models\FlowIntentAction;
-use App\Services\FlowLogos\IntentValidator;
 use App\Services\FlowchatEmbedService;
-use App\Services\Kairon\FlowChatExecutionPipeline;
+use App\Services\FlowCrew\FlowCrewOrchestrator;
+use App\Services\FlowLogos\IntentValidator;
 use App\Services\Kairon\KaironDecision;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -20,7 +20,7 @@ final class FlowMultiIntentExecutor
         private readonly FlowIntentService $flowIntentService,
         private readonly IntentValidator $validator,
         private readonly FlowchatEmbedService $flowchatEmbedService,
-        private readonly FlowChatExecutionPipeline $chatExecutionPipeline,
+        private readonly FlowCrewOrchestrator $flowCrewOrchestrator,
     ) {}
 
     /**
@@ -84,7 +84,7 @@ final class FlowMultiIntentExecutor
                 }
 
                 $subPack = $this->conductorPackForIntent($intent, $legacy, $pack);
-                $response = $this->chatExecutionPipeline->run($user, $legacy, $request, $subPack, $rawMessage);
+                $response = $this->flowCrewOrchestrator->handle($user, $legacy, $request, $subPack, $rawMessage)->response;
                 $ok = ($response['type'] ?? '') !== 'error';
                 if ($ok) {
                     $anySuccess = true;
@@ -162,12 +162,12 @@ final class FlowMultiIntentExecutor
                 );
             }
 
-            if (in_array((string) ($legacy['intent'] ?? ''), ['GET_ORDERS', 'GET_PENDING'], true)) {
+            if (in_array((string) ($legacy['intent'] ?? ''), ['GET_ORDERS', 'GET_PENDING', 'GET_INVOICES'], true)) {
                 continue;
             }
 
             $subPack = $this->conductorPackForIntent($intent, $legacy, $pack);
-            $decision = $this->chatExecutionPipeline->preflightDecision($user, $legacy, $request, $subPack, $rawMessage);
+            $decision = $this->flowCrewOrchestrator->preflight($user, $legacy, $request, $subPack, $rawMessage);
             if ($decision->isApproved()) {
                 $safeTypes[] = $type;
 

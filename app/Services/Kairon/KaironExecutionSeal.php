@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Kairon;
 
+use App\Services\Flow\ExecutionSealAssertion;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -18,6 +19,7 @@ final class KaironExecutionSeal
 
     /**
      * @template T
+     *
      * @param  callable(): T  $callback
      * @return T
      */
@@ -61,6 +63,25 @@ final class KaironExecutionSeal
     public function scopeId(): ?string
     {
         return $this->activeScopeId;
+    }
+
+    /**
+     * Stamp payload so downstream executors can assert {@see ExecutionSealAssertion}
+     * before performing work (FlowCrew v1.1).
+     *
+     * @param  array{intent:string,entity:string,entity_id:int|null,payload:array<string,mixed>,confidence:float}  $legacyIntent
+     */
+    public function stampLegacyIntentForExecution(array &$legacyIntent): void
+    {
+        if (! isset($legacyIntent['payload']) || ! is_array($legacyIntent['payload'])) {
+            $legacyIntent['payload'] = [];
+        }
+
+        $legacyIntent['payload']['_seal'] = [
+            'approved' => true,
+            'seal_id' => (string) Str::ulid(),
+            'timestamp' => now()->toIso8601String(),
+        ];
     }
 
     private function strictEnabled(): bool

@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Employee;
 
 use App\Http\Controllers\Controller;
+use App\Models\Employee;
+use App\Services\FlowCrew\FlowCrewUiMutationRecorder;
+use App\Services\Kairon\Commands\SoftDeleteInvoiceCommand;
+use App\Services\Kairon\KaironExecutionSeal;
+use App\Services\Kairon\KaironGate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +21,12 @@ use Illuminate\Support\Facades\Schema;
  */
 class InvoiceSoftDeleteController extends Controller
 {
+    public function __construct(
+        private readonly KaironGate $gate,
+        private readonly KaironExecutionSeal $seal,
+        private readonly FlowCrewUiMutationRecorder $recorder,
+    ) {}
+
     public function __invoke(Request $request, int $invoice): RedirectResponse
     {
         $toDashboard = fn (): RedirectResponse => redirect()->route('employee.dashboard');
@@ -44,33 +55,65 @@ class InvoiceSoftDeleteController extends Controller
             return $toDashboard()->with('error', 'Invoice has payments recorded. It cannot be deleted.');
         }
 
+        $cmd = new SoftDeleteInvoiceCommand($empId, $invoice);
+        $decision = $this->gate->approve($cmd);
+        if (! $decision->isApproved()) {
+            return $toDashboard()->with(
+                'error',
+                $decision->reason !== '' ? $decision->reason : 'This action was blocked.',
+            );
+        }
+
         try {
-            $update = ['is_deleted' => 1];
-            if (Schema::hasColumn('invoices', 'updated_at')) {
-                $update['updated_at'] = now();
-            }
+            $result = $this->seal->runAuthorized(function () use ($toDashboard, $invoice, $inv): array {
+                $update = ['is_deleted' => 1];
+                if (Schema::hasColumn('invoices', 'updated_at')) {
+                    $update['updated_at'] = now();
+                }
 
-            $affected = DB::table('invoices')
-                ->where('id', $invoice)
-                ->where(function ($q) {
-                    $q->where('amount_paid', 0)->orWhereNull('amount_paid');
-                })
-                ->update($update);
+                $affected = DB::table('invoices')
+                    ->where('id', $invoice)
+                    ->where(function ($q) {
+                        $q->where('amount_paid', 0)->orWhereNull('amount_paid');
+                    })
+                    ->update($update);
 
-            if ($affected !== 1) {
-                return $toDashboard()->with('error', 'Invoice could not be deleted. Please try again.');
-            }
+                if ($affected !== 1) {
+                    return ['ok' => false, 'redirect' => $toDashboard()->with('error', 'Invoice could not be deleted. Please try again.')];
+                }
 
-            sst_refresh_jobs_after_invoice((int) ($inv['job_id'] ?? 0));
+                sst_refresh_jobs_after_invoice((int) ($inv['job_id'] ?? 0));
 
-            $this->logActivity($request, $empId, $invoice);
-
-            return $toDashboard()->with('success', 'Invoice deleted.');
+                return ['ok' => true, 'redirect' => $toDashboard()->with('success', 'Invoice deleted.')];
+            });
         } catch (\Throwable $e) {
             report($e);
 
             return $toDashboard()->with('error', 'Invoice could not be deleted. Please try again.');
         }
+
+        $user = $request->user();
+        if (
+            ($result['ok'] ?? false)
+            && $user instanceof Employee
+        ) {
+            $this->recorder->recordSuccessfulUiMutation(
+                $user,
+                $request,
+                FlowCrewUiMutationRecorder::legacyIntentForInvoiceSoftDelete($empId, $invoice),
+                'Invoice soft-deleted',
+                ['invoice_id' => $invoice],
+            );
+        }
+
+        /** @var RedirectResponse $redirect */
+        $redirect = $result['redirect'] ?? $toDashboard()->with('error', 'Invoice could not be deleted. Please try again.');
+
+        if (($result['ok'] ?? false)) {
+            $this->logActivity($request, $empId, $invoice);
+        }
+
+        return $redirect;
     }
 
     /**

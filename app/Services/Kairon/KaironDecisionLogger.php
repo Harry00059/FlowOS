@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Kairon;
 
 use App\Services\Kairon\Commands\KaironCommand;
+use Illuminate\Support\Facades\Log;
 
 final class KaironDecisionLogger
 {
@@ -38,6 +39,6 @@ final class KaironDecisionLogger
             'kairon_status' => $decision->status,
         ], $extra);
 
-        \Illuminate\Support\Facades\Log::channel(config('kairon.log_channel', 'stack'))->info('kairon.decision', $payload);
+        Log::channel(config('kairon.log_channel', 'stack'))->info('kairon.decision', $payload);
     }
 }

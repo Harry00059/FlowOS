@@ -20,6 +20,8 @@ final class FlowConductor
      */
     private const INTENT_MAP = [
         'create_invoice' => ['IONA', 'Kairon', 'Aeron', 'FlowApex'],
+        'create_customer' => ['IONA', 'Kairon', 'Aeron', 'FlowApex'],
+        'create_job' => ['IONA', 'Kairon', 'Aeron', 'FlowOps'],
         'record_payment' => ['Kairon', 'Aeron', 'FlowApex'],
         'update_status' => ['Kairon', 'Aeron', 'FlowOps'],
     ];
@@ -32,6 +34,8 @@ final class FlowConductor
     private const INTENT_FRAGMENT_TO_FLOW_KEY = [
         'create_invoice' => 'create_invoice',
         'invoice' => 'create_invoice',
+        'create_customer' => 'create_customer',
+        'create_job' => 'create_job',
         'record_payment' => 'record_payment',
         'payment_update' => 'record_payment',
         'payment' => 'record_payment',
@@ -96,7 +100,7 @@ final class FlowConductor
     }
 
     /**
-     * @return list<?string>  Per-flow-key missing-field reason, or null if OK
+     * @return list<?string> Per-flow-key missing-field reason, or null if OK
      */
     public static function preValidationReasons(string $flowKey, array $normalized): ?string
     {
@@ -104,6 +108,7 @@ final class FlowConductor
             'create_invoice' => self::hasNonEmptyString($normalized['entities']['customer'] ?? null)
                 ? null
                 : 'Missing customer',
+            'create_customer', 'create_job' => null,
             'update_status' => self::hasNonEmptyString($normalized['status'] ?? null)
                 || self::hasNonEmptyString($normalized['entities']['job_id'] ?? null)
                 ? null
@@ -381,7 +386,7 @@ final class FlowConductor
     }
 
     /**
-     * @return ?string  Reason to block execution, or null
+     * @return ?string Reason to block execution, or null
      */
     private function recordPaymentExecutionGuards(string $flowKey, array $normalized): ?string
     {

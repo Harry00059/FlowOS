@@ -9,21 +9,18 @@ use Illuminate\Http\Request;
 /**
  * Default sidebar rail for Inertia pages (Phase 2). Page-specific props named `shellNav` override this merge.
  *
- * `shellNavAi` — FlowOS AI section (below primary nav); empty until features are wired.
+ * `shellNavAi` — Optional secondary rail (e.g. future AI-only links). Oracle lives in the primary sidebar as “Flow OS”.
  */
 final class InertiaShellNav
 {
     /**
-     * Future FlowOS AI links (same shape as {@see self::forRequest()} items).
+     * Secondary AI rail items. Empty by default so the shell is one nav story (Flow OS is on {@see AdminSidebarNav} / employee / accountant).
      *
      * @return list<array{href: string, label: string, active: bool, icon: string}>
      */
     public static function aiItemsForRequest(Request $request): array
     {
-        $user = $request->user();
-        if ($user === null) {
-            return [];
-        }
+        unset($request);
 
         return [];
     }
@@ -59,6 +56,7 @@ final class InertiaShellNav
 
         return match (true) {
             $routeName === 'admin.dashboard' => 'dashboard',
+            $routeName === 'flowos.oracle' => 'flowos',
             $routeName === 'admin.jobs.index' => 'jobs',
             str_starts_with((string) $routeName, 'admin.customers.') => 'customers',
             $routeName === 'invoices.index' => 'invoices',
@@ -82,6 +80,7 @@ final class InertiaShellNav
 
         return match (true) {
             $routeName === 'employee.dashboard' => 'dashboard',
+            $routeName === 'flowos.oracle' => 'flowos',
             str_starts_with((string) $routeName, 'employee.jobs.') => 'jobs',
             $routeName === 'invoices.index' => 'invoices',
             str_starts_with((string) $routeName, 'employee.expenses.') => 'expenses',
@@ -103,6 +102,7 @@ final class InertiaShellNav
 
         return match (true) {
             str_starts_with((string) $routeName, 'accountant.dashboard') => 'dashboard',
+            $routeName === 'flowos.oracle' => 'flowos',
             str_starts_with((string) $routeName, 'accountant.customers.') => 'customers',
             $routeName === 'invoices.index' => 'invoices',
             default => null,

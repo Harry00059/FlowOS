@@ -20,6 +20,8 @@ export const SHELL_NAV_ICON_MAP = {
     team: 'pi pi-users',
     logout: 'pi pi-sign-out',
     password: 'pi pi-key',
+    /** FlowOS Oracle / Flow crew observability UI */
+    oracle: 'pi pi-bolt',
 };
 
 /** Section display order for grouped nav */
@@ -50,6 +52,7 @@ const ICON_TO_SECTION = {
     settings: 'System',
     key: 'System',
     password: 'System',
+    oracle: 'Workspace',
 };
 
 export const PINS_STORAGE_KEY = 'flowos.nav.pins';

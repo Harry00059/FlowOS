@@ -50,25 +50,43 @@ final class CpJobViewService
             return null;
         }
 
+        $select = [
+            'j.*',
+            'c.name as customer_name',
+            'c.mobile',
+        ];
+        if (Schema::hasColumn('customers', 'mobile2')) {
+            $select[] = 'c.mobile2';
+        } else {
+            $select[] = DB::raw('NULL as mobile2');
+        }
+        if (Schema::hasColumn('customers', 'area')) {
+            $select[] = 'c.area';
+        } else {
+            $select[] = DB::raw('NULL as area');
+        }
+        if (Schema::hasColumn('customers', 'address')) {
+            $select[] = 'c.address';
+        } else {
+            $select[] = DB::raw('NULL as address');
+        }
+        if (Schema::hasColumn('customers', 'site_type')) {
+            $select[] = 'c.site_type';
+        } else {
+            $select[] = DB::raw('NULL as site_type');
+        }
+        $select[] = 'd.name as division_name';
+        $select[] = 'd.short_code';
+        $select[] = 'e.name as assigned_name';
+        $select[] = 'cr.name as created_by_name';
+
         return DB::table('jobs as j')
             ->leftJoin('customers as c', 'c.id', '=', 'j.customer_id')
             ->leftJoin('divisions as d', 'd.id', '=', 'j.division_id')
             ->leftJoin('employees as e', 'e.id', '=', 'j.assigned_to')
             ->leftJoin('employees as cr', 'cr.id', '=', 'j.created_by')
             ->where('j.id', $jobId)
-            ->select([
-                'j.*',
-                'c.name as customer_name',
-                'c.mobile',
-                'c.mobile2',
-                'c.area',
-                'c.address',
-                'c.site_type',
-                'd.name as division_name',
-                'd.short_code',
-                'e.name as assigned_name',
-                'cr.name as created_by_name',
-            ])
+            ->select($select)
             ->first();
     }
 

@@ -161,6 +161,7 @@ final class KaironSmokeTestRunner
 
     /**
      * @param  list<array<string, mixed>>  $rows
+     *
      * @throws JsonException
      */
     public static function writeJsonReport(string $path, array $rows): void

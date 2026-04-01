@@ -50,17 +50,17 @@ final class ColloquialMatcher
         $lower = mb_strtolower($lower);
         /** @var list<array{0: string, 1: string}> $rules */
         $rules = [
-            ["/\\b(?:mudinju|mudi\\s*pochu)\\b/u", 'completed'],
-            ["/\\b(?:aachu|achu)\\b/u", 'completed'],
-            ["/\\bpochu\\b/u", 'completed'],
-            ["/\\b(?:panniten|finish\\s*panniten)\\b/u", 'completed'],
-            ["/\\b(?:finished|completed)\\b/u", 'completed'],
-            ["/\\bdone\\s+(?:with|for)\\b/u", 'completed'],
-            ["/\\b(?:all\\s+)?done\\b/u", 'completed'],
-            ["/\\bwrapped\\b/u", 'completed'],
-            ["/\\bready\\s+for\\s+delivery\\b/u", 'completed'],
-            ["/\\bwork\\s+(?:is\\s+)?over\\b/u", 'completed'],
-            ["/\\bwork\\s+finished\\b/u", 'completed'],
+            ['/\\b(?:mudinju|mudi\\s*pochu)\\b/u', 'completed'],
+            ['/\\b(?:aachu|achu)\\b/u', 'completed'],
+            ['/\\bpochu\\b/u', 'completed'],
+            ['/\\b(?:panniten|finish\\s*panniten)\\b/u', 'completed'],
+            ['/\\b(?:finished|completed)\\b/u', 'completed'],
+            ['/\\bdone\\s+(?:with|for)\\b/u', 'completed'],
+            ['/\\b(?:all\\s+)?done\\b/u', 'completed'],
+            ['/\\bwrapped\\b/u', 'completed'],
+            ['/\\bready\\s+for\\s+delivery\\b/u', 'completed'],
+            ['/\\bwork\\s+(?:is\\s+)?over\\b/u', 'completed'],
+            ['/\\bwork\\s+finished\\b/u', 'completed'],
         ];
 
         foreach ($rules as [$re, $canonical]) {

@@ -10,9 +10,16 @@ use App\Services\Flow\FlowChatJobResolutionApplicator;
 use App\Services\Flow\FlowIntentService;
 use App\Services\Flow\FlowIntentSuggestionCooldown;
 use App\Services\Flow\FlowMultiIntentExecutor;
+use App\Services\FlowCrew\FlowAegis;
+use App\Services\FlowCrew\FlowAegisResult;
+use App\Services\FlowCrew\FlowCrewContext;
+use App\Services\FlowCrew\FlowCrewOrchestrator;
+use App\Services\FlowCrew\FlowCrewResult;
+use App\Services\FlowCrew\FlowCrewTrace;
 use App\Services\FlowLogos\EntityResolver;
 use App\Services\FlowLogos\FlowchatAuditLogger;
 use App\Services\FlowLogos\IntentValidator;
+use App\Services\Kairon\ConfirmationTokenService;
 use App\Services\Kairon\FlowChatExecutionPipeline;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,9 +34,12 @@ final class FlowChatController extends Controller
         private readonly FlowMultiIntentExecutor $multiIntentExecutor,
         private readonly IntentValidator $validator,
         private readonly EntityResolver $resolver,
+        private readonly FlowCrewOrchestrator $flowCrewOrchestrator,
         private readonly FlowChatExecutionPipeline $chatExecutionPipeline,
         private readonly FlowChatJobResolutionApplicator $jobResolutionApplicator,
         private readonly FlowchatAuditLogger $auditLogger,
+        private readonly FlowAegis $flowAegis,
+        private readonly ConfirmationTokenService $confirmationTokenService,
     ) {}
 
     public function handle(Request $request): JsonResponse
@@ -54,7 +64,15 @@ final class FlowChatController extends Controller
 
         $message = trim((string) $request->input('message', ''));
         if ($message === '') {
-            return response()->json($this->response('error', 'Please type a command.'), 422);
+            $emptyPack = ['normalized' => [], 'parser_raw' => []];
+            $resp = $this->response('error', 'Please type a command.');
+            $resp = $this->mergeFlowChatEarlyExitAegis($request, $user, $emptyPack, $message, null, $resp, [
+                'http_status' => 422,
+                'execution_path' => 'no_execution',
+                'payload_type' => 'error',
+            ]);
+
+            return response()->json($resp, 422);
         }
 
         $confirmToken = trim((string) $request->input('confirm_token', ''));
@@ -96,14 +114,17 @@ final class FlowChatController extends Controller
             $this->stampFlowchatControl($pack, blocked: true, passedToKairon: false, reason: 'flowchat_fallback_tier');
             $this->chatExecutionPipeline->recordLearningForFlowchatBlockedPack($pack, $message);
 
-            return response()->json($this->response(
+            $fb = $this->response(
                 'fallback',
                 'I couldn\'t understand. Open orders page?',
                 $this->attachIntegrationPack([
                     'href' => route('employee.jobs.index'),
                 ], $pack),
                 [['label' => 'Open orders', 'href' => route('employee.jobs.index')]]
-          ), 200);
+            );
+            $fb = $this->mergeFlowChatEarlyExitAegis($request, $user, $pack, $message, null, $fb);
+
+            return response()->json($fb, 200);
         }
 
         if (! $passThroughToKairon && $tier === 'suggest') {
@@ -111,7 +132,7 @@ final class FlowChatController extends Controller
                 $this->stampFlowchatControl($pack, blocked: true, passedToKairon: false, reason: 'flowchat_suggest_suppressed');
                 $this->chatExecutionPipeline->recordLearningForFlowchatBlockedPack($pack, $message);
 
-                return response()->json($this->response(
+                $sup = $this->response(
                     'message',
                     'Suggestions were recently shown; try again in a moment.',
                     $this->attachIntegrationPack([
@@ -121,13 +142,16 @@ final class FlowChatController extends Controller
                         'suggestions_suppressed' => true,
                     ], $pack),
                     []
-                ), 200);
+                );
+                $sup = $this->mergeFlowChatEarlyExitAegis($request, $user, $pack, $message, null, $sup);
+
+                return response()->json($sup, 200);
             }
             $this->flowIntentSuggestionCooldown->recordShown(0, $flow->intents);
             $this->stampFlowchatControl($pack, blocked: true, passedToKairon: false, reason: 'flowchat_suggest_tier');
             $this->chatExecutionPipeline->recordLearningForFlowchatBlockedPack($pack, $message);
 
-            return response()->json($this->response(
+            $sug = $this->response(
                 'message',
                 'Did you mean one of these?',
                 $this->attachIntegrationPack([
@@ -136,7 +160,10 @@ final class FlowChatController extends Controller
                     'overall_confidence' => $flow->overallConfidence,
                 ], $pack),
                 []
-            ), 200);
+            );
+            $sug = $this->mergeFlowChatEarlyExitAegis($request, $user, $pack, $message, null, $sug);
+
+            return response()->json($sug, 200);
         }
 
         $mutating = $this->flowIntent->enrichIntentsWithContext($flow->mutatingIntents(), $context);
@@ -150,11 +177,17 @@ final class FlowChatController extends Controller
                 $encoded = json_encode($bundle, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             } catch (\JsonException) {
                 $this->stampFlowchatControl($pack, blocked: true, passedToKairon: false, reason: 'flowchat_confirmation_bundle_error');
-
-                return response()->json($this->attachIntegrationPackToResult(
+                $err = $this->attachIntegrationPackToResult(
                     $this->response('error', 'Could not build confirmation.'),
                     $pack
-                ), 422);
+                );
+                $err = $this->mergeFlowChatEarlyExitAegis($request, $user, $pack, $message, null, $err, [
+                    'http_status' => 422,
+                    'execution_path' => 'no_execution',
+                    'payload_type' => 'error',
+                ]);
+
+                return response()->json($err, 422);
             }
             $hash = hash('sha256', $encoded);
             $token = bin2hex(random_bytes(16));
@@ -198,6 +231,9 @@ final class FlowChatController extends Controller
                 ],
                 $token
             );
+            $confirmLegacy = $this->flowIntent->intentRowToLegacy($mutating[0], $context);
+            $confirmLegacy = is_array($confirmLegacy) ? $confirmLegacy : null;
+            $resp = $this->mergeFlowChatEarlyExitAegis($request, $user, $pack, $message, $confirmLegacy, $resp);
             $this->writeLog($user->id, $message, ['flow_bundle' => $bundle, 'tier' => 'confirm'], $resp, true, $started);
 
             return response()->json($resp);
@@ -216,6 +252,8 @@ final class FlowChatController extends Controller
             $normForAction = $pack['normalized'] ?? null;
             if (is_array($normForAction) && $this->normalizedActionNonEmpty($normForAction)) {
                 $intent = $this->syntheticDomainActionLegacy($pack, $context);
+            } elseif (is_array($normForAction) && $this->normalizedContractSupportsSyntheticFlowDomain($normForAction)) {
+                $intent = $this->syntheticDomainActionLegacyFromContract($pack, $context);
             }
         }
 
@@ -223,22 +261,34 @@ final class FlowChatController extends Controller
             $this->stampFlowchatControl($pack, blocked: true, passedToKairon: false, reason: 'flowchat_fallback_no_legacy_intent');
             $this->chatExecutionPipeline->recordLearningForFlowchatBlockedPack($pack, $message);
 
-            return response()->json($this->response(
+            $nf = $this->response(
                 'fallback',
                 'I couldn\'t understand. Open orders page?',
                 $this->attachIntegrationPack([
                     'href' => route('employee.jobs.index'),
                 ], $pack),
                 [['label' => 'Open orders', 'href' => route('employee.jobs.index')]]
-            ), 200);
+            );
+            $nf = $this->mergeFlowChatEarlyExitAegis($request, $user, $pack, $message, null, $nf);
+
+            return response()->json($nf, 200);
         }
 
+        $request->attributes->set('_flowchat_original_message', $message);
         $resolved = $this->resolver->resolve($user, $intent, $request);
         if (! ($resolved['resolved'] ?? false)) {
-            $this->stampFlowchatControl($pack, blocked: true, passedToKairon: false, reason: 'flowchat_entity_resolver_pending');
+            $pendingReason = isset($resolved['blocked']) && is_array($resolved['blocked'])
+                ? 'flowchat_invalid_job_reference'
+                : 'flowchat_entity_resolver_pending';
+            $this->stampFlowchatControl($pack, blocked: true, passedToKairon: false, reason: $pendingReason);
             $this->chatExecutionPipeline->recordLearningForFlowchatBlockedPack($pack, $message);
-            $body = $resolved['selection'] ?? $this->response('fallback', 'Please pick an order.');
+            if (isset($resolved['blocked']) && is_array($resolved['blocked'])) {
+                $body = $resolved['blocked'];
+            } else {
+                $body = $resolved['selection'] ?? $this->response('fallback', 'Please pick an order.');
+            }
             $body = $this->mergePackObservabilityIntoResponse($body, $pack);
+            $body = $this->mergeFlowChatEarlyExitAegis($request, $user, $pack, $message, $intent, $body);
 
             return response()->json($body);
         }
@@ -249,9 +299,60 @@ final class FlowChatController extends Controller
             $this->stampFlowchatControl($pack, blocked: true, passedToKairon: false, reason: 'flowchat_intent_validator_rejected');
             $resp = $this->response('error', (string) ($check['error'] ?? 'Command rejected.'));
             $resp = $this->attachIntegrationPackToResult($resp, $pack);
+            $resp = $this->mergeFlowChatEarlyExitAegis($request, $user, $pack, $message, $intent, $resp, [
+                'http_status' => 422,
+                'execution_path' => 'no_execution',
+                'payload_type' => 'error',
+            ]);
             $this->writeLog($user->id, $message, $intent, $resp, false, $started);
 
             return response()->json($resp, 422);
+        }
+
+        if (
+            (bool) config('flowcrew.pitch_mutations_before_execution', true)
+            && $singleMutatingPassThrough
+            && $mutating !== []
+        ) {
+            $this->stampFlowchatControl($pack, blocked: true, passedToKairon: false, reason: 'flowchat_pitch_mutation_awaiting_confirmation');
+
+            $token = bin2hex(random_bytes(16));
+            Cache::put($this->confirmKey($user->id, $token), [
+                'user_id' => (int) $user->id,
+                'intent' => $intent,
+                'payload_hash' => $this->legacyPayloadHash($intent),
+                'parser_raw' => $pack['parser_raw'],
+                'normalized' => $pack['normalized'],
+                'requires_confirmation' => $pack['requires_confirmation'] ?? false,
+                'user_message' => $message,
+                'entity_resolution' => $pack['entity_resolution'] ?? [],
+                'flowchat_control' => $pack['flowchat_control'] ?? [
+                    'blocked' => true,
+                    'passed_to_kairon' => false,
+                    'reason' => 'flowchat_pitch_mutation_awaiting_confirmation',
+                ],
+            ], now()->addSeconds(600));
+
+            $summary = $this->pitchSummaryForIntent($intent, $flow);
+            $resp = $this->response(
+                'confirmation',
+                $summary,
+                $this->attachIntegrationPack([
+                    'intent_preview' => (string) ($intent['intent'] ?? ''),
+                    'confirm_token' => $token,
+                ], $pack),
+                [
+                    [
+                        'label' => 'Confirm',
+                        'confirm_token' => $token,
+                    ],
+                ],
+                $token
+            );
+            $resp = $this->mergeFlowChatEarlyExitAegis($request, $user, $pack, $message, $intent, $resp);
+            $this->writeLog($user->id, $message, $intent, $resp, true, $started);
+
+            return response()->json($resp);
         }
 
         $passReason = (isset($pack['flowchat_pass_reason']) && is_string($pack['flowchat_pass_reason']) && trim($pack['flowchat_pass_reason']) !== '')
@@ -259,8 +360,13 @@ final class FlowChatController extends Controller
             : 'pass_through_to_kairon';
         $this->stampFlowchatControl($pack, blocked: false, passedToKairon: true, reason: $passReason);
 
-        $result = $this->chatExecutionPipeline->run($user, $intent, $request, $pack, $message);
+        $crewResult = $this->flowCrewOrchestrator->handle($user, $intent, $request, $pack, $message);
+        $result = $crewResult->response;
         $result = $this->attachIntegrationPackToResult($result, $pack);
+        $result = $this->flowAegis->applyLastMileIntervention($crewResult->trace, $result, $intent);
+        $effectiveAegis = $crewResult->trace->flowAegisResult ?? $crewResult->flowAegis;
+        $result = $this->attachFlowAegisToResponseData($result, $crewResult->trace, $effectiveAegis);
+        $result = $this->maybeAttachFlowAegisSmoke($result, new FlowCrewResult($result, $crewResult->trace, $crewResult->context, $effectiveAegis));
         $this->writeLog($user->id, $message, $intent, $result, $result['type'] !== 'error', $started);
 
         return response()->json($result);
@@ -268,6 +374,52 @@ final class FlowChatController extends Controller
 
     private function handleConfirmationTurn(Request $request, Employee $user, string $message, string $confirmToken, float $started): JsonResponse
     {
+        $kaironResume = $this->confirmationTokenService->validate($confirmToken);
+        if (is_array($kaironResume)) {
+            $tokenUid = (int) ($kaironResume['user_id'] ?? 0);
+            if ($tokenUid !== (int) $user->id) {
+                return response()->json($this->response('error', 'Confirmation token is invalid.'), 422);
+            }
+            $intent = $kaironResume['intent'] ?? null;
+            if (! is_array($intent) || $intent === []) {
+                return response()->json($this->response('error', 'Confirmation expired. Please run the command again.'), 422);
+            }
+            if (! isset($intent['payload']) || ! is_array($intent['payload'])) {
+                $intent['payload'] = [];
+            }
+            $intent['payload']['_flowcrew_confirmation_replay'] = [
+                'via' => 'confirm_token',
+                'consumed_at' => now()->toIso8601String(),
+            ];
+            $flowPack = $kaironResume['pack'] ?? [];
+            $legacyPack = [
+                'parser_raw' => isset($flowPack['parser_raw']) && is_array($flowPack['parser_raw']) ? $flowPack['parser_raw'] : [],
+                'normalized' => isset($flowPack['normalized']) && is_array($flowPack['normalized']) ? $flowPack['normalized'] : [],
+            ];
+            if (isset($flowPack['flowchat_control']) && is_array($flowPack['flowchat_control'])) {
+                $legacyPack['flowchat_control'] = $flowPack['flowchat_control'];
+            }
+            if (isset($flowPack['entity_resolution']) && is_array($flowPack['entity_resolution'])) {
+                $legacyPack['entity_resolution'] = $flowPack['entity_resolution'];
+            }
+            $crewResult = $this->flowCrewOrchestrator->handle(
+                $user,
+                $intent,
+                $request,
+                $legacyPack,
+                (string) ($kaironResume['user_message'] ?? ''),
+            );
+            $result = $crewResult->response;
+            $result = $this->attachIntegrationPackToResult($result, $legacyPack);
+            $result = $this->flowAegis->applyLastMileIntervention($crewResult->trace, $result, $intent);
+            $effectiveAegis = $crewResult->trace->flowAegisResult ?? $crewResult->flowAegis;
+            $result = $this->attachFlowAegisToResponseData($result, $crewResult->trace, $effectiveAegis);
+            $result = $this->maybeAttachFlowAegisSmoke($result, new FlowCrewResult($result, $crewResult->trace, $crewResult->context, $effectiveAegis));
+            $this->writeLog($user->id, $message, $intent, $result, $result['type'] !== 'error', $started);
+
+            return response()->json($result);
+        }
+
         $cached = (array) Cache::pull($this->confirmKey($user->id, $confirmToken), []);
         $tokenUserId = (int) ($cached['user_id'] ?? 0);
 
@@ -326,6 +478,16 @@ final class FlowChatController extends Controller
             return response()->json($this->response('error', 'Confirmation expired. Please run the command again.'), 422);
         }
 
+        if (! isset($intent['payload']) || ! is_array($intent['payload'])) {
+            $intent['payload'] = [];
+        }
+        if (! isset($intent['payload']['_flowcrew_confirmation_replay'])) {
+            $intent['payload']['_flowcrew_confirmation_replay'] = [
+                'via' => 'flowchat_confirm_cache',
+                'consumed_at' => now()->toIso8601String(),
+            ];
+        }
+
         if (($intent['intent'] ?? '') === 'UPDATE_STATUS') {
             $actionHash = sha1((string) $user->id.'|'.json_encode($intent));
             $actionKey = sprintf('flowchat_action_%d_%s', (int) $user->id, $actionHash);
@@ -339,17 +501,129 @@ final class FlowChatController extends Controller
             'parser_raw' => isset($cached['parser_raw']) && is_array($cached['parser_raw']) ? $cached['parser_raw'] : [],
             'normalized' => isset($cached['normalized']) && is_array($cached['normalized']) ? $cached['normalized'] : [],
         ];
-        $result = $this->chatExecutionPipeline->run(
+        $crewResult = $this->flowCrewOrchestrator->handle(
             $user,
             $intent,
             $request,
             $legacyPack,
-            (string) ($cached['user_message'] ?? '')
+            (string) ($cached['user_message'] ?? ''),
         );
+        $result = $crewResult->response;
         $result = $this->attachIntegrationPackToResultFromCache($result, $cached);
+        $result = $this->flowAegis->applyLastMileIntervention($crewResult->trace, $result, $intent);
+        $effectiveAegis = $crewResult->trace->flowAegisResult ?? $crewResult->flowAegis;
+        $result = $this->attachFlowAegisToResponseData($result, $crewResult->trace, $effectiveAegis);
+        $result = $this->maybeAttachFlowAegisSmoke($result, new FlowCrewResult($result, $crewResult->trace, $crewResult->context, $effectiveAegis));
         $this->writeLog($user->id, $message, $intent, $result, $result['type'] !== 'error', $started);
 
         return response()->json($result);
+    }
+
+    /**
+     * @param  array{type: string, text: string, data: array<string, mixed>, actions: array<int, array<string, mixed>>}  $result
+     * @param  array{intent:string,entity:string,entity_id:int|null,payload:array<string,mixed>,confidence:float}|null  $legacyIntent
+     * @param  array{http_status?: int, execution_path?: string, payload_type?: string}|null  $flowAegisMeta
+     * @return array{type: string, text: string, data: array<string, mixed>, actions: array<int, array<string, mixed>>}
+     */
+    private function mergeFlowChatEarlyExitAegis(
+        Request $request,
+        Employee $user,
+        array &$pack,
+        string $message,
+        ?array $legacyIntent,
+        array $result,
+        ?array $flowAegisMeta = null,
+    ): array {
+        if (! (bool) config('flowaegis.enabled', true)) {
+            return $result;
+        }
+
+        $legacy = $legacyIntent ?? [
+            'intent' => 'UNKNOWN',
+            'entity' => '',
+            'entity_id' => null,
+            'payload' => [],
+            'confidence' => 0.0,
+        ];
+
+        $trace = new FlowCrewTrace;
+        $trace->captureInput((int) $user->id, $message, $legacy, $pack);
+        $context = new FlowCrewContext($user, $request, $pack, $legacy, $message, []);
+        $trace->crewContext = $context;
+        if (is_array($pack['normalized'] ?? null)) {
+            $trace->normalizedPostIona = $pack['normalized'];
+        }
+
+        if ($flowAegisMeta === null) {
+            $ptype = (string) ($result['type'] ?? '');
+            $flowAegisMeta = [
+                'http_status' => 200,
+                'execution_path' => match ($ptype) {
+                    'fallback' => 'fallback',
+                    'confirmation' => 'selection',
+                    default => 'no_execution',
+                },
+                'payload_type' => $ptype,
+            ];
+        }
+
+        $result['flow_aegis_meta'] = $flowAegisMeta;
+        $aegis = $this->flowAegis->assessWithoutExecutionAndFinalize($trace, $message, $legacy, $pack, $result);
+        unset($result['flow_aegis_meta']);
+        $result = $this->flowAegis->applyLastMileIntervention($trace, $result, $legacy);
+        $aegis = $trace->flowAegisResult ?? $aegis;
+        $result = $this->attachFlowAegisToResponseData($result, $trace, $aegis);
+
+        return $this->maybeAttachFlowAegisSmoke($result, new FlowCrewResult($result, $trace, $context, $aegis));
+    }
+
+    /**
+     * @param  array{type: string, text: string, data: array<string, mixed>, actions: array<int, array<string, mixed>>}  $result
+     * @return array{type: string, text: string, data: array<string, mixed>, actions: array<int, array<string, mixed>>}
+     */
+    private function attachFlowAegisToResponseData(array $result, FlowCrewTrace $trace, ?FlowAegisResult $aegis): array
+    {
+        if ($aegis === null || ! (bool) config('flowaegis.attach_to_flowchat_responses', true)) {
+            return $result;
+        }
+
+        $data = $result['data'] ?? [];
+        if (! is_array($data)) {
+            $data = [];
+        }
+        $data['flow_aegis'] = $aegis->toArray();
+        if (is_array($trace->flowAegisSummary)) {
+            $data['flow_aegis_summary'] = $trace->flowAegisSummary;
+        }
+        $result['data'] = $data;
+
+        return $result;
+    }
+
+    /**
+     * @param  array{type: string, text: string, data: array<string, mixed>, actions: array<int, array<string, mixed>>}  $result
+     * @return array{type: string, text: string, data: array<string, mixed>, actions: array<int, array<string, mixed>>}
+     */
+    private function maybeAttachFlowAegisSmoke(array $result, FlowCrewResult $crewResult): array
+    {
+        if (! (bool) config('flowaegis.smoke_capture', false)) {
+            return $result;
+        }
+        if (! app()->runningInConsole()) {
+            return $result;
+        }
+
+        $data = $result['data'] ?? [];
+        if (! is_array($data)) {
+            $data = [];
+        }
+        $data['_flowaegis_smoke'] = [
+            'trace' => $crewResult->trace->toArray(),
+            'flow_aegis' => $crewResult->flowAegis?->toArray(),
+        ];
+        $result['data'] = $data;
+
+        return $result;
     }
 
     /**
@@ -436,11 +710,13 @@ final class FlowChatController extends Controller
         $hasAction = $this->normalizedActionNonEmpty($norm);
         $hasInvoiceLike = in_array($contractIntent, ['create_invoice', 'invoice'], true);
         $hasPayLike = in_array($contractIntent, ['record_payment', 'payment', 'payment_update'], true);
+        $hasCreateLike = in_array($contractIntent, ['create_customer', 'create_job'], true);
         $contractStatusPath = ($contractIntent === 'update_status');
 
         $contractClassified = ($contractIntent !== '' && $contractIntent !== 'unknown')
             || $hasInvoiceLike
-            || $hasPayLike;
+            || $hasPayLike
+            || $hasCreateLike;
 
         if (! $contractClassified && ! $hasAction) {
             return false;
@@ -452,6 +728,7 @@ final class FlowChatController extends Controller
             || $hasAction
             || $hasInvoiceLike
             || $hasPayLike
+            || $hasCreateLike
             || $contractStatusPath;
 
         if (! $hasExecutableSignal) {
@@ -466,16 +743,16 @@ final class FlowChatController extends Controller
                 return false;
             }
         } else {
-            if (! $entityResolved && ! $hasAction && ! $hasInvoiceLike && ! $hasPayLike) {
+            if (! $entityResolved && ! $hasAction && ! $hasInvoiceLike && ! $hasPayLike && ! $hasCreateLike) {
                 return false;
             }
         }
 
         $primary = strtoupper((string) ($flow->primaryIntentLabel() ?? ''));
-        if ($primary === 'UNKNOWN' && ! $hasAction && ! $hasInvoiceLike && ! $hasPayLike && ! $hasMutating) {
+        if ($primary === 'UNKNOWN' && ! $hasAction && ! $hasInvoiceLike && ! $hasPayLike && ! $hasMutating && ! $hasCreateLike) {
             return false;
         }
-        if ($flow->intents === [] && ! $hasAction && ! $hasInvoiceLike && ! $hasPayLike) {
+        if ($flow->intents === [] && ! $hasAction && ! $hasInvoiceLike && ! $hasPayLike && ! $hasCreateLike) {
             return false;
         }
 
@@ -555,6 +832,45 @@ final class FlowChatController extends Controller
             ],
             'confidence' => isset($norm['confidence']) && is_numeric($norm['confidence']) ? (float) $norm['confidence'] : 0.75,
         ];
+    }
+
+    /**
+     * When the integration contract already names a domain intent (invoice, payment, creates) but
+     * FlowLogos produced no legacy intent row, still route through Kairon/Conductor using FLOW_DOMAIN_ACTION.
+     *
+     * @param  array<string, mixed>  $pack
+     * @param  array{thread_id?: int, job_id?: int|null, user_id: int}  $context
+     * @return array{intent: string, entity: string, entity_id: int|null, payload: array<string, mixed>, confidence: float}
+     */
+    private function syntheticDomainActionLegacyFromContract(array $pack, array $context): array
+    {
+        $base = $this->syntheticDomainActionLegacy($pack, $context);
+        $norm = $pack['normalized'] ?? [];
+        $contract = is_array($norm) ? strtolower(trim((string) ($norm['intent'] ?? ''))) : '';
+        if ($contract === 'invoice') {
+            $contract = 'create_invoice';
+        }
+        $base['payload']['normalized_action'] = $contract;
+
+        return $base;
+    }
+
+    /**
+     * @param  array<string, mixed>  $norm
+     */
+    private function normalizedContractSupportsSyntheticFlowDomain(array $norm): bool
+    {
+        $contract = strtolower(trim((string) ($norm['intent'] ?? '')));
+
+        return in_array($contract, [
+            'create_invoice',
+            'invoice',
+            'record_payment',
+            'payment',
+            'payment_update',
+            'create_customer',
+            'create_job',
+        ], true);
     }
 
     /**
@@ -668,6 +984,22 @@ final class FlowChatController extends Controller
     private function confirmKey(int $userId, string $token): string
     {
         return sprintf('flowchat:confirm:%d:%s', $userId, $token);
+    }
+
+    /**
+     * @param  array<string, mixed>  $intent
+     */
+    private function pitchSummaryForIntent(array $intent, FlowIntentResult $flow): string
+    {
+        $parts = $flow->suggestions();
+        if ($parts !== []) {
+            return implode(' ', $parts).' Confirm to run this action.';
+        }
+
+        $raw = trim((string) ($intent['intent'] ?? ''));
+        $label = $raw !== '' ? str_replace('_', ' ', strtolower($raw)) : 'this action';
+
+        return 'You are about to run: '.$label.'. Confirm to execute.';
     }
 
     /**

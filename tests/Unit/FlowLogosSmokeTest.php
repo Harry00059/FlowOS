@@ -24,7 +24,7 @@ final class FlowLogosSmokeTest extends TestCase
 
     private function parser(): FlowLogosParser
     {
-        return new FlowLogosParser();
+        return new FlowLogosParser;
     }
 
     /**

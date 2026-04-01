@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Kairon\Guards;
 
+use App\Models\Employee;
+use App\Services\FlowCrew\FlowCrewUiMutationRecorder;
 use App\Services\InvoiceService;
 use App\Services\Kairon\Commands\CreateInvoiceCommand;
 use App\Services\Kairon\KaironDecision;
@@ -21,6 +23,7 @@ final class KaironGuardedInvoiceService
         private readonly InvoiceService $inner,
         private readonly KaironGate $gate,
         private readonly KaironExecutionSeal $seal,
+        private readonly FlowCrewUiMutationRecorder $uiMutationRecorder,
     ) {}
 
     public function __call(string $name, array $arguments): mixed
@@ -44,12 +47,25 @@ final class KaironGuardedInvoiceService
     public function normalStore(Request $request, array $validated): RedirectResponse
     {
         $actorId = (int) $request->user()->getAuthIdentifier();
-        $decision = $this->gate->approve(CreateInvoiceCommand::normalStore($actorId));
+        $cmd = CreateInvoiceCommand::normalStore($actorId);
+        $decision = $this->gate->approve($cmd);
         if (! $decision->isApproved()) {
             return back()->withInput()->with('error', $this->flashFromDecision($decision));
         }
 
-        return $this->seal->runAuthorized(fn (): RedirectResponse => $this->inner->normalStore($request, $validated));
+        $response = $this->seal->runAuthorized(fn (): RedirectResponse => $this->inner->normalStore($request, $validated));
+        $user = $request->user();
+        if ($user instanceof Employee) {
+            $this->uiMutationRecorder->recordSuccessfulUiMutation(
+                $user,
+                $request,
+                FlowCrewUiMutationRecorder::legacyIntentFromCreateInvoice($cmd),
+                'Normal invoice created',
+                ['channel' => $cmd->channel],
+            );
+        }
+
+        return $response;
     }
 
     public function cpCreatePagePayload(Request $request): array|RedirectResponse
@@ -63,12 +79,25 @@ final class KaironGuardedInvoiceService
     public function cpStore(Request $request, array $validated): RedirectResponse
     {
         $actorId = (int) $request->user()->getAuthIdentifier();
-        $decision = $this->gate->approve(CreateInvoiceCommand::cpStore($actorId));
+        $cmd = CreateInvoiceCommand::cpStore($actorId);
+        $decision = $this->gate->approve($cmd);
         if (! $decision->isApproved()) {
             return back()->withInput()->with('error', $this->flashFromDecision($decision));
         }
 
-        return $this->seal->runAuthorized(fn (): RedirectResponse => $this->inner->cpStore($request, $validated));
+        $response = $this->seal->runAuthorized(fn (): RedirectResponse => $this->inner->cpStore($request, $validated));
+        $user = $request->user();
+        if ($user instanceof Employee) {
+            $this->uiMutationRecorder->recordSuccessfulUiMutation(
+                $user,
+                $request,
+                FlowCrewUiMutationRecorder::legacyIntentFromCreateInvoice($cmd),
+                'CP invoice created',
+                ['channel' => $cmd->channel],
+            );
+        }
+
+        return $response;
     }
 
     private function flashFromDecision(KaironDecision $decision): string
